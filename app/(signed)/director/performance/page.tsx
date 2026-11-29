@@ -24,8 +24,9 @@ async function DirectorPerformance() {
   const center = actor ? await loadCenterPerformance(actor) : null;
   if (!center) redirect("/director");
   return (
-    <Shell wide title="Center performance" lede="You see this center only. Open a section for the learner rows.">
-      <p className="text-lg">
+    <Shell wide="performance" title="Center performance" lede="You see this center only. Open a section for the learner rows.">
+      {/* Same centred reading width as the title, so this short link shares its left edge. */}
+      <p className="w-full max-w-3xl text-lg xl:mx-auto">
         <Link className="underline" href="/director">
           Back to center home
         </Link>

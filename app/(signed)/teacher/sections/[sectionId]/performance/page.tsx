@@ -24,7 +24,7 @@ async function TeacherPerformance({ params }: { params: Promise<{ sectionId: str
   const model = actor ? await loadSectionPerformance(actor, sectionId) : null;
   if (!model) redirect("/teacher");
   return (
-    <Shell wide title={`${model.sectionName} performance`} lede={`${model.courseTitle}. Grades, files, and attendance stay in separate columns.`}>
+    <Shell wide="performance" title={`${model.sectionName} performance`} lede={`${model.courseTitle}. Grades, files, and attendance stay in separate columns.`}>
       <SectionPerformanceView
         model={model}
         backHref="/teacher"

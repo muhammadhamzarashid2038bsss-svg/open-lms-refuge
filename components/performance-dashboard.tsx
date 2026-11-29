@@ -5,9 +5,99 @@ import { TRAJECTORY_RULE, type LearnerPerformance, type SectionPerformance } fro
 const ATTENDANCE_NOTE =
   "Attendance rate is Present and Late divided by classes with a recorded mark. A blank sheet is left out of that rate. Attendance coverage is classes with a recorded mark divided by every class that already happened. If classes happened and none were marked, the rate says no attendance was recorded and coverage is 0.0%.";
 
-const tableClass = "w-full border-collapse text-left text-base";
-const cellClass = "border-b border-zinc-300 p-2 align-top";
-const headClass = "border-b-2 border-zinc-950 p-2 align-bottom font-semibold";
+const tableClass = "w-full table-fixed border-collapse break-words text-left text-base";
+/// Explanations stay at the usual reading width. From 1280px that column
+/// sits in the middle of the wider table area. w-full stops a short line
+/// from shrinking and sliding to a different left edge. The words stay
+/// left-aligned.
+const readingClass = "w-full max-w-3xl xl:mx-auto";
+const cellClass = "border-b border-zinc-300 p-2 align-top break-words";
+const headClass = "border-b-2 border-zinc-950 p-2 align-bottom break-words font-semibold";
+
+type PerformanceRow = { key: string; renderCells: () => ReactNode[] };
+
+/// A many-column table hides later fields on a shared phone. Below 1280px
+/// the same cells are labelled lines. From 1280px the table is shown inside
+/// the 1152px performance page, and the words wrap instead of scrolling.
+function PerformanceTable({
+  name,
+  caption,
+  columns,
+  rows,
+  stickyFirst = false,
+  lead = "th",
+}: {
+  name: string;
+  caption: string;
+  columns: readonly string[];
+  rows: readonly PerformanceRow[];
+  stickyFirst?: boolean;
+  lead?: "th" | "td";
+}) {
+  const headerLead = stickyFirst ? `${headClass} sticky left-0 bg-white` : headClass;
+  const bodyLead = stickyFirst
+    ? `${cellClass} sticky left-0 bg-white text-left font-medium`
+    : lead === "th"
+      ? `${cellClass} text-left font-medium`
+      : cellClass;
+  return (
+    <>
+      <div className="hidden w-full xl:block" data-performance-layout="table" data-performance-table={name}>
+        <table className={tableClass}>
+          <caption className="sr-only">{caption}</caption>
+          <thead>
+            <tr>
+              {columns.map((column, index) => (
+                <th key={column} className={index === 0 ? headerLead : headClass}>
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const cells = row.renderCells();
+              return (
+                <tr key={row.key}>
+                  {cells.map((cell, index) =>
+                    index === 0 && lead === "th" ? (
+                      <th key={columns[index]} className={bodyLead}>
+                        {cell}
+                      </th>
+                    ) : (
+                      <td key={columns[index]} className={index === 0 ? bodyLead : cellClass}>
+                        {cell}
+                      </td>
+                    ),
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex flex-col gap-3 xl:hidden" data-performance-layout="phone" data-performance-table={name}>
+        {rows.map((row) => {
+          const cells = row.renderCells();
+          return (
+            <section key={row.key} className="flex min-w-0 flex-col gap-1 break-words rounded-lg border-2 border-zinc-950 p-3 xl:hidden">
+              <p className="text-lg font-medium">
+                <span className="block text-base font-semibold">{columns[0]}</span>
+                {cells[0]}
+              </p>
+              {cells.slice(1).map((cell, index) => (
+                <p key={columns[index + 1]} className="text-base leading-6">
+                  <span className="font-semibold">{columns[index + 1]}: </span>
+                  {cell}
+                </p>
+              ))}
+            </section>
+          );
+        })}
+      </div>
+    </>
+  );
+}
 
 export function SectionPerformanceView({
   model,
@@ -22,12 +112,12 @@ export function SectionPerformanceView({
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-lg">
+      <p className={`${readingClass} text-lg`}>
         <Link className="underline" href={backHref}>
           {backLabel}
         </Link>
       </p>
-      <p className="text-base leading-6">{model.rule}</p>
+      <p className={`${readingClass} text-base leading-6`}>{model.rule}</p>
       <SummaryList model={model} />
       <ReceiptSection
         heading="File receipts over time"
@@ -36,75 +126,47 @@ export function SectionPerformanceView({
         comparisonNote={model.receipts.comparisonNote}
       >
         {model.receipts.rows.length === 0 && model.receipts.comparisonNote === "No due file assignments yet." ? (
-          <p className="text-lg">This section has no digital file assignment yet.</p>
+          <p className={`${readingClass} text-lg`}>This section has no digital file assignment yet.</p>
         ) : null}
         {model.receipts.rows.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className={tableClass}>
-              <caption className="sr-only">File receipts for {model.sectionName}, one row per file assignment, earliest due date first.</caption>
-              <thead>
-                <tr>
-                  <th className={headClass}>Assignment</th>
-                  <th className={headClass}>Due</th>
-                  <th className={headClass}>Expected files</th>
-                  <th className={headClass}>Received</th>
-                  <th className={headClass}>Received by now</th>
-                </tr>
-              </thead>
-              <tbody>
-                {model.receipts.rows.map((row) => (
-                  <tr key={row.assignmentId}>
-                    <th className={`${cellClass} text-left font-medium`}>{row.title}</th>
-                    <td className={cellClass}>{row.dueLabel}</td>
-                    <td className={cellClass}>{row.expectedLabel}</td>
-                    <td className={cellClass}>{row.receivedLabel}</td>
-                    <td className={cellClass}>{row.rateLabel}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <PerformanceTable
+            name="section-receipts"
+            caption={`File receipts for ${model.sectionName}, one row per file assignment, earliest due date first.`}
+            columns={["Assignment", "Due", "Expected files", "Received", "Received by now"]}
+            rows={model.receipts.rows.map((row) => ({
+              key: row.assignmentId,
+              renderCells: () => [row.title, row.dueLabel, row.expectedLabel, row.receivedLabel, row.rateLabel],
+            }))}
+          />
         ) : null}
       </ReceiptSection>
-      <p className="text-base leading-6">{ATTENDANCE_NOTE}</p>
-      {model.learners.length === 0 ? <p className="text-lg">No learner is enrolled in this section.</p> : null}
+      <p className={`${readingClass} text-base leading-6`}>{ATTENDANCE_NOTE}</p>
+      {model.learners.length === 0 ? <p className={`${readingClass} text-lg`}>No learner is enrolled in this section.</p> : null}
       {model.learners.length > 0 ? (
-        <div className="overflow-x-auto">
-          <table className={tableClass}>
-            <caption className="sr-only">Performance for {model.sectionName}. One row per learner.</caption>
-            <thead>
-              <tr>
-                <th className={`${headClass} sticky left-0 bg-white`}>Learner</th>
-                <th className={headClass}>Grade average</th>
-                <th className={headClass}>Awaiting grade</th>
-                <th className={headClass}>Files submitted</th>
-                <th className={headClass}>Overdue files</th>
-                <th className={headClass}>Attendance rate</th>
-                <th className={headClass}>Attendance coverage</th>
-                <th className={headClass}>Trajectory</th>
-              </tr>
-            </thead>
-            <tbody>
-              {model.learners.map((learner) => (
-                <tr key={learner.id}>
-                  <th className={`${cellClass} sticky left-0 bg-white text-left font-medium`}>
-                    <Link className="underline" href={learnerHref(learner.id)}>
-                      {learner.displayName}
-                    </Link>
-                    <span className="block font-normal text-zinc-700">{learner.learnerCode}</span>
-                  </th>
-                  <td className={cellClass}>{learner.gradeAverageLabel}</td>
-                  <td className={cellClass}>{learner.awaitingGrade}</td>
-                  <td className={cellClass}>{learner.files.submittedLabel}</td>
-                  <td className={cellClass}>{learner.files.overdueLabel}</td>
-                  <td className={cellClass}>{learner.attendance.confirmedLabel}</td>
-                  <td className={cellClass}>{learner.attendance.coverageLabel}</td>
-                  <td className={cellClass}>{learner.trajectory.label}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <PerformanceTable
+          name="section-learners"
+          caption={`Performance for ${model.sectionName}. One row per learner.`}
+          stickyFirst
+          columns={["Learner", "Grade average", "Awaiting grade", "Files submitted", "Overdue files", "Attendance rate", "Attendance coverage", "Trajectory"]}
+          rows={model.learners.map((learner) => ({
+            key: learner.id,
+            renderCells: () => [
+              <>
+                <Link className="underline" href={learnerHref(learner.id)}>
+                  {learner.displayName}
+                </Link>
+                <span className="block font-normal text-zinc-700">{learner.learnerCode}</span>
+              </>,
+              learner.gradeAverageLabel,
+              learner.awaitingGrade,
+              learner.files.submittedLabel,
+              learner.files.overdueLabel,
+              learner.attendance.confirmedLabel,
+              learner.attendance.coverageLabel,
+              learner.trajectory.label,
+            ],
+          }))}
+        />
       ) : null}
     </div>
   );
@@ -125,19 +187,20 @@ export function LearnerPerformanceView({
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-lg">
+      <p className={`${readingClass} text-lg`}>
         <Link className="underline" href={backHref}>
           {backLabel}
         </Link>
       </p>
-      <p className="text-lg">
+      <p className={`${readingClass} text-lg`}>
         {sectionName}. {courseTitle}. Learner code {learner.learnerCode}.
       </p>
-      <section className="flex flex-col gap-2">
+      <section className={`${readingClass} flex flex-col gap-2`}>
         <h2 className="text-xl font-semibold">Trajectory: {learner.trajectory.label}</h2>
         <p className="text-base leading-6">{learner.trajectory.explanation}</p>
       </section>
       <section className="flex flex-col gap-2">
+        <div className={`${readingClass} flex flex-col gap-2`}>
         <h2 className="text-xl font-semibold">Grades and files</h2>
         <p className="text-base leading-6">
           Grade average {learner.gradeAverageLabel}. Awaiting grade {learner.awaitingGrade}. Needs review{" "}
@@ -145,38 +208,17 @@ export function LearnerPerformanceView({
           paper mark is not a file submission. Needs review marks are shown and left out of the average.
         </p>
         {learner.rows.length === 0 ? <p className="text-lg">This section has no assignment yet.</p> : null}
+        </div>
         {learner.rows.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className={tableClass}>
-              <caption className="sr-only">Assignments for {learner.displayName}.</caption>
-              <thead>
-                <tr>
-                  <th className={headClass}>Assignment</th>
-                  <th className={headClass}>Kind</th>
-                  <th className={headClass}>Due</th>
-                  <th className={headClass}>Maximum</th>
-                  <th className={headClass}>Mark</th>
-                  <th className={headClass}>Percent</th>
-                  <th className={headClass}>Grade</th>
-                  <th className={headClass}>File</th>
-                </tr>
-              </thead>
-              <tbody>
-                {learner.rows.map((row) => (
-                  <tr key={row.assignmentId}>
-                    <th className={`${cellClass} text-left font-medium`}>{row.title}</th>
-                    <td className={cellClass}>{row.kindLabel}</td>
-                    <td className={cellClass}>{row.dueLabel}</td>
-                    <td className={cellClass}>{row.maxPoints}</td>
-                    <td className={cellClass}>{row.pointsLabel}</td>
-                    <td className={cellClass}>{row.percentLabel}</td>
-                    <td className={cellClass}>{row.gradeStatus}</td>
-                    <td className={cellClass}>{row.fileStatusLabel}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <PerformanceTable
+            name="learner-assignments"
+            caption={`Assignments for ${learner.displayName}.`}
+            columns={["Assignment", "Kind", "Due", "Maximum", "Mark", "Percent", "Grade", "File"]}
+            rows={learner.rows.map((row) => ({
+              key: row.assignmentId,
+              renderCells: () => [row.title, row.kindLabel, row.dueLabel, row.maxPoints, row.pointsLabel, row.percentLabel, row.gradeStatus, row.fileStatusLabel],
+            }))}
+          />
         ) : null}
       </section>
       <ReceiptSection
@@ -186,59 +228,36 @@ export function LearnerPerformanceView({
         comparisonNote={learner.receipts.comparisonNote}
       >
         {learner.receipts.rows.length === 0 && learner.receipts.comparisonNote === "No due file assignments yet." ? (
-          <p className="text-lg">This section has no digital file assignment yet.</p>
+          <p className={`${readingClass} text-lg`}>This section has no digital file assignment yet.</p>
         ) : null}
         {learner.receipts.rows.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className={tableClass}>
-              <caption className="sr-only">File receipts for {learner.displayName}, earliest due date first.</caption>
-              <thead>
-                <tr>
-                  <th className={headClass}>Assignment</th>
-                  <th className={headClass}>Due</th>
-                  <th className={headClass}>Result</th>
-                  <th className={headClass}>Received on</th>
-                </tr>
-              </thead>
-              <tbody>
-                {learner.receipts.rows.map((row) => (
-                  <tr key={row.assignmentId}>
-                    <th className={`${cellClass} text-left font-medium`}>{row.title}</th>
-                    <td className={cellClass}>{row.dueLabel}</td>
-                    <td className={cellClass}>{row.result}</td>
-                    <td className={cellClass}>{row.receivedOnLabel}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <PerformanceTable
+            name="learner-receipts"
+            caption={`File receipts for ${learner.displayName}, earliest due date first.`}
+            columns={["Assignment", "Due", "Result", "Received on"]}
+            rows={learner.receipts.rows.map((row) => ({
+              key: row.assignmentId,
+              renderCells: () => [row.title, row.dueLabel, row.result, row.receivedOnLabel],
+            }))}
+          />
         ) : null}
       </ReceiptSection>
       <section className="flex flex-col gap-2">
-        <h2 className="text-xl font-semibold">Attendance</h2>
-        <AttendanceDetail learner={learner} />
+        <div className={`${readingClass} flex flex-col gap-2`}>
+          <h2 className="text-xl font-semibold">Attendance</h2>
+          <AttendanceDetail learner={learner} />
+        </div>
         {learner.sessions.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className={tableClass}>
-              <caption className="sr-only">Eligible sessions for {learner.displayName}.</caption>
-              <thead>
-                <tr>
-                  <th className={headClass}>Date</th>
-                  <th className={headClass}>Class</th>
-                  <th className={headClass}>Current status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {learner.sessions.map((session) => (
-                  <tr key={session.sessionId}>
-                    <td className={cellClass}>{session.whenLabel}</td>
-                    <td className={cellClass}>{session.title}</td>
-                    <td className={cellClass}>{session.statusLabel}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <PerformanceTable
+            name="learner-sessions"
+            caption={`Eligible sessions for ${learner.displayName}.`}
+            lead="td"
+            columns={["Date", "Class", "Current status"]}
+            rows={learner.sessions.map((session) => ({
+              key: session.sessionId,
+              renderCells: () => [session.whenLabel, session.title, session.statusLabel],
+            }))}
+          />
         ) : null}
       </section>
     </div>
@@ -253,52 +272,40 @@ export function CenterPerformanceView({
   sectionHref: (sectionId: string) => string;
 }) {
   return (
-    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4">
+      <div className={`${readingClass} flex flex-col gap-4`}>
       <p className="text-base leading-6">{TRAJECTORY_RULE}</p>
       <p className="text-base leading-6">
         The counts below show how many learners have each label. A section does not receive one label of its own.
       </p>
       <p className="text-base leading-6">{ATTENDANCE_NOTE}</p>
       {sections.length === 0 ? <p className="text-lg">No sections yet.</p> : null}
+      </div>
       {sections.length > 0 ? (
-        <div className="overflow-x-auto">
-          <table className={tableClass}>
-            <caption className="sr-only">Performance for each section in this center.</caption>
-            <thead>
-              <tr>
-                <th className={headClass}>Section</th>
-                <th className={headClass}>Grade average</th>
-                <th className={headClass}>Attendance rate</th>
-                <th className={headClass}>Attendance coverage</th>
-                <th className={headClass}>Overdue files</th>
-                <th className={headClass}>Improving</th>
-                <th className={headClass}>Steady</th>
-                <th className={headClass}>Declining</th>
-                <th className={headClass}>Insufficient data</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sections.map((section) => (
-                <tr key={section.sectionId}>
-                  <th className={`${cellClass} text-left font-medium`}>
-                    <Link className="underline" href={sectionHref(section.sectionId)}>
-                      {section.sectionName}
-                    </Link>
-                    <span className="block font-normal text-zinc-700">{section.courseTitle}</span>
-                  </th>
-                  <td className={cellClass}>{section.gradeAverageLabel}</td>
-                  <td className={cellClass}>{section.attendance.confirmedLabel}</td>
-                  <td className={cellClass}>{section.attendance.coverageLabel}</td>
-                  <td className={cellClass}>{section.files.overdueLabel}</td>
-                  <td className={cellClass}>{section.trajectoryCounts.Improving}</td>
-                  <td className={cellClass}>{section.trajectoryCounts.Steady}</td>
-                  <td className={cellClass}>{section.trajectoryCounts.Declining}</td>
-                  <td className={cellClass}>{section.trajectoryCounts["Insufficient data"]}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <PerformanceTable
+          name="center"
+          caption="Performance for each section in this center."
+          columns={["Section", "Grade average", "Attendance rate", "Attendance coverage", "Overdue files", "Improving", "Steady", "Declining", "Insufficient data"]}
+          rows={sections.map((section) => ({
+            key: section.sectionId,
+            renderCells: () => [
+              <>
+                <Link className="underline" href={sectionHref(section.sectionId)}>
+                  {section.sectionName}
+                </Link>
+                <span className="block font-normal text-zinc-700">{section.courseTitle}</span>
+              </>,
+              section.gradeAverageLabel,
+              section.attendance.confirmedLabel,
+              section.attendance.coverageLabel,
+              section.files.overdueLabel,
+              section.trajectoryCounts.Improving,
+              section.trajectoryCounts.Steady,
+              section.trajectoryCounts.Declining,
+              section.trajectoryCounts["Insufficient data"],
+            ],
+          }))}
+        />
       ) : null}
     </div>
   );
@@ -319,10 +326,12 @@ function ReceiptSection({
 }) {
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-xl font-semibold">{heading}</h2>
-      <p className="text-base leading-6">{scopeNote}</p>
-      <p className="text-lg">Received by now: {receivedByNowLabel}.</p>
-      <p className="text-base leading-6">{comparisonNote}</p>
+      <div className={`${readingClass} flex flex-col gap-2`}>
+        <h2 className="text-xl font-semibold">{heading}</h2>
+        <p className="text-base leading-6">{scopeNote}</p>
+        <p className="text-lg">Received by now: {receivedByNowLabel}.</p>
+        <p className="text-base leading-6">{comparisonNote}</p>
+      </div>
       {children}
     </section>
   );
@@ -330,7 +339,7 @@ function ReceiptSection({
 
 function SummaryList({ model }: { model: SectionPerformance }) {
   return (
-    <div className="flex flex-col gap-2 text-lg">
+    <div className={`${readingClass} flex flex-col gap-2 text-lg`}>
       <p>Grade average: {model.gradeAverageLabel}. Learners in that average: {model.learnersInAverage}.</p>
       <p>Awaiting grade: {model.awaitingGrade}. Needs review: {model.needsReview}.</p>
       <p>Digital files submitted: {model.files.submittedLabel}. Overdue files: {model.files.overdueLabel}.</p>
@@ -351,7 +360,7 @@ function SummaryList({ model }: { model: SectionPerformance }) {
 
 function AttendanceDetail({ learner }: { learner: LearnerPerformance }) {
   return (
-    <div className="flex flex-col gap-2 text-lg">
+    <div className={`${readingClass} flex flex-col gap-2 text-lg`}>
       <p className="text-base leading-6">{ATTENDANCE_NOTE}</p>
       <p>Eligible sessions: {learner.attendance.eligibleSessions}.</p>
       <p>

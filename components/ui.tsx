@@ -8,16 +8,21 @@ export function Shell({
 }: {
   title: string;
   lede?: string;
-  wide?: boolean;
+  /// True keeps the usual wide column. "performance" uses that column until
+  /// 1280px, then widens to 1152px so the tables fit. The title and the
+  /// introduction stay at the usual reading width and sit in the middle of
+  /// that wider area. w-full keeps a short title the full reading width, so
+  /// its left edge matches the paragraphs. The words themselves stay
+  /// left-aligned. Other pages do not use that width.
+  wide?: boolean | "performance";
   children: ReactNode;
 }) {
+  const width = wide === "performance" ? "max-w-3xl xl:max-w-6xl" : wide ? "max-w-3xl" : "max-w-lg";
+  const reading = wide === "performance" ? "w-full max-w-3xl xl:mx-auto" : "";
   return (
-    <main
-      id="main-content"
-      className={`mx-auto flex w-full flex-col gap-6 bg-white px-4 py-8 text-zinc-950 ${wide ? "max-w-3xl" : "max-w-lg"}`}
-    >
-      <h1 className="text-3xl font-semibold leading-tight">{title}</h1>
-      {lede ? <p className="text-lg leading-7">{lede}</p> : null}
+    <main id="main-content" className={`mx-auto flex w-full flex-col gap-6 bg-white px-4 py-8 text-zinc-950 ${width}`}>
+      <h1 className={`text-3xl font-semibold leading-tight ${reading}`}>{title}</h1>
+      {lede ? <p className={`text-lg leading-7 ${reading}`}>{lede}</p> : null}
       {children}
     </main>
   );
