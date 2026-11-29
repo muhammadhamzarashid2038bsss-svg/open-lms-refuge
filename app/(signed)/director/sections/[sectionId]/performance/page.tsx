@@ -24,7 +24,7 @@ async function DirectorSection({ params }: { params: Promise<{ sectionId: string
   const model = actor ? await loadSectionPerformance(actor, sectionId) : null;
   if (!model) redirect("/director/performance");
   return (
-    <Shell wide title={`${model.sectionName} performance`} lede={`${model.courseTitle}. This center only.`}>
+    <Shell wide="performance" title={`${model.sectionName} performance`} lede={`${model.courseTitle}. This center only.`}>
       <SectionPerformanceView
         model={model}
         backHref="/director/performance"

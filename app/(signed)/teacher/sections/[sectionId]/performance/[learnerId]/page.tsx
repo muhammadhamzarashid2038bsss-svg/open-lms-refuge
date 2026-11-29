@@ -28,7 +28,7 @@ async function TeacherLearner({ params }: { params: Promise<{ sectionId: string;
   const page = actor ? await loadLearnerPerformance(actor, sectionId, learnerId) : null;
   if (!page) redirect("/teacher");
   return (
-    <Shell wide title={page.learner.displayName} lede="Settled marks, file submissions, and attendance for this learner.">
+    <Shell wide="performance" title={page.learner.displayName} lede="Settled marks, file submissions, and attendance for this learner.">
       <LearnerPerformanceView
         sectionName={page.sectionName}
         courseTitle={page.courseTitle}
