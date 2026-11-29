@@ -3,10 +3,20 @@
 // button, so a phone does not show two separate forms.
 
 import { act } from "react";
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ManageSectionAssignments } from "@/components/manage-section-assignments";
 import type { ManagedSection } from "@/lib/lms/section-management";
+
+const { reassignSectionAction } = vi.hoisted(() => ({
+  reassignSectionAction: vi.fn<(formData: FormData) => Promise<void>>(async () => undefined),
+}));
+
+vi.mock("@/app/actions/handoff", () => ({
+  assignUnstaffedSectionAction: vi.fn(async () => undefined),
+  reassignSectionAction,
+}));
 
 const sections: ManagedSection[] = [
   {
@@ -111,5 +121,67 @@ describe("manage section assignments", () => {
     const outgoing = [...container.querySelectorAll("select")].at(1);
     expect(outgoing?.querySelectorAll("option")).toHaveLength(2);
     expect(container.querySelector("input[name='assignment']")).toHaveProperty("value", "two|ada");
+  });
+
+  it("asks before reassigning, and Cancel, Escape, and one confirm keep the chosen teachers", async () => {
+    await renderForm();
+    await choose("one");
+    const incoming = container.querySelector("select[name='incomingTeacherId']");
+    if (!(incoming instanceof HTMLSelectElement)) throw new Error("incoming teacher missing");
+    await act(async () => {
+      incoming.value = "cy";
+      incoming.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+    const open = () => {
+      const button = [...container.querySelectorAll("button")].find((item) => item.textContent === "Reassign section");
+      if (!(button instanceof HTMLButtonElement)) throw new Error("missing Reassign section");
+      return button;
+    };
+    expect(open().type).toBe("button");
+    await act(async () => {
+      open().click();
+    });
+    expect(reassignSectionAction).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("Reassign Morning Group (Demo English and Number Sense) from Ada?");
+    expect(document.activeElement).toBe(container.querySelector("[role='group'] p"));
+    expect(incoming.value).toBe("cy");
+
+    const cancel = [...container.querySelectorAll("button")].find((item) => item.textContent === "Cancel");
+    if (!(cancel instanceof HTMLButtonElement)) throw new Error("missing Cancel");
+    await act(async () => {
+      cancel.click();
+    });
+    expect(reassignSectionAction).not.toHaveBeenCalled();
+    expect(container.textContent).not.toContain("prepares a handoff");
+    expect(document.activeElement).toBe(open());
+    expect(container.querySelector("select[name='incomingTeacherId']")).toHaveProperty("value", "cy");
+
+    await act(async () => {
+      open().click();
+    });
+    const group = container.querySelector("[role='group']");
+    if (!(group instanceof HTMLElement)) throw new Error("missing confirmation");
+    await act(async () => {
+      group.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(reassignSectionAction).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(open());
+    expect(container.querySelector("select[name='incomingTeacherId']")).toHaveProperty("value", "cy");
+
+    await act(async () => {
+      open().click();
+    });
+    const confirm = container.querySelector("button[type='submit']");
+    if (!(confirm instanceof HTMLButtonElement)) throw new Error("missing confirm");
+    await act(async () => {
+      confirm.click();
+      confirm.click();
+    });
+    expect(reassignSectionAction).toHaveBeenCalledTimes(1);
+    const submitted = reassignSectionAction.mock.calls[0]?.[0];
+    if (!(submitted instanceof FormData)) throw new Error("the reassignment was not submitted");
+    expect(submitted.get("assignment")).toBe("one|ada");
+    expect(submitted.get("incomingTeacherId")).toBe("cy");
   });
 });

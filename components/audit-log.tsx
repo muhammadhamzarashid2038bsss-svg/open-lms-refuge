@@ -4,6 +4,36 @@ import { buttonClass, labelClass } from "./ui";
 const ACTIONS = ["VIEW", "CREATE", "UPDATE", "DEACTIVATE", "EXPORT", "RESOLVE_CONFLICT", "GENERATE_HANDOFF", "UPDATE_RISK_FLAG"];
 const ENTITIES = ["GRADE_ENTRY", "PROGRESS_NOTE", "HANDOFF_REPORT", "RISK_FLAG", "EXPORT", "USER", "ATTENDANCE", "SUBMISSION", "SKILL_TAG"];
 
+// Display words only. The option value stays the stored code so the existing
+// filter still matches that code. An unknown code stays visible as stored.
+const ACTION_LABELS: Record<string, string> = {
+  VIEW: "Viewed",
+  CREATE: "Created",
+  UPDATE: "Updated",
+  DEACTIVATE: "Switched off",
+  EXPORT: "Exported",
+  RESOLVE_CONFLICT: "Resolved a conflict",
+  GENERATE_HANDOFF: "Prepared a handoff",
+  UPDATE_RISK_FLAG: "Updated a check-in suggestion",
+};
+
+const ENTITY_LABELS: Record<string, string> = {
+  GRADE_ENTRY: "Grade",
+  PROGRESS_NOTE: "Progress note",
+  HANDOFF_REPORT: "Handoff report",
+  RISK_FLAG: "Check-in suggestion",
+  EXPORT: "Export",
+  USER: "Account",
+  ATTENDANCE: "Attendance",
+  SUBMISSION: "Homework file",
+  SKILL_TAG: "Skill category",
+  FUNDER_REQUIREMENT: "Funder requirement",
+};
+
+function auditLabel(code: string, labels: Record<string, string>): string {
+  return labels[code] ?? code;
+}
+
 export function AuditLogView({
   rows,
   actors,
@@ -24,7 +54,7 @@ export function AuditLogView({
             <option value="">Any</option>
             {ACTIONS.map((action) => (
               <option key={action} value={action}>
-                {action}
+                {auditLabel(action, ACTION_LABELS)}
               </option>
             ))}
           </select>
@@ -35,7 +65,7 @@ export function AuditLogView({
             <option value="">Any</option>
             {ENTITIES.map((entity) => (
               <option key={entity} value={entity}>
-                {entity}
+                {auditLabel(entity, ENTITY_LABELS)}
               </option>
             ))}
           </select>
@@ -69,7 +99,7 @@ export function AuditLogView({
         {rows.map((row) => (
           <li key={row.id} className="rounded-lg border-2 border-zinc-950 p-3">
             <p className="text-lg font-medium">
-              {row.action} · {row.entityType}
+              {auditLabel(row.action, ACTION_LABELS)} · {auditLabel(row.entityType, ENTITY_LABELS)}
             </p>
             <p className="text-base">{row.atLabel}</p>
             <p className="text-base">Actor: {row.actorName}</p>
