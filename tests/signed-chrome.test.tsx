@@ -141,7 +141,10 @@ describe("signed-in chrome", () => {
     const buttons = [...container.querySelectorAll("button")].map((button) => button.textContent);
     expect(buttons).not.toContain("Sign out");
     expect(buttons).toContain("Save a practice record on this phone");
-    expect(container.textContent).toContain("Saved on this phone, waiting to send: 1.");
+    expect(container.textContent).toContain("On this phone: 1 items counted here.");
+    expect(container.textContent).toContain(
+      "This count includes practice records saved only on this phone and attendance marks waiting to send. Practice records are not sent. Grades, notes, and homework are not included.",
+    );
   });
 });
 

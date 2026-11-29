@@ -63,10 +63,15 @@ export function PhoneTools({ userId, centerId }: { userId: string; centerId: str
         Sign-in ends after 30 minutes with no use, or after 8 hours. Use Sign out at the top of the page before you hand
         the phone to someone else.
       </p>
+      {/* The number is practice rows plus pending attendance only. Practice
+          rows never upload. The second sentence says that, so the count is
+          not read as every grade, note, or homework file on the phone. */}
       <p className="text-lg leading-7">
-        {waiting === null
-          ? "Saved on this phone, waiting to send: check below."
-          : `Saved on this phone, waiting to send: ${waiting}.`}
+        {waiting === null ? "On this phone: check below." : `On this phone: ${waiting} items counted here.`}
+      </p>
+      <p className="text-lg leading-7">
+        This count includes practice records saved only on this phone and attendance marks waiting to send. Practice
+        records are not sent. Grades, notes, and homework are not included.
       </p>
       <button
         className={secondaryButtonClass}

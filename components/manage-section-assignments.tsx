@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { assignUnstaffedSectionAction, reassignSectionAction } from "@/app/actions/handoff";
 import type { ManagedSection } from "@/lib/lms/section-management";
 import { sectionAssignmentLabel } from "@/lib/lms/teacher-label";
-import { buttonClass, labelClass } from "./ui";
+import { buttonClass, labelClass, secondaryButtonClass } from "./ui";
 
 export function ManageSectionAssignments({
   sections,
@@ -86,53 +86,157 @@ export function ManageSectionAssignments({
               )}
             </form>
           ) : (
-            <form key={`${selected.id}:${currentOutgoing}`} action={reassignSectionAction} className="flex flex-col gap-3">
-              <div>
-                <p className="text-lg font-medium">Current teachers</p>
-                <ul className="mt-1 flex flex-col gap-1 text-lg">
-                  {selected.currentTeachers.map((teacher) => (
-                    <li key={teacher.id} className="break-words">{teacher.name}</li>
-                  ))}
-                </ul>
-              </div>
-              {selected.currentTeachers.length > 1 ? (
-                <label className={labelClass}>
-                  Outgoing teacher
-                  <select
-                    className="min-h-12 w-full rounded-lg border-2 border-zinc-950 bg-white px-3 text-lg"
-                    value={currentOutgoing}
-                    onChange={(event) => setOutgoingId(event.target.value)}
-                  >
-                    {selected.currentTeachers.map((teacher) => (
-                      <option key={teacher.id} value={teacher.id}>
-                        {teacher.name}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="text-base font-normal leading-6">The handoff covers only the selected assignment.</span>
-                </label>
-              ) : (
-                <p className="break-words text-lg">This transfers the assignment for {selected.currentTeachers[0]?.name}.</p>
-              )}
-              <input type="hidden" name="assignment" value={`${selected.id}|${currentOutgoing}`} />
-              <label className={labelClass}>
-                Incoming teacher
-                <select className="min-h-12 w-full rounded-lg border-2 border-zinc-950 bg-white px-3 text-lg" name="incomingTeacherId" defaultValue="">
-                  <option value="">{blankOptionLabel}</option>
-                  {incoming.map((teacher) => (
-                    <option key={teacher.id} value={teacher.id}>
-                      {teacher.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button className={buttonClass} type="submit">
-                Reassign section
-              </button>
-            </form>
+            <ReassignSectionForm
+              key={`${selected.id}:${currentOutgoing}`}
+              sectionId={selected.id}
+              sectionName={selected.sectionName}
+              courseTitle={selected.courseTitle}
+              teachers={selected.currentTeachers}
+              outgoingId={currentOutgoing}
+              onOutgoing={setOutgoingId}
+              incoming={incoming}
+              blankOptionLabel={blankOptionLabel}
+            />
           )}
         </>
       ) : null}
     </section>
+  );
+}
+
+function ReassignSectionForm({
+  sectionId,
+  sectionName,
+  courseTitle,
+  teachers,
+  outgoingId,
+  onOutgoing,
+  incoming,
+  blankOptionLabel,
+}: {
+  sectionId: string;
+  sectionName: string;
+  courseTitle: string;
+  teachers: { id: string; name: string }[];
+  outgoingId: string;
+  onOutgoing: (teacherId: string) => void;
+  incoming: { id: string; name: string }[];
+  blankOptionLabel: string;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [pending, setPending] = useState(false);
+  const questionRef = useRef<HTMLParagraphElement>(null);
+  // The opening button leaves the page while the question is showing.
+  // This points at the button React puts back when the person backs out.
+  const openerRef = useRef<HTMLButtonElement | null>(null);
+  const returnFocusToOpener = useRef(false);
+  // A second tap can arrive before the button is disabled. This blocks that
+  // extra submit without changing the reassignment action.
+  const submitLock = useRef(false);
+  const questionId = `reassign-${sectionId}-${outgoingId}`;
+  const outgoingName = teachers.find((teacher) => teacher.id === outgoingId)?.name ?? "the current teacher";
+
+  useEffect(() => {
+    if (confirming) questionRef.current?.focus();
+  }, [confirming]);
+
+  useEffect(() => {
+    if (confirming || !returnFocusToOpener.current) return;
+    returnFocusToOpener.current = false;
+    const opener = openerRef.current;
+    if (!opener?.isConnected) return;
+    opener.focus();
+  }, [confirming]);
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    if (submitLock.current || pending) {
+      event.preventDefault();
+      return;
+    }
+    submitLock.current = true;
+    setPending(true);
+  }
+
+  function cancel() {
+    if (pending) return;
+    returnFocusToOpener.current = true;
+    setConfirming(false);
+  }
+
+  return (
+    <form action={reassignSectionAction} className="flex flex-col gap-3" onSubmit={onSubmit}>
+      <div>
+        <p className="text-lg font-medium">Current teachers</p>
+        <ul className="mt-1 flex flex-col gap-1 text-lg">
+          {teachers.map((teacher) => (
+            <li key={teacher.id} className="break-words">{teacher.name}</li>
+          ))}
+        </ul>
+      </div>
+      {teachers.length > 1 ? (
+        <label className={labelClass}>
+          Outgoing teacher
+          <select
+            className="min-h-12 w-full rounded-lg border-2 border-zinc-950 bg-white px-3 text-lg"
+            value={outgoingId}
+            onChange={(event) => onOutgoing(event.target.value)}
+          >
+            {teachers.map((teacher) => (
+              <option key={teacher.id} value={teacher.id}>
+                {teacher.name}
+              </option>
+            ))}
+          </select>
+          <span className="text-base font-normal leading-6">The handoff covers only the selected assignment.</span>
+        </label>
+      ) : (
+        <p className="break-words text-lg">This transfers the assignment for {teachers[0]?.name}.</p>
+      )}
+      <input type="hidden" name="assignment" value={`${sectionId}|${outgoingId}`} />
+      <label className={labelClass}>
+        Incoming teacher
+        <select className="min-h-12 w-full rounded-lg border-2 border-zinc-950 bg-white px-3 text-lg" name="incomingTeacherId" defaultValue="">
+          <option value="">{blankOptionLabel}</option>
+          {incoming.map((teacher) => (
+            <option key={teacher.id} value={teacher.id}>
+              {teacher.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {confirming ? (
+        <div
+          role="group"
+          aria-labelledby={questionId}
+          className="flex flex-col gap-2 rounded-lg border-2 border-zinc-950 p-3"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            // One Escape should only close this question. The page menu also
+            // listens for Escape, and a shared phone has one keyboard focus.
+            event.stopPropagation();
+            cancel();
+          }}
+        >
+          <p
+            id={questionId}
+            ref={questionRef}
+            tabIndex={-1}
+            className="text-lg font-medium focus:outline focus:outline-[3px] focus:outline-offset-[3px] focus:outline-zinc-950"
+          >
+            Reassign {sectionName} ({courseTitle}) from {outgoingName}? This prepares a handoff. The teachers you chose stay selected.
+          </p>
+          <button className={secondaryButtonClass} type="button" disabled={pending} onClick={cancel}>
+            Cancel
+          </button>
+          <button className={buttonClass} type="submit" disabled={pending}>
+            {pending ? "Reassigning…" : "Reassign section"}
+          </button>
+        </div>
+      ) : (
+        <button ref={openerRef} className={buttonClass} type="button" onClick={() => setConfirming(true)}>
+          Reassign section
+        </button>
+      )}
+    </form>
   );
 }

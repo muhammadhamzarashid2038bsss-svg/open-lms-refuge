@@ -29,8 +29,8 @@ export function RiskCheckIns({
 }) {
   return (
     <div className="flex flex-col gap-8">
-      <RiskRunForm />
-      <ThresholdForm watch={watch} high={high} />
+      {/* A director reads who may need a check-in before starting a new run
+          or changing the Watch and High levels. The forms stay the same. */}
       <section className="flex flex-col gap-4">
         <h2 className="text-xl font-semibold">Suggestions</h2>
         <p className="text-lg">
@@ -54,6 +54,8 @@ export function RiskCheckIns({
           ))}
         </ul>
       </section>
+      <RiskRunForm />
+      <ThresholdForm watch={watch} high={high} />
       {earlier.length > 0 ? (
         <details className="flex flex-col gap-3">
           <summary className="cursor-pointer text-xl font-semibold">Earlier results</summary>
