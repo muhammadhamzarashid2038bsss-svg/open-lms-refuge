@@ -41,6 +41,8 @@ const NO_ROOM = "This phone does not have enough free space for this file. It wa
 const UNMEASURED = "This phone could not measure its free space. The file was not saved.";
 const LOCKED = "This phone is locked for another account. The file was not saved.";
 const UNREADABLE = "This phone's saved files could not be read. They were not deleted.";
+const ALREADY_SENDING = "This file is already being sent.";
+const NOT_REMOVED = "This file could not be removed. It is still on this phone.";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -224,6 +226,48 @@ export async function queueHomeworkFile(
     if (error instanceof DOMException && (error.name === "QuotaExceededError" || error.name === "NS_ERROR_DOM_QUOTA_REACHED")) {
       return { ok: false, message: NO_ROOM };
     }
+    return { ok: false, message: UNREADABLE };
+  }
+}
+
+function canDiscard(status: FileQueueStatus): boolean {
+  return status === "queued" || status === "failed";
+}
+
+/// Deletes one unsent homework file and the bytes stored on that row.
+/// A file that is already on its way to the server stays, because this phone
+/// cannot cancel that transfer. A submitted file stays as well.
+export async function removeQueuedHomeworkFile(
+  factory: IDBFactory,
+  owner: FileOwner,
+  clientSubmissionId: string,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (!CLIENT_ID.test(clientSubmissionId)) return { ok: false, message: NOT_REMOVED };
+  try {
+    return await withDb(factory, (db) =>
+      runLocalTransaction(db, ["fileQueue", "deviceLock", "meta"], "readwrite", async (tx) => {
+        const locked = lockBlocks(await localRequest(tx.objectStore("deviceLock").get("current")), owner);
+        if (locked === "bad") return { ok: false as const, message: UNREADABLE };
+        if (locked) return { ok: false as const, message: NOT_REMOVED };
+        const deviceId = deviceIdOf(await localRequest(tx.objectStore("meta").get("device")));
+        if (!deviceId || deviceId === "bad") return { ok: false as const, message: UNREADABLE };
+        const store = tx.objectStore("fileQueue");
+        const current = parseRow(await localRequest(store.get(clientSubmissionId)));
+        if (!current || current.userId !== owner.userId || current.centerId !== owner.centerId || current.learnerId !== owner.learnerId.toLowerCase()) {
+          return { ok: false as const, message: NOT_REMOVED };
+        }
+        if (current.localDeviceId !== deviceId) return { ok: false as const, message: NOT_REMOVED };
+        if (current.status === "uploading" || current.status === "awaiting_confirmation") {
+          return { ok: false as const, message: ALREADY_SENDING };
+        }
+        if (!canDiscard(current.status)) return { ok: false as const, message: NOT_REMOVED };
+        await localRequest(store.delete(clientSubmissionId));
+        const gone = await localRequest(store.get(clientSubmissionId));
+        if (gone != null) return { ok: false as const, message: NOT_REMOVED };
+        return { ok: true as const };
+      }),
+    );
+  } catch {
     return { ok: false, message: UNREADABLE };
   }
 }

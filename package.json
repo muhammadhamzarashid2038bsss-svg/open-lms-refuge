@@ -32,7 +32,8 @@
     "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@serwist/cli": "^9.5.13",

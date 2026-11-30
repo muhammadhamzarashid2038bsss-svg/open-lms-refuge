@@ -7,6 +7,7 @@ import type { SubmissionDeps } from "@/lib/data/submissions";
 import { type AllowedSubmissionMime } from "@/lib/storage/file-policy";
 import type { StorageAdapter } from "@/lib/storage/types";
 import { StorageUnavailableError } from "@/lib/storage/types";
+import { minimalJpegBytes } from "./homework-bytes";
 
 const CENTER = "00000000-0000-4000-8000-0000000000c1";
 const SECTION = "00000000-0000-4000-8000-0000000000b1";
@@ -157,6 +158,7 @@ export type MemoryStorage = StorageAdapter & {
   failPut: boolean;
   failHead: boolean;
   shortRead: boolean;
+  extraStreamBytes: number;
 };
 
 export function memoryStorage(): MemoryStorage {
@@ -170,6 +172,7 @@ export function memoryStorage(): MemoryStorage {
     failPut: false,
     failHead: false,
     shortRead: false,
+    extraStreamBytes: 0,
     async presignPut(input) {
       if (store.failPut) throw new StorageUnavailableError();
       store.puts.push(input);
@@ -192,6 +195,9 @@ export function memoryStorage(): MemoryStorage {
       const found = objects.get(key);
       if (!found) return null;
       const bytes = store.shortRead ? found.bytes.subarray(0, 1) : found.bytes;
+      if (!store.shortRead && store.extraStreamBytes > 0) {
+        return Readable.from([Buffer.concat([bytes, Buffer.alloc(store.extraStreamBytes)])]);
+      }
       return Readable.from([bytes]);
     },
     async delete(key) {
@@ -227,7 +233,7 @@ export function fileClaim(bytes: Buffer, mime: AllowedSubmissionMime, assignment
 }
 
 export function jpegBytes(): Buffer {
-  return Buffer.from([0xff, 0xd8, 0xff, 0xdb, 0x00, 0x43, 0x00, 0xff, 0xd9]);
+  return Buffer.from(minimalJpegBytes());
 }
 
 export function putObject(storage: MemoryStorage, key: string, bytes: Buffer, contentType: string | null) {

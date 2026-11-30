@@ -16,11 +16,22 @@ import {
   openWorkingDatabase,
   runLocalTransaction,
 } from "../lib/device/local-db";
-import { listQueuedFiles, queueHomeworkFile, type FileOwner } from "../lib/device/file-queue";
+import { listQueuedFiles, queueHomeworkFile, removeQueuedHomeworkFile, updateQueuedFile, type FileOwner } from "../lib/device/file-queue";
 import { sendPendingSubmissions, type FileUploader } from "../lib/device/file-upload";
 import { sha256Hex } from "../lib/device/sha256";
 import { PHOTO_TARGET_BYTES, prepareStoredFile, type ImageCodec } from "../lib/lms/photo-prepare";
-import { MAX_SUBMISSION_BYTES, sniffSubmissionMime } from "../lib/storage/file-rules";
+import { browserImageCodec, codecOrUnavailable } from "../lib/device/browser-image";
+import { MAX_DECODED_PIXELS, MAX_SUBMISSION_BYTES, sniffSubmissionMime } from "../lib/storage/file-rules";
+import {
+  headerOnlyWebpBytes,
+  jpegWithCommentBytes,
+  losslessWebpBytes,
+  lossyWebpBytes,
+  minimalJpegBytes,
+  minimalPdfBytes,
+  minimalPngBytes,
+  pngWithTextBytes,
+} from "./support/homework-bytes";
 import { registerOfflinePhone } from "../lib/data/sync-attendance";
 
 globalThis.IDBKeyRange = IDBKeyRange;
@@ -54,14 +65,6 @@ function jpeg(size = 32): Uint8Array {
   bytes[2] = 0xff;
   bytes[size - 2] = 0xff;
   bytes[size - 1] = 0xd9;
-  return bytes;
-}
-
-function png(size = 32): Uint8Array {
-  const bytes = new Uint8Array(size);
-  [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].forEach((byte, index) => {
-    bytes[index] = byte;
-  });
   return bytes;
 }
 
@@ -139,11 +142,11 @@ describe("file database upgrade", () => {
 describe("photo preparation", () => {
   it("keeps an allowed small file, refuses other types, and does not compress a PDF", async () => {
     const calls: { mime: string }[] = [];
-    const small = await prepareStoredFile({ filename: "sheet.jpg", bytes: jpeg() }, codec(null, calls));
+    const small = await prepareStoredFile({ filename: "sheet.jpg", bytes: minimalJpegBytes() }, codec(null, calls));
     expect(small.ok && small.mimeType).toBe("image/jpeg");
     expect(calls).toHaveLength(0);
-    const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]);
-    const kept = await prepareStoredFile({ filename: "work.pdf", bytes: pdf }, codec(jpeg(), calls));
+    const pdf = minimalPdfBytes();
+    const kept = await prepareStoredFile({ filename: "work.pdf", bytes: pdf }, codec(minimalJpegBytes(), calls));
     expect(kept.ok && kept.bytes).toEqual(pdf);
     expect(calls).toHaveLength(0);
     const svg = await prepareStoredFile({ filename: "x.svg", bytes: new TextEncoder().encode("<svg></svg>") }, codec(jpeg()));
@@ -154,28 +157,164 @@ describe("photo preparation", () => {
     expect(exe.ok).toBe(false);
     const zip = await prepareStoredFile({ filename: "x.zip", bytes: Uint8Array.from([0x50, 0x4b, 0x03, 0x04, 0, 0]) }, codec(jpeg()));
     expect(zip.ok).toBe(false);
-    const webp = new Uint8Array(16);
-    webp.set([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
-    const webpKept = await prepareStoredFile({ filename: "scan.webp", bytes: webp }, codec(jpeg(), calls));
+    let webpDecodes = 0;
+    const webpKept = await prepareStoredFile(
+      { filename: "scan.webp", bytes: await lossyWebpBytes() },
+      {
+        async decode() {
+          webpDecodes += 1;
+          return { hasAlpha: false, width: 1, height: 1 };
+        },
+        async encode() {
+          throw new Error("a small WebP is not recompressed");
+        },
+      },
+    );
     expect(webpKept.ok && webpKept.mimeType).toBe("image/webp");
+    expect(webpDecodes).toBe(1);
+    const losslessKept = await prepareStoredFile(
+      { filename: "scan.webp", bytes: await losslessWebpBytes() },
+      {
+        async decode() {
+          return { hasAlpha: false, width: 1, height: 1 };
+        },
+        async encode() {
+          throw new Error("a small WebP is not recompressed");
+        },
+      },
+    );
+    expect(losslessKept.ok && losslessKept.mimeType).toBe("image/webp");
     expect(calls).toHaveLength(0);
+  });
+
+  it("does not queue a WebP the phone cannot decode, and still queues a decodable one", async () => {
+    const factory = new IDBFactory();
+    const header = await prepareStoredFile({ filename: "scan.webp", bytes: headerOnlyWebpBytes() }, {
+      async decode() {
+        return null;
+      },
+      async encode() {
+        throw new Error("a rejected WebP is not encoded");
+      },
+    });
+    expect(header.ok).toBe(false);
+    if (!header.ok) expect(header.message).toBe("This file appears incomplete or invalid. It was not stored.");
+    const unavailable = await prepareStoredFile({ filename: "scan.webp", bytes: await lossyWebpBytes() }, codecOrUnavailable());
+    expect(unavailable.ok).toBe(false);
+    const tooManyPixels = await prepareStoredFile({ filename: "scan.webp", bytes: await lossyWebpBytes() }, {
+      async decode() {
+        return { hasAlpha: false, width: 4000, height: 4001 };
+      },
+      async encode() {
+        return null;
+      },
+    });
+    expect(tooManyPixels.ok).toBe(false);
+    expect(4000 * 4000).toBe(MAX_DECODED_PIXELS);
+    const atLimit = await prepareStoredFile({ filename: "scan.webp", bytes: await losslessWebpBytes() }, {
+      async decode() {
+        return { hasAlpha: false, width: 4000, height: 4000 };
+      },
+      async encode() {
+        throw new Error("a small WebP is not encoded");
+      },
+    });
+    expect(atLimit.ok).toBe(true);
+    const before = await listQueuedFiles(factory, owner);
+    expect(before.ok && before.files).toHaveLength(0);
+    const valid = await prepareStoredFile({ filename: "scan.webp", bytes: await lossyWebpBytes() }, {
+      async decode() {
+        return { hasAlpha: false, width: 1, height: 1 };
+      },
+      async encode() {
+        throw new Error("a small WebP is not encoded");
+      },
+    });
+    expect(valid.ok).toBe(true);
+    if (!valid.ok) return;
+    const saved = await queueHomeworkFile(
+      factory,
+      owner,
+      {
+        assignmentId,
+        sectionId,
+        displayFilename: "scan.webp",
+        mimeType: valid.mimeType,
+        checksumSha256: createHash("sha256").update(valid.bytes).digest("hex"),
+        bytes: valid.bytes,
+      },
+      granted,
+    );
+    expect(saved.ok).toBe(true);
+    const listed = await listQueuedFiles(factory, owner);
+    expect(listed.ok && listed.files).toHaveLength(1);
+  });
+
+  it("closes an image bitmap when the picture is too large or the canvas fails", async () => {
+    const previousDocument = globalThis.document;
+    const previousBitmap = globalThis.createImageBitmap;
+    try {
+      let closed = 0;
+      globalThis.document = {
+        createElement() {
+          throw new Error("a picture over the pixel limit is not drawn");
+        },
+      } as unknown as Document;
+      globalThis.createImageBitmap = (async () => ({
+        width: 4000,
+        height: 4001,
+        close() {
+          closed += 1;
+        },
+      })) as typeof createImageBitmap;
+      const huge = browserImageCodec();
+      expect(huge).not.toBeNull();
+      expect(await huge?.decode(await lossyWebpBytes(), "image/webp")).toBeNull();
+      expect(closed).toBe(1);
+
+      closed = 0;
+      globalThis.document = {
+        createElement() {
+          return {
+            width: 0,
+            height: 0,
+            getContext() {
+              throw new Error("canvas failed");
+            },
+          };
+        },
+      } as unknown as Document;
+      globalThis.createImageBitmap = (async () => ({
+        width: 1,
+        height: 1,
+        close() {
+          closed += 1;
+        },
+      })) as typeof createImageBitmap;
+      const broken = browserImageCodec();
+      await expect(broken?.decode(await lossyWebpBytes(), "image/webp")).rejects.toThrow("canvas failed");
+      expect(closed).toBe(1);
+    } finally {
+      globalThis.document = previousDocument;
+      globalThis.createImageBitmap = previousBitmap;
+    }
   });
 
   it("shrinks a large photo in the same format and refuses a result over 1 MB", async () => {
     const seen: { mime: string }[] = [];
-    const source = jpeg(PHOTO_TARGET_BYTES + 20);
-    const smaller = jpeg(1000);
+    const source = jpegWithCommentBytes(PHOTO_TARGET_BYTES + 20);
+    const smaller = minimalJpegBytes();
     const prepared = await prepareStoredFile({ filename: "board.jpg", bytes: source }, codec(smaller, seen));
     expect(prepared.ok).toBe(true);
     if (!prepared.ok) return;
     expect(prepared.mimeType).toBe("image/jpeg");
-    expect(prepared.bytes.byteLength).toBe(1000);
+    expect(prepared.bytes.byteLength).toBe(smaller.byteLength);
     expect(seen.every((call) => call.mime === "image/jpeg")).toBe(true);
     expect(sniffSubmissionMime(prepared.bytes)).toBe("image/jpeg");
     const hash = await sha256Hex(prepared.bytes);
     expect(hash).toBe(createHash("sha256").update(prepared.bytes).digest("hex"));
     const pngSeen: { mime: string }[] = [];
-    const pngSource = png(PHOTO_TARGET_BYTES + 10);
+    const pngSource = pngWithTextBytes(PHOTO_TARGET_BYTES + 10);
     const pngResult = await prepareStoredFile(
       { filename: "scan.png", bytes: pngSource },
       {
@@ -184,7 +323,7 @@ describe("photo preparation", () => {
         },
         async encode(options) {
           pngSeen.push({ mime: options.mime });
-          return png(800);
+          return minimalPngBytes();
         },
       },
     );
@@ -198,7 +337,7 @@ describe("photo preparation", () => {
     if (!changed.ok) return;
     expect(changed.mimeType).toBe("image/jpeg");
     expect(sniffSubmissionMime(changed.bytes)).toBe("image/jpeg");
-    const readable = jpeg(PHOTO_TARGET_BYTES + 80);
+    const readable = jpegWithCommentBytes(PHOTO_TARGET_BYTES + 80);
     const keptLarge = await prepareStoredFile({ filename: "writing.jpg", bytes: source }, codec(readable));
     expect(keptLarge.ok).toBe(true);
     if (!keptLarge.ok) return;
@@ -207,7 +346,7 @@ describe("photo preparation", () => {
   });
 
   it("explains when the phone cannot shrink a readable photo that is still under 1 MB", async () => {
-    const source = jpeg(PHOTO_TARGET_BYTES + 30);
+    const source = jpegWithCommentBytes(PHOTO_TARGET_BYTES + 30);
     const prepared = await prepareStoredFile(
       { filename: "writing.jpg", bytes: source },
       {
@@ -223,6 +362,48 @@ describe("photo preparation", () => {
     if (!prepared.ok) return;
     expect(prepared.note).toContain("could not shrink");
     expect(prepared.bytes).toEqual(source);
+  });
+
+  it("does not queue a malformed file, and still queues a valid one", async () => {
+    const factory = new IDBFactory();
+    const malformed = [
+      Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]),
+      Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      headerOnlyWebpBytes().map((byte, index) => (index === 4 ? 1 : byte)),
+      new TextEncoder().encode("%PDF-1.4\n"),
+    ];
+    for (const bytes of malformed) {
+      const prepared = await prepareStoredFile({ filename: "sheet.jpg", bytes }, codec(null));
+      expect(prepared.ok).toBe(false);
+      if (!prepared.ok) expect(prepared.message).toBe("This file appears incomplete or invalid. It was not stored.");
+    }
+    const brokenWebp = await prepareStoredFile({ filename: "scan.webp", bytes: Uint8Array.from([1, 2, 3, 4]) }, codec(null));
+    expect(brokenWebp.ok).toBe(false);
+    if (!brokenWebp.ok) expect(brokenWebp.message).toBe("This file appears incomplete or invalid. It was not stored.");
+    const notes = await prepareStoredFile({ filename: "notes.txt", bytes: Uint8Array.from([1, 2, 3, 4]) }, codec(null));
+    expect(notes.ok).toBe(false);
+    if (!notes.ok) expect(notes.message).toBe("This file type is not allowed. Use a JPEG, PNG, WebP, or PDF.");
+    const before = await listQueuedFiles(factory, owner);
+    expect(before.ok && before.files).toHaveLength(0);
+    const valid = await prepareStoredFile({ filename: "sheet.jpg", bytes: minimalJpegBytes() }, codec(null));
+    expect(valid.ok).toBe(true);
+    if (!valid.ok) return;
+    const saved = await queueHomeworkFile(
+      factory,
+      owner,
+      {
+        assignmentId,
+        sectionId,
+        displayFilename: "sheet.jpg",
+        mimeType: valid.mimeType,
+        checksumSha256: createHash("sha256").update(valid.bytes).digest("hex"),
+        bytes: valid.bytes,
+      },
+      granted,
+    );
+    expect(saved.ok).toBe(true);
+    const listed = await listQueuedFiles(factory, owner);
+    expect(listed.ok && listed.files).toHaveLength(1);
   });
 });
 
@@ -497,6 +678,83 @@ describe("homework upload", () => {
     expect(done.ok && done.files[0]?.blob).toBeNull();
     expect(done.ok && done.files[0]?.status).toBe("submitted");
     expect(transport.puts).toBe(1);
+  });
+
+  it("deletes one unsent file and its bytes without uploading it or touching another task", async () => {
+    const factory = new IDBFactory();
+    const otherAssignmentId = "00000000-0000-4000-8000-000000000013";
+    const first = await queued(factory);
+    await updateQueuedFile(factory, owner, first.clientSubmissionId, { status: "submitted", blob: null });
+    const replacementBytes = jpeg(48);
+    const replacement = await queueHomeworkFile(
+      factory,
+      owner,
+      {
+        assignmentId,
+        sectionId,
+        displayFilename: "waiting.jpg",
+        mimeType: "image/jpeg",
+        checksumSha256: createHash("sha256").update(replacementBytes).digest("hex"),
+        bytes: replacementBytes,
+      },
+      granted,
+    );
+    expect(replacement.ok).toBe(true);
+    if (!replacement.ok) return;
+    const otherBytes = jpeg(40);
+    const other = await queueHomeworkFile(
+      factory,
+      owner,
+      {
+        assignmentId: otherAssignmentId,
+        sectionId,
+        displayFilename: "other.jpg",
+        mimeType: "image/jpeg",
+        checksumSha256: createHash("sha256").update(otherBytes).digest("hex"),
+        bytes: otherBytes,
+      },
+      granted,
+    );
+    expect(other.ok).toBe(true);
+    if (!other.ok) return;
+    const blocked = await removeQueuedHomeworkFile(factory, owner, first.clientSubmissionId);
+    expect(blocked.ok).toBe(false);
+    expect(await updateQueuedFile(factory, owner, replacement.file.clientSubmissionId, { status: "uploading" })).toBe(true);
+    const busy = await removeQueuedHomeworkFile(factory, owner, replacement.file.clientSubmissionId);
+    expect(busy.ok).toBe(false);
+    if (busy.ok) return;
+    expect(busy.message).toBe("This file is already being sent.");
+    expect(await updateQueuedFile(factory, owner, replacement.file.clientSubmissionId, { status: "queued" })).toBe(true);
+    const removed = await removeQueuedHomeworkFile(factory, owner, replacement.file.clientSubmissionId);
+    expect(removed.ok).toBe(true);
+    const opened = await openWorkingDatabase(factory);
+    expect(opened.ok).toBe(true);
+    if (!opened.ok) return;
+    const row = await runLocalTransaction(opened.db, ["fileQueue"], "readonly", async (tx) =>
+      localRequest(tx.objectStore("fileQueue").get(replacement.file.clientSubmissionId)),
+    );
+    closeWorkingDatabase(opened.db);
+    expect(row).toBeUndefined();
+    const listed = await listQueuedFiles(factory, owner);
+    expect(listed.ok).toBe(true);
+    if (!listed.ok) return;
+    expect(listed.files.map((file) => file.clientSubmissionId).sort()).toEqual([first.clientSubmissionId, other.file.clientSubmissionId].sort());
+    expect(listed.files.find((file) => file.clientSubmissionId === first.clientSubmissionId)?.status).toBe("submitted");
+    expect(listed.files.find((file) => file.clientSubmissionId === other.file.clientSubmissionId)?.blob?.size).toBe(otherBytes.byteLength);
+    const posted: string[] = [];
+    const sent = await sendPendingSubmissions(factory, owner, {
+      online: () => true,
+      fetch: async (_url, init) => {
+        const body = JSON.parse(String(init?.body)) as { clientSubmissionId?: string };
+        if (body.clientSubmissionId) posted.push(body.clientSubmissionId);
+        return Response.json({ acknowledged: true, uploadState: "STORED", submissionId: "00000000-0000-4000-8000-000000000099" });
+      },
+      put: async () => ({ ok: true, status: 200 }),
+    });
+    expect(sent.ok).toBe(true);
+    expect(posted).toEqual([other.file.clientSubmissionId]);
+    expect(posted).not.toContain(replacement.file.clientSubmissionId);
+    expect(posted).not.toContain(first.clientSubmissionId);
   });
 });
 

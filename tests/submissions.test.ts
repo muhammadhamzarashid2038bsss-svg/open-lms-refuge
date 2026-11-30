@@ -13,6 +13,8 @@ import { readObjectStorageConfig } from "../lib/storage/s3-config";
 import { submissionPutCommand } from "../lib/storage/s3";
 import { isUuid } from "../lib/lms/timetable";
 import { registerOfflinePhone } from "../lib/data/sync-attendance";
+import { validateSubmissionBytes } from "../lib/storage/file-rules";
+import { exactJpegBytes, headerOnlyWebpBytes, losslessWebpBytes, lossyWebpBytes, minimalPdfBytes } from "./support/homework-bytes";
 import {
   deps,
   fileClaim,
@@ -221,7 +223,9 @@ describe("submission workflow", () => {
     const row = db.rows[0];
     if (!row) throw new Error("missing row");
     const tampered = Buffer.from(bytes);
-    tampered[3] = 0x11;
+    const entropy = bytes.indexOf(0x34);
+    expect(entropy).toBeGreaterThan(0);
+    tampered[entropy] = 0x35;
     putObject(storage, row.storageKey, tampered, "image/jpeg");
     const mismatch = await finalizeSubmission(learnerActor(), String(started.body.submissionId), deps(db, storage));
     expect(mismatch.body.code).toBe("CHECKSUM_MISMATCH");
@@ -242,12 +246,98 @@ describe("submission workflow", () => {
     const restored = await initiateSubmission(learnerActor(), fileClaim(bytes, "image/jpeg", ids.digital), deps(db, storage));
     expect(restored.status).toBe(200);
     storage.shortRead = false;
-    const pdf = Buffer.from("%PDF-1.4");
+    const pdf = Buffer.from(minimalPdfBytes());
     putObject(storage, row.storageKey, pdf, "image/jpeg");
     db.rows[0]!.byteSize = pdf.length;
     const disguised = await finalizeSubmission(learnerActor(), row.id, deps(db, storage));
     expect(disguised.body.code).toBe("TYPE_MISMATCH");
     expect(db.rows[0]?.uploadState).not.toBe("STORED");
+  });
+
+  it("rejects a malformed file whose checksum matches and deletes the object", async () => {
+    const db = new MemorySubmissionDb();
+    const storage = memoryStorage();
+    const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+    const started = await initiateSubmission(learnerActor(), fileClaim(bytes, "image/jpeg", ids.digital, { clientSubmissionId: "day10-file-cut" }), deps(db, storage));
+    const row = db.rows[0];
+    if (!row) throw new Error("missing row");
+    putObject(storage, row.storageKey, bytes, "image/jpeg");
+    const saved = await finalizeSubmission(learnerActor(), String(started.body.submissionId), deps(db, storage));
+    expect(saved.body.code).toBe("UNSUPPORTED_TYPE");
+    expect(saved.body.error).toBe("This file appears incomplete or invalid. It was not stored.");
+    expect(saved.body.acknowledged).toBe(false);
+    expect(db.rows[0]?.uploadState).toBe("FAILED");
+    expect(db.rows[0]?.uploadState).not.toBe("STORED");
+    expect(storage.deleted).toEqual([row.storageKey]);
+    expect(storage.objects.has(row.storageKey)).toBe(false);
+  });
+
+  it("accepts a structurally valid file of exactly 1 MB", async () => {
+    const db = new MemorySubmissionDb();
+    const storage = memoryStorage();
+    const bytes = Buffer.from(exactJpegBytes(MAX_SUBMISSION_BYTES));
+    expect(bytes.length).toBe(MAX_SUBMISSION_BYTES);
+    expect(validateSubmissionBytes(bytes)).toBe("image/jpeg");
+    const started = await initiateSubmission(learnerActor(), fileClaim(bytes, "image/jpeg", ids.digital, { clientSubmissionId: "day10-file-1mb" }), deps(db, storage));
+    const row = db.rows[0];
+    if (!row) throw new Error("missing row");
+    putObject(storage, row.storageKey, bytes, "image/jpeg");
+    const saved = await finalizeSubmission(learnerActor(), String(started.body.submissionId), deps(db, storage));
+    expect(saved.body).toMatchObject({ acknowledged: true, uploadState: "STORED" });
+    expect(db.rows[0]?.uploadState).toBe("STORED");
+  });
+
+  it("rejects a stream that continues past the size storage reported", async () => {
+    const db = new MemorySubmissionDb();
+    const storage = memoryStorage();
+    const bytes = jpegBytes();
+    const started = await initiateSubmission(learnerActor(), fileClaim(bytes, "image/jpeg", ids.digital, { clientSubmissionId: "day10-file-extra" }), deps(db, storage));
+    const row = db.rows[0];
+    if (!row) throw new Error("missing row");
+    putObject(storage, row.storageKey, bytes, "image/jpeg");
+    storage.extraStreamBytes = 40;
+    const saved = await finalizeSubmission(learnerActor(), String(started.body.submissionId), deps(db, storage));
+    expect(saved.body.acknowledged).toBe(false);
+    expect(saved.body.code).toBe("INCOMPLETE");
+    expect(db.rows[0]?.uploadState).toBe("FAILED");
+    expect(db.rows[0]?.uploadState).not.toBe("STORED");
+    expect(storage.deleted).toEqual([row.storageKey]);
+    expect(storage.objects.has(row.storageKey)).toBe(false);
+  });
+
+  it("accepts decodable WebP files and rejects a header-only WebP whose checksum matches", async () => {
+    const db = new MemorySubmissionDb();
+    const storage = memoryStorage();
+    for (const [id, bytes] of [
+      ["day10-file-webp-lossy", Buffer.from(await lossyWebpBytes())],
+      ["day10-file-webp-lossless", Buffer.from(await losslessWebpBytes())],
+    ] as const) {
+      const started = await initiateSubmission(learnerActor(), fileClaim(bytes, "image/webp", ids.digital, { clientSubmissionId: id }), deps(db, storage));
+      const row = db.rows.find((item) => item.clientSubmissionId === id);
+      if (!row) throw new Error("missing row");
+      putObject(storage, row.storageKey, bytes, "image/webp");
+      const saved = await finalizeSubmission(learnerActor(), String(started.body.submissionId), deps(db, storage));
+      expect(saved.body).toMatchObject({ acknowledged: true, uploadState: "STORED" });
+    }
+
+    const header = Buffer.from(headerOnlyWebpBytes());
+    expect(validateSubmissionBytes(header)).toBe("image/webp");
+    const started = await initiateSubmission(
+      learnerActor(),
+      fileClaim(header, "image/webp", ids.digital, { clientSubmissionId: "day10-file-webp-cut" }),
+      deps(db, storage),
+    );
+    const row = db.rows.find((item) => item.clientSubmissionId === "day10-file-webp-cut");
+    if (!row) throw new Error("missing row");
+    putObject(storage, row.storageKey, header, "image/webp");
+    const saved = await finalizeSubmission(learnerActor(), String(started.body.submissionId), deps(db, storage));
+    expect(saved.body.code).toBe("UNSUPPORTED_TYPE");
+    expect(saved.body.error).toBe("This file appears incomplete or invalid. It was not stored.");
+    expect(saved.body.acknowledged).toBe(false);
+    expect(row.uploadState).toBe("FAILED");
+    expect(row.uploadState).not.toBe("STORED");
+    expect(storage.deleted).toContain(row.storageKey);
+    expect(storage.objects.has(row.storageKey)).toBe(false);
   });
 
   it("does not delete a key this server did not create", async () => {
