@@ -1,4 +1,4 @@
-import type { DeliveryMode, SessionStatus } from "../../generated/prisma/client";
+import { Prisma, type DeliveryMode, type SessionStatus } from "../../generated/prisma/client";
 import { prisma } from "../db";
 import { canManageResource, canManageTimetable, canReadResource, canReadSection, type Actor } from "../auth/permissions";
 import {
@@ -26,6 +26,7 @@ import {
 } from "../lms/timetable";
 
 type Db = typeof prisma;
+type Tx = Prisma.TransactionClient;
 
 const DENIED = "You cannot change this timetable.";
 
@@ -259,8 +260,23 @@ async function assertLinkableResource(
   return { ok: true };
 }
 
+/// One section is saved at a time. The lock is held until this transaction
+/// ends, so a second request for the same section waits, then sees the first
+/// save. Another section uses a different key and is not blocked.
+async function lockSectionMeetings(tx: Tx, sectionId: string): Promise<void> {
+  // pg_advisory_xact_lock returns an empty PostgreSQL value. The pg adapter
+  // cannot decode that value, and $executeRaw only reports how many rows a
+  // command changed. The inner call still takes the lock on this transaction's
+  // connection. The outer query returns a normal number so Prisma has a real
+  // column to read. PostgreSQL releases the lock when the transaction ends.
+  await tx.$queryRaw`
+    SELECT 1 AS locked
+    FROM (SELECT pg_advisory_xact_lock(hashtextextended(${sectionId}, 0::bigint))) AS acquired
+  `;
+}
+
 async function findOverlap(
-  db: Db,
+  db: Tx,
   sectionId: string,
   startsAt: Date,
   endsAt: Date,
@@ -437,22 +453,25 @@ export async function createTimetableSession(
 ): Promise<{ ok: true; sessionId: string } | TimetableFailure> {
   const prepared = await prepareWrite(actor, sectionId, input, db);
   if (!prepared.ok) return prepared;
-  const overlap = await findOverlap(db, prepared.section.id, prepared.startsAt, prepared.endsAt);
-  if (overlap) return invalid("This time overlaps another class in this section. Pick a different time.");
-  const created = await db.classSession.create({
-    data: {
-      sectionId: prepared.section.id,
-      title: prepared.value.title,
-      startsAt: prepared.startsAt,
-      endsAt: prepared.endsAt,
-      deliveryMode: prepared.value.deliveryMode,
-      meetingUrl: prepared.value.meetingUrl,
-      linkedResourceId: prepared.value.linkedResourceId,
-      status: "SCHEDULED",
-    },
-    select: { id: true },
+  return db.$transaction(async (tx) => {
+    await lockSectionMeetings(tx, prepared.section.id);
+    const overlap = await findOverlap(tx, prepared.section.id, prepared.startsAt, prepared.endsAt);
+    if (overlap) return invalid("This time overlaps another class in this section. Pick a different time.");
+    const created = await tx.classSession.create({
+      data: {
+        sectionId: prepared.section.id,
+        title: prepared.value.title,
+        startsAt: prepared.startsAt,
+        endsAt: prepared.endsAt,
+        deliveryMode: prepared.value.deliveryMode,
+        meetingUrl: prepared.value.meetingUrl,
+        linkedResourceId: prepared.value.linkedResourceId,
+        status: "SCHEDULED",
+      },
+      select: { id: true },
+    });
+    return { ok: true as const, sessionId: created.id };
   });
-  return { ok: true, sessionId: created.id };
 }
 
 export async function updateTimetableSession(
@@ -465,29 +484,35 @@ export async function updateTimetableSession(
   if (!isUuid(sessionId)) return denied();
   const prepared = await prepareWrite(actor, sectionId, input, db);
   if (!prepared.ok) return prepared;
-  const existing = await db.classSession.findFirst({
-    where: { id: sessionId, sectionId: prepared.section.id },
-    select: { id: true, status: true },
+  return db.$transaction(async (tx) => {
+    // Lock first. A cancel that finishes while this update is waiting must be
+    // the status we read, so a plain edit cannot write the old SCHEDULED value
+    // back over it. Cancels take the same lock and wait in the same order.
+    await lockSectionMeetings(tx, prepared.section.id);
+    const existing = await tx.classSession.findFirst({
+      where: { id: sessionId, sectionId: prepared.section.id },
+      select: { id: true, status: true },
+    });
+    if (!existing) return denied();
+    const nextStatus: SessionStatus = input.status ?? existing.status;
+    if (nextStatus !== "CANCELLED") {
+      const overlap = await findOverlap(tx, prepared.section.id, prepared.startsAt, prepared.endsAt, existing.id);
+      if (overlap) return invalid("This time overlaps another class in this section. Pick a different time.");
+    }
+    await tx.classSession.update({
+      where: { id: existing.id },
+      data: {
+        title: prepared.value.title,
+        startsAt: prepared.startsAt,
+        endsAt: prepared.endsAt,
+        deliveryMode: prepared.value.deliveryMode,
+        meetingUrl: prepared.value.meetingUrl,
+        linkedResourceId: prepared.value.linkedResourceId,
+        status: nextStatus,
+      },
+    });
+    return { ok: true as const };
   });
-  if (!existing) return denied();
-  const nextStatus: SessionStatus = input.status ?? existing.status;
-  if (nextStatus !== "CANCELLED") {
-    const overlap = await findOverlap(db, prepared.section.id, prepared.startsAt, prepared.endsAt, existing.id);
-    if (overlap) return invalid("This time overlaps another class in this section. Pick a different time.");
-  }
-  await db.classSession.update({
-    where: { id: existing.id },
-    data: {
-      title: prepared.value.title,
-      startsAt: prepared.startsAt,
-      endsAt: prepared.endsAt,
-      deliveryMode: prepared.value.deliveryMode,
-      meetingUrl: prepared.value.meetingUrl,
-      linkedResourceId: prepared.value.linkedResourceId,
-      status: nextStatus,
-    },
-  });
-  return { ok: true };
 }
 
 export async function deleteTimetableSession(
