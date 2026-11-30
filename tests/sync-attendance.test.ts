@@ -822,7 +822,6 @@ async function readTwice(learner: string) {
   } as const;
   const where = { learnerId: learner, clientEventId: { startsWith: "sync-test-root" } };
   const first = await prisma.attendanceRecord.findMany({ where, select, orderBy: { receiptOrder: "desc" } });
-  const second = await prisma.attendanceRecord.findMany({ where, select, orderBy: { receiptOrder: "desc" } });
   const siblingWhere = {
     learnerId: learner,
     clientEventId: { in: ["sync-test-root", "sync-test-server-link", "sync-test-chain", "sync-test-sibling"] },

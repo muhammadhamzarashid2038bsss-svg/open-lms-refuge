@@ -65,12 +65,13 @@ export function AttendanceSyncPanel({
 
 export function AttendanceSync({ userId, centerId }: { userId: string; centerId: string }) {
   const router = useRouter();
-  const routerRef = useRef(router);
-  routerRef.current = router;
   const [report, setReport] = useState<SyncReport | null>(null);
   const [syncing, setSyncing] = useState(false);
   const manual = useRef<(() => void) | null>(null);
 
+  // The listener follows this account and the current page router. A confirmed
+  // send refreshes through that router. The listener restarts only when one of
+  // those changes, so an ordinary re-render does not send twice.
   useEffect(() => {
     let active = true;
     // A later read wins. A sync run that started before Save must not paint
@@ -96,7 +97,7 @@ export function AttendanceSync({ userId, centerId }: { userId: string; centerId:
         if (active) setSyncing(true);
         const next = await runAttendanceSync({ factory: indexedDB, account, mode });
         if (!active) return next;
-        if (shouldRefreshAttendanceHistory(next)) routerRef.current.refresh();
+        if (shouldRefreshAttendanceHistory(next)) router.refresh();
         // A failure must stay on screen. A waiting or sent result is recounted
         // so a save that landed during the run is not shown as zero.
         if (next.status === "sent" || next.status === "waiting") await publishSnapshot();
@@ -118,7 +119,7 @@ export function AttendanceSync({ userId, centerId }: { userId: string; centerId:
       window.removeEventListener(ATTENDANCE_SAVED_EVENT, onSaved);
       controls.stop();
     };
-  }, [centerId, userId]);
+  }, [centerId, userId, router]);
 
   return <AttendanceSyncPanel report={report} syncing={syncing} onSync={() => manual.current?.()} />;
 }
