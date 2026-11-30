@@ -13,9 +13,20 @@ import { MAX_SUBMISSION_BYTES } from "../lib/storage/file-rules";
 import { headerOnlyWebpBytes, minimalPdfBytes } from "./support/homework-bytes";
 
 const { listQueuedFiles, queueHomeworkFile, removeQueuedHomeworkFile, sendPendingSubmissions } = vi.hoisted(() => ({
-  listQueuedFiles: vi.fn(async (_factory: IDBFactory, _owner: { centerId: string; userId: string; learnerId: string }) => ({ ok: true as const, files: [] as FileQueueRecord[] })),
+  listQueuedFiles: vi.fn<
+    (
+      factory: IDBFactory,
+      owner: { centerId: string; userId: string; learnerId: string },
+    ) => Promise<{ ok: true; files: FileQueueRecord[] }>
+  >(async () => ({ ok: true, files: [] })),
   queueHomeworkFile: vi.fn(),
-  removeQueuedHomeworkFile: vi.fn(async (_factory: IDBFactory, _owner: { userId: string; centerId: string }, _clientSubmissionId: string): Promise<{ ok: true } | { ok: false; message: string }> => ({ ok: true })),
+  removeQueuedHomeworkFile: vi.fn<
+    (
+      factory: IDBFactory,
+      owner: { userId: string; centerId: string },
+      clientSubmissionId: string,
+    ) => Promise<{ ok: true } | { ok: false; message: string }>
+  >(async () => ({ ok: true })),
   sendPendingSubmissions: vi.fn(),
 }));
 

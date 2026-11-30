@@ -10,9 +10,12 @@ import type { SyncReport } from "@/lib/sync/run";
 const refresh = vi.fn();
 const runAttendanceSync = vi.fn();
 const readAttendanceSyncSnapshot = vi.fn();
+// Next.js keeps the same router object across ordinary re-renders. A new
+// object on every render would restart the listener and send twice.
+const router = { refresh };
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh }),
+  useRouter: () => router,
 }));
 
 vi.mock("@/lib/sync/run", async () => {
@@ -63,7 +66,7 @@ async function flush() {
 }
 
 describe("attendance history refresh", () => {
-  it("refreshes after an acknowledgment, recounts a local save, and does not refresh a failure", async () => {
+  it("refreshes after a confirmed automatic send and a confirmed Sync now, and not after a save, a retry, or a failure", async () => {
     const sent: SyncReport = {
       ...empty,
       status: "sent",
@@ -75,7 +78,15 @@ describe("attendance history refresh", () => {
     });
     await flush();
     expect(refresh).toHaveBeenCalledTimes(1);
+    expect(runAttendanceSync).toHaveBeenCalledTimes(1);
     expect(container.textContent).toContain("Attendance waiting to send: 0");
+
+    await act(async () => {
+      root.render(<AttendanceSync userId="user-1" centerId="center-1" />);
+    });
+    await flush();
+    expect(runAttendanceSync).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
 
     refresh.mockClear();
     readAttendanceSyncSnapshot.mockResolvedValueOnce({
@@ -89,7 +100,35 @@ describe("attendance history refresh", () => {
     await flush();
     expect(container.textContent).toContain("Attendance waiting to send: 1");
     expect(refresh).not.toHaveBeenCalled();
+    expect(runAttendanceSync).toHaveBeenCalledTimes(1);
 
+    const retrying: SyncReport = {
+      ...empty,
+      status: "waiting",
+      waiting: 1,
+      retrying: 1,
+      message: "Attendance is saved on this phone and waiting to send.",
+    };
+    runAttendanceSync.mockResolvedValueOnce(retrying);
+    readAttendanceSyncSnapshot.mockResolvedValueOnce(retrying);
+    const button = () => container.querySelector("button");
+    await act(async () => {
+      button()?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await flush();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(runAttendanceSync).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toContain("Attendance waiting to try again: 1");
+
+    runAttendanceSync.mockResolvedValueOnce(sent);
+    await act(async () => {
+      button()?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await flush();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(runAttendanceSync).toHaveBeenCalledTimes(3);
+
+    refresh.mockClear();
     const failed: SyncReport = {
       ...empty,
       status: "unreachable",
@@ -97,12 +136,12 @@ describe("attendance history refresh", () => {
       message: "The server cannot be reached. The phone being online is not enough.",
     };
     runAttendanceSync.mockResolvedValueOnce(failed);
-    const button = container.querySelector("button");
     await act(async () => {
-      button?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      button()?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
     await flush();
     expect(refresh).not.toHaveBeenCalled();
+    expect(runAttendanceSync).toHaveBeenCalledTimes(4);
     expect(container.textContent).toContain("The server cannot be reached.");
   });
 });
