@@ -8,7 +8,7 @@ import { closeWorkingDatabase, localRequest, openWorkingDatabase, runLocalTransa
 import { readLocalCatalog } from "../lib/device/local-attendance";
 import { acknowledgeEvents } from "../lib/sync/local";
 import { MAX_COMPRESSED_BYTES, type GzipFn } from "../lib/sync/batch";
-import { runAttendanceSync, type SyncReport } from "../lib/sync/run";
+import { readAttendanceSyncSnapshot, runAttendanceSync, shouldRefreshAttendanceHistory, type SyncReport } from "../lib/sync/run";
 import { bindAttendanceSync, nextAutomaticDelayMs } from "../lib/sync/trigger";
 
 const account = { userId: "user-a", centerId: "center-a" };
@@ -509,6 +509,113 @@ describe("attendance sync runner", () => {
     expect(posts).toBe(1);
     expect(first).toBe(second);
     expect((await saved(factory))[0]?.syncState).toBe("acknowledged");
+  });
+
+  it("uploads a mark saved during a run when sync is requested again, without overlapping", async () => {
+    const factory = new IDBFactory();
+    await seed(factory, [event(1)]);
+    let uploads = 0;
+    let openUploads = 0;
+    let maxOpen = 0;
+    let notifyStarted: () => void = () => undefined;
+    const started = new Promise<void>((resolve) => {
+      notifyStarted = resolve;
+    });
+    let releaseFirst: () => void = () => undefined;
+    const holdFirst = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/health")) return json(200, { status: "ok" });
+      uploads += 1;
+      openUploads += 1;
+      maxOpen = Math.max(maxOpen, openUploads);
+      if (uploads === 1) {
+        notifyStarted();
+        await holdFirst;
+      }
+      openUploads -= 1;
+      return acceptBody((await uploadText(init)).json);
+    };
+    const base = { factory, account, mode: "automatic" as const, now, random: () => 1, fetchImpl, maxBatches: 1 };
+    const first = runAttendanceSync(base);
+    await started;
+    await seed(factory, [event(1), event(2)]);
+    const second = runAttendanceSync({ ...base, mode: "manual" });
+    releaseFirst();
+    const [left, right] = await Promise.all([first, second]);
+    expect(left).toBe(right);
+    expect(uploads).toBe(2);
+    expect(maxOpen).toBe(1);
+    expect(left.waiting).toBe(0);
+    const rows = await saved(factory);
+    expect(rows.every((row) => row.syncState === "acknowledged")).toBe(true);
+    expect(shouldRefreshAttendanceHistory(left)).toBe(true);
+  });
+
+  it("does not upload a correction whose predecessor is missing, and does not loop", async () => {
+    const factory = new IDBFactory();
+    await seed(factory, [event(1)]);
+    let uploads = 0;
+    let notifyStarted: () => void = () => undefined;
+    const started = new Promise<void>((resolve) => {
+      notifyStarted = resolve;
+    });
+    let releaseFirst: () => void = () => undefined;
+    const holdFirst = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/health")) return json(200, { status: "ok" });
+      uploads += 1;
+      if (uploads === 1) {
+        notifyStarted();
+        await holdFirst;
+      }
+      return acceptBody((await uploadText(init)).json);
+    };
+    const base = { factory, account, mode: "automatic" as const, now, random: () => 1, fetchImpl, maxBatches: 1 };
+    const first = runAttendanceSync(base);
+    await started;
+    await seed(factory, [
+      event(1),
+      event(2, { clientEventId: "event-correct", status: "LATE", correctsClientEventId: "event-missing" }),
+    ]);
+    const second = runAttendanceSync(base);
+    releaseFirst();
+    const report = await Promise.all([first, second]).then(([value]) => value);
+    expect(uploads).toBe(1);
+    expect(report.waiting).toBeGreaterThanOrEqual(1);
+    const rows = await saved(factory);
+    expect(rows.find((row) => row.clientEventId === "event-0001")?.syncState).toBe("acknowledged");
+    expect(rows.find((row) => row.clientEventId === "event-correct")?.syncState).toBe("pending");
+    const again = await runAttendanceSync(base);
+    expect(uploads).toBe(1);
+    expect(again.waiting).toBeGreaterThanOrEqual(1);
+    expect(shouldRefreshAttendanceHistory(again)).toBe(false);
+  });
+
+  it("counts a newly saved mark, then zero after it is acknowledged", async () => {
+    const factory = new IDBFactory();
+    await seed(factory, [event(1)]);
+    const before = await readAttendanceSyncSnapshot({ factory, account, now });
+    expect(before.waiting).toBe(1);
+    expect(before.rejected).toBe(0);
+    const { run } = harness(factory, async (url, init) => {
+      if (url.endsWith("/health")) return json(200, { status: "ok" });
+      return acceptBody((await uploadText(init)).json);
+    });
+    const sent = await run();
+    expect(sent.waiting).toBe(0);
+    expect(shouldRefreshAttendanceHistory(sent)).toBe(true);
+    const after = await readAttendanceSyncSnapshot({ factory, account, now });
+    expect(after.waiting).toBe(0);
+    expect(shouldRefreshAttendanceHistory(after)).toBe(false);
+    expect(shouldRefreshAttendanceHistory({ ...sent, status: "unreachable" })).toBe(false);
+    expect(shouldRefreshAttendanceHistory({ ...sent, status: "waiting" })).toBe(false);
+    expect(shouldRefreshAttendanceHistory({ ...sent, status: "problem" })).toBe(false);
   });
 });
 

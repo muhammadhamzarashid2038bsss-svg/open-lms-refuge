@@ -4,14 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { AttendanceSheetView } from "@/components/attendance-sheet";
 import {
   applyLocalEvents,
-  eventsInSequence,
   newLocalEventId,
   readLocalAttendance,
   saveLocalAttendance,
   storeAuthorizedClass,
   type AuthorizedClock,
-  type LocalAttendanceEvent,
 } from "@/lib/device/local-attendance";
+import { phoneAttendanceLines, phoneSyncNotes, PHONE_LIST_INTRO, type PhoneLine } from "@/lib/device/phone-lines";
+import { readRetryMeta } from "@/lib/sync/local";
+import { ATTENDANCE_SAVED_EVENT, ATTENDANCE_SYNC_EVENT } from "@/lib/sync/trigger";
 import type { AccountRef } from "@/lib/device/offline-decisions";
 import {
   chooseReason,
@@ -51,7 +52,7 @@ export function AttendanceKiosk({
 }) {
   const [message, setMessage] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<number | null>(null);
-  const [history, setHistory] = useState<LocalAttendanceEvent[]>([]);
+  const [lines, setLines] = useState<PhoneLine[]>([]);
   const [drafts, setDrafts] = useState<LearnerDraft[]>(() => learners.map(draftFromLearner));
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -104,7 +105,8 @@ export function AttendanceKiosk({
         return;
       }
       if (!touched.current) setDrafts(applyLocalEvents(learners, view.sessionEvents));
-      setHistory(eventsInSequence(view.sessionEvents));
+      const meta = await readRetryMeta(factory, owner);
+      setLines(phoneAttendanceLines(view.sessionEvents, phoneSyncNotes(meta)));
       setWaiting(view.pendingCount);
       setReady(true);
     }
@@ -113,6 +115,28 @@ export function AttendanceKiosk({
       stop = true;
     };
   }, [classTitle, clock, learners, owner, sectionId, sectionName, sessionId, whenLabel]);
+
+  useEffect(() => {
+    let stop = false;
+    const refresh = () => {
+      void (async () => {
+        const factory = globalThis.indexedDB;
+        if (!factory) return;
+        const view = await readLocalAttendance(factory, owner, { sectionId, classSessionId: sessionId });
+        if (stop || !view.ok) return;
+        const meta = await readRetryMeta(factory, owner);
+        if (stop) return;
+        setLines(phoneAttendanceLines(view.sessionEvents, phoneSyncNotes(meta)));
+        setWaiting(view.pendingCount);
+        if (!touched.current) setDrafts(applyLocalEvents(learners, view.sessionEvents));
+      })();
+    };
+    window.addEventListener(ATTENDANCE_SYNC_EVENT, refresh);
+    return () => {
+      stop = true;
+      window.removeEventListener(ATTENDANCE_SYNC_EVENT, refresh);
+    };
+  }, [learners, owner, sectionId, sessionId]);
 
   function update(learnerId: string, next: (draft: LearnerDraft) => LearnerDraft) {
     touched.current = true;
@@ -152,9 +176,12 @@ export function AttendanceKiosk({
       }
       setMessage(result.message);
       setWaiting(result.count);
-      setHistory(eventsInSequence(result.events));
+      const meta = await readRetryMeta(factory, owner);
+      setLines(phoneAttendanceLines(result.events, phoneSyncNotes(meta)));
       setDrafts(applyLocalEvents(learners, result.events));
       touched.current = false;
+      // Recount only. Save does not upload; Sync remains a separate step.
+      window.dispatchEvent(new Event(ATTENDANCE_SAVED_EVENT));
     } finally {
       setSaving(false);
     }
@@ -180,23 +207,22 @@ export function AttendanceKiosk({
       ) : (
         <p className="text-lg">Checking marks saved on this phone…</p>
       )}
-      {history.length > 0 ? (
+      {lines.length > 0 ? (
         <section aria-labelledby="phone-attendance-heading" className="flex flex-col gap-3">
           <h2 id="phone-attendance-heading" className="text-2xl font-semibold">
             On this phone
           </h2>
-          <p className="text-lg leading-7">These marks are waiting here until they can be sent. A correction is a new line. The earlier line stays.</p>
+          <p className="text-lg leading-7">{PHONE_LIST_INTRO}</p>
           <ol className="flex flex-col gap-3">
-            {history.map((event) => (
-              <li key={event.clientEventId} className="rounded-lg border-2 border-zinc-950 p-3">
-                <p className="text-lg font-semibold">{names.get(event.learnerId) ?? "Learner"}</p>
+            {lines.map((line) => (
+              <li key={line.clientEventId} className="rounded-lg border-2 border-zinc-950 p-3">
+                <p className="text-lg font-semibold">{names.get(line.learnerId) ?? "Learner"}</p>
                 <p className="text-lg">
-                  {statusLabel(event.status)}
-                  {event.reasonCode ? ` · ${reasonLabel(event.reasonCode)}` : ""}
+                  {statusLabel(line.status)}
+                  {line.reasonCode ? ` · ${reasonLabel(line.reasonCode)}` : ""}
                 </p>
-                {event.correctsClientEventId || event.correctsServerEventId ? (
-                  <p className="text-lg">Corrects an earlier mark. The earlier mark is kept.</p>
-                ) : null}
+                {line.correction ? <p className="text-lg">Corrects an earlier mark. The earlier mark is kept.</p> : null}
+                <p className="text-lg">{line.detail}</p>
               </li>
             ))}
           </ol>

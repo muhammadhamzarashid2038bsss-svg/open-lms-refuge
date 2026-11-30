@@ -6,6 +6,8 @@ import { RETRY_BASE_MS, RETRY_MAX_DELAY_MS, type SyncPass } from "@/lib/sync/ret
 import type { SyncReport } from "@/lib/sync/run";
 
 export const ATTENDANCE_SYNC_EVENT = "olr-attendance-sync";
+/// A local save finished. The sync card recounts. This does not upload.
+export const ATTENDANCE_SAVED_EVENT = "olr-attendance-saved";
 
 /// No timer after a dead session or a refused account. A wait past five
 /// minutes is treated as due, matching the stored retry rule.

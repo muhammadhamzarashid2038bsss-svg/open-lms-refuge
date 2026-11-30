@@ -98,6 +98,10 @@ describe("phase 1 demo database", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]?.status).toBe("ABSENT");
     expect(rows[1]?.status).toBe("PRESENT");
+    expect(rows[0]?.receiptOrder).toBeNull();
+    expect(rows[1]?.receiptOrder).toBeNull();
+    expect(rows[0]?.correctsRecordId).toBeNull();
+    expect(rows[1]?.correctsRecordId).toBeNull();
     expect(rows[1]!.syncedAt.getTime()).toBeGreaterThan(rows[0]!.syncedAt.getTime());
     expect(rows[1]!.recordedAt.getTime()).toBeLessThan(rows[0]!.recordedAt.getTime());
   });

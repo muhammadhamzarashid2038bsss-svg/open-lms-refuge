@@ -4,6 +4,7 @@
 // this. A phone number is never selected, even when the center collects one.
 
 import { Prisma } from "../../generated/prisma/client";
+import { compareAttendanceOrder } from "../lms/attendance";
 import { formatCivilDate, localDateOfInstant } from "../lms/timetable";
 import type { AgeBandName, ExportFacts, GenderName } from "./types";
 
@@ -36,7 +37,16 @@ export async function loadExportFacts(
   const attendance = sessionIds.length
     ? await tx.attendanceRecord.findMany({
         where: { sessionId: { in: sessionIds } },
-        select: { id: true, learnerId: true, sessionId: true, status: true, syncedAt: true, createdAt: true },
+        select: {
+          id: true,
+          learnerId: true,
+          sessionId: true,
+          status: true,
+          syncedAt: true,
+          createdAt: true,
+          clientEventId: true,
+          receiptOrder: true,
+        },
       })
     : [];
   const assignments = await tx.assignment.findMany({
@@ -174,7 +184,16 @@ async function loadProfiles(tx: Tx, centerId: string, genderEnabled: boolean): P
 }
 
 function latestAttendance(
-  rows: readonly { id: string; learnerId: string; sessionId: string; status: ExportFacts["classes"][number]["mark"] & string; syncedAt: Date; createdAt: Date }[],
+  rows: readonly {
+    id: string;
+    learnerId: string;
+    sessionId: string;
+    status: ExportFacts["classes"][number]["mark"] & string;
+    syncedAt: Date;
+    createdAt: Date;
+    clientEventId: string;
+    receiptOrder: bigint | null;
+  }[],
 ): Map<string, NonNullable<ExportFacts["classes"][number]["mark"]>> {
   const best = new Map<string, (typeof rows)[number]>();
   for (const row of rows) {
@@ -190,14 +209,10 @@ function latestAttendance(
 }
 
 function laterAttendance(
-  candidate: { syncedAt: Date; createdAt: Date; id: string },
-  current: { syncedAt: Date; createdAt: Date; id: string },
+  candidate: { syncedAt: Date; createdAt: Date; clientEventId: string; receiptOrder: bigint | null },
+  current: { syncedAt: Date; createdAt: Date; clientEventId: string; receiptOrder: bigint | null },
 ): boolean {
-  const synced = candidate.syncedAt.getTime() - current.syncedAt.getTime();
-  if (synced !== 0) return synced > 0;
-  const created = candidate.createdAt.getTime() - current.createdAt.getTime();
-  if (created !== 0) return created > 0;
-  return candidate.id > current.id;
+  return compareAttendanceOrder(candidate, current) > 0;
 }
 
 function latestStoredFiles(

@@ -1,8 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { explainSyncCode, runAttendanceSync, type SyncReport } from "@/lib/sync/run";
-import { ATTENDANCE_SYNC_EVENT, bindAttendanceSync } from "@/lib/sync/trigger";
+import { useRouter } from "next/navigation";
+import {
+  explainSyncCode,
+  readAttendanceSyncSnapshot,
+  runAttendanceSync,
+  shouldRefreshAttendanceHistory,
+  type SyncReport,
+} from "@/lib/sync/run";
+import { ATTENDANCE_SAVED_EVENT, ATTENDANCE_SYNC_EVENT, bindAttendanceSync } from "@/lib/sync/trigger";
 import { buttonClass } from "./ui";
 
 function formatWhen(value: string | null): string | null {
@@ -57,13 +64,25 @@ export function AttendanceSyncPanel({
 }
 
 export function AttendanceSync({ userId, centerId }: { userId: string; centerId: string }) {
+  const router = useRouter();
+  const routerRef = useRef(router);
+  routerRef.current = router;
   const [report, setReport] = useState<SyncReport | null>(null);
   const [syncing, setSyncing] = useState(false);
   const manual = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     let active = true;
+    // A later read wins. A sync run that started before Save must not paint
+    // zero over the mark that was just stored.
+    let ticket = 0;
     const account = { userId, centerId };
+    const publishSnapshot = async () => {
+      const mine = ++ticket;
+      const fresh = await readAttendanceSyncSnapshot({ factory: indexedDB, account });
+      if (!active || mine !== ticket) return;
+      setReport(fresh);
+    };
     const controls = bindAttendanceSync({
       subscribeOnline: (listener) => {
         window.addEventListener("online", listener);
@@ -76,19 +95,27 @@ export function AttendanceSync({ userId, centerId }: { userId: string; centerId:
       run: async (mode) => {
         if (active) setSyncing(true);
         const next = await runAttendanceSync({ factory: indexedDB, account, mode });
-        if (active) {
-          setReport(next);
-          setSyncing(false);
-          window.dispatchEvent(new Event(ATTENDANCE_SYNC_EVENT));
-        }
+        if (!active) return next;
+        if (shouldRefreshAttendanceHistory(next)) routerRef.current.refresh();
+        // A failure must stay on screen. A waiting or sent result is recounted
+        // so a save that landed during the run is not shown as zero.
+        if (next.status === "sent" || next.status === "waiting") await publishSnapshot();
+        else setReport(next);
+        setSyncing(false);
+        window.dispatchEvent(new Event(ATTENDANCE_SYNC_EVENT));
         return next;
       },
     });
+    const onSaved = () => {
+      void publishSnapshot();
+    };
+    window.addEventListener(ATTENDANCE_SAVED_EVENT, onSaved);
     manual.current = controls.manual;
     controls.load();
     return () => {
       active = false;
       manual.current = null;
+      window.removeEventListener(ATTENDANCE_SAVED_EVENT, onSaved);
       controls.stop();
     };
   }, [centerId, userId]);

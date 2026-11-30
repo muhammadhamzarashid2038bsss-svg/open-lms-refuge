@@ -155,6 +155,39 @@ describe("risk request mapping", () => {
     expect(result).toEqual({ ok: false, reason: "code" });
   });
 
+  it("picks the later receipt number and can be sent as JSON", () => {
+    const when = at("2026-04-13");
+    const result = build({
+      sessions: [{ id: "session-corrected", startsAt: at("2026-04-13"), status: "HELD" }],
+      attendance: [
+        {
+          id: "event-late-id",
+          clientEventId: "risk-test-z",
+          sessionId: "session-corrected",
+          status: "PRESENT",
+          reasonCode: null,
+          syncedAt: when,
+          createdAt: when,
+          receiptOrder: BigInt(2),
+        },
+        {
+          id: "event-early-id",
+          clientEventId: "risk-test-a",
+          sessionId: "session-corrected",
+          status: "ABSENT",
+          reasonCode: null,
+          syncedAt: when,
+          createdAt: when,
+          receiptOrder: BigInt(1),
+        },
+      ],
+    });
+    if (!result.ok) throw new Error("request");
+    expect(() => JSON.stringify(result.request)).not.toThrow();
+    expect(JSON.stringify(result.request)).not.toContain("receiptOrder");
+    expect(result.request.attendance.find((row) => row.session_date === "2026-04-13")?.status).toBe("present");
+  });
+
   it("leaves a learner who withdrew before a class out of that class", () => {
     const result = build({ withdrawnOn: day("2026-04-07") });
     if (!result.ok) throw new Error("request");

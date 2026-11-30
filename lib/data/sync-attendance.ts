@@ -6,7 +6,9 @@
 // transaction when a unique clientEventId collides, so one collision must not
 // undo another learner's mark. The unique index is the authority: a check
 // before insert is only a shortcut. Phone sequence and the phone clock are
-// not the order of corrections. syncedAt is the server clock.
+// not the order of corrections. The database assigns receiptOrder on insert.
+// A correction is stored only after its predecessor, and the predecessor's
+// server id is copied onto the new row. That row is never updated later.
 
 import { Prisma } from "../../generated/prisma/client";
 import { canRecordAttendance, type Actor } from "../auth/permissions";
@@ -57,6 +59,8 @@ type StoredRow = {
   status: string;
   reasonCode: string | null;
   recordedById: string;
+  correctsRecordId: string | null;
+  receiptOrder: bigint | null;
 };
 
 const rowSelect = {
@@ -67,6 +71,8 @@ const rowSelect = {
   status: true,
   reasonCode: true,
   recordedById: true,
+  correctsRecordId: true,
+  receiptOrder: true,
 } as const;
 
 function rejected(clientEventId: string, code: string): EventResult {
@@ -97,8 +103,14 @@ function sameFact(row: StoredRow, event: SyncWireEvent, recordedById: string): b
   );
 }
 
-function fromExisting(event: SyncWireEvent, row: StoredRow, actorId: string): EventResult {
+function fromExisting(event: SyncWireEvent, row: StoredRow, actorId: string, correctsRecordId: string | null): EventResult {
   if (!sameFact(row, event, actorId)) return rejected(event.clientEventId, "different_mark");
+  // Rows stored before the link existed cannot be reconstructed. A repeated
+  // upload of that same save id stays a duplicate and does not gain a link.
+  const legacy = row.receiptOrder === null && row.correctsRecordId === null;
+  if (!legacy && (row.correctsRecordId ?? null) !== correctsRecordId) {
+    return rejected(event.clientEventId, "different_mark");
+  }
   return { clientEventId: event.clientEventId, outcome: "already_accepted", attendanceId: row.id };
 }
 
@@ -203,7 +215,26 @@ async function clientPredecessor(
   return "missing";
 }
 
-async function insertEvent(actor: Actor, deviceId: string, event: SyncWireEvent): Promise<EventResult> {
+async function resolveCorrectsRecordId(event: SyncWireEvent, stored: Map<string, StoredFact>): Promise<string | null> {
+  if (event.correctsClientEventId) {
+    const local = stored.get(event.correctsClientEventId);
+    if (local) return local.attendanceId;
+    const row = await prisma.attendanceRecord.findUnique({
+      where: { clientEventId: event.correctsClientEventId },
+      select: { id: true },
+    });
+    return row?.id ?? null;
+  }
+  if (event.correctsServerEventId) return event.correctsServerEventId;
+  return null;
+}
+
+async function insertEvent(
+  actor: Actor,
+  deviceId: string,
+  event: SyncWireEvent,
+  correctsRecordId: string | null,
+): Promise<EventResult> {
   const write = () =>
     prisma.$transaction(async (tx) => {
       const existing = await tx.attendanceRecord.findUnique({
@@ -211,6 +242,9 @@ async function insertEvent(actor: Actor, deviceId: string, event: SyncWireEvent)
         select: rowSelect,
       });
       if (existing) return { kind: "existing" as const, row: existing };
+      // receiptOrder is omitted so the database sequence assigns the next
+      // number. A correction stores the predecessor's server id and does not
+      // change that predecessor.
       const created = await tx.attendanceRecord.create({
         data: {
           clientEventId: event.clientEventId,
@@ -223,6 +257,7 @@ async function insertEvent(actor: Actor, deviceId: string, event: SyncWireEvent)
           recordedAt: new Date(event.recordedAt),
           syncedAt: new Date(),
           createdOffline: true,
+          correctsRecordId,
         },
         select: { id: true },
       });
@@ -231,7 +266,7 @@ async function insertEvent(actor: Actor, deviceId: string, event: SyncWireEvent)
 
   try {
     const saved = await write();
-    if (saved.kind === "existing") return fromExisting(event, saved.row, actor.id);
+    if (saved.kind === "existing") return fromExisting(event, saved.row, actor.id, correctsRecordId);
     return { clientEventId: event.clientEventId, outcome: "accepted", attendanceId: saved.id };
   } catch (error) {
     if (!isUniqueConflict(error)) {
@@ -243,7 +278,7 @@ async function insertEvent(actor: Actor, deviceId: string, event: SyncWireEvent)
       select: rowSelect,
     });
     if (!existing) return retryable(event.clientEventId, "database");
-    return fromExisting(event, existing, actor.id);
+    return fromExisting(event, existing, actor.id, correctsRecordId);
   }
 }
 
@@ -332,7 +367,12 @@ export async function acceptSyncBatch(
       outcomes[index] = retryable(event.clientEventId, "predecessor");
       return;
     }
-    const saved = await insertEvent(actor, device.deviceId, event);
+    const correctsRecordId = await resolveCorrectsRecordId(event, stored);
+    if ((event.correctsClientEventId || event.correctsServerEventId) && !correctsRecordId) {
+      outcomes[index] = retryable(event.clientEventId, "predecessor");
+      return;
+    }
+    const saved = await insertEvent(actor, device.deviceId, event, correctsRecordId);
     outcomes[index] = saved;
     remember(stored, event, saved);
   };

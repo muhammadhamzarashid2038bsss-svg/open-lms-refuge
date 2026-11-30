@@ -2,7 +2,10 @@
 // navigator.onLine is never enough. The health route must answer first.
 // A mark stays pending until its own server outcome is accepted and the
 // phone reads that acknowledged row back. Nothing in this file deletes a row.
-// One run at a time: a second tap joins the run already in progress.
+// One run at a time. A Sync request that arrives during that run is remembered.
+// When the run finishes, one follow-up starts only if a new eligible mark was
+// saved after the run collected its batch. A missing predecessor or a backoff
+// wait does not start another upload by itself.
 
 import type { FutureAttendanceEvent } from "@/lib/device/local-db";
 import { collectEligibleEvents, type CollectResult } from "@/lib/sync/collect";
@@ -15,6 +18,9 @@ import {
   type SyncRetryMeta,
 } from "@/lib/sync/retry";
 import { selectSyncBatch, type GzipFn } from "@/lib/sync/batch";
+import { explainSyncCode } from "@/lib/sync/explain";
+
+export { explainSyncCode };
 
 type SyncOutcomeName = "accepted" | "already_accepted" | "rejected" | "retryable_failure";
 
@@ -63,8 +69,6 @@ export type SyncRunInput = {
 
 type Loaded = Extract<Awaited<ReturnType<typeof loadAttendanceSync>>, { ok: true }>["loaded"];
 
-let inflight: Promise<SyncReport> | null = null;
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -74,37 +78,12 @@ function exactKeys(value: Record<string, unknown>, keys: readonly string[]): boo
   return own.length === keys.length && keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
 }
 
-export function explainSyncCode(code: string): string {
-  switch (code) {
-    case "forbidden":
-      return "This account cannot record that class.";
-    case "wrong_center":
-      return "That class belongs to another center.";
-    case "not_enrolled":
-      return "That learner is not enrolled in the class.";
-    case "unknown_class":
-      return "That class is not on the server.";
-    case "different_mark":
-      return "This mark does not match the one already saved.";
-    case "invalid_correction":
-      return "The correction does not match an earlier mark.";
-    case "invalid_event":
-      return "This mark cannot be sent as it is saved.";
-    case "oversized":
-      return "This mark is too large to send.";
-    case "predecessor":
-      return "The earlier mark has not reached the server yet.";
-    case "database":
-      return "The server could not finish saving. It will be tried again.";
-    case "network":
-    case "timeout":
-      return "The server could not be reached. It will be tried again.";
-    case "server":
-    case "rate_limited":
-      return "The server was busy. It will be tried again.";
-    default:
-      return "This mark was not confirmed.";
-  }
+// Ids loaded when a run chose what to upload. A mark saved after that is new.
+// The final recount is not included: that read does not upload.
+let observedIds = new Set<string>();
+
+function observeCollected(events: { clientEventId: string }[]) {
+  for (const event of events) observedIds.add(event.clientEventId);
 }
 
 function ownedPending(loaded: Loaded, account: SyncAccount): FutureAttendanceEvent[] {
@@ -290,12 +269,14 @@ async function executeSync(input: SyncRunInput): Promise<SyncReport> {
   const fetchImpl = input.fetchImpl ?? fetch;
   const maxBatches = input.maxBatches ?? MAX_BATCHES_PER_RUN;
   const account = input.account;
+  observedIds = new Set();
 
   const initial = await loadAttendanceSync(input.factory, account);
   if (!initial.ok) {
     if (initial.reason === "no_device") return problem("This phone has no saved device id yet. Nothing was sent.");
     return problem("Saved attendance on this phone could not be read. Nothing was sent, and nothing was deleted.");
   }
+  observeCollected(initial.loaded.events);
 
   const firstCollect = collectEligibleEvents({
     account,
@@ -335,6 +316,7 @@ async function executeSync(input: SyncRunInput): Promise<SyncReport> {
     const loadedResult = await loadAttendanceSync(input.factory, account);
     if (!loadedResult.ok) return problem("Saved attendance on this phone could not be read. Nothing was deleted.");
     const loaded = loadedResult.loaded;
+    observeCollected(loaded.events);
     const collected = collectEligibleEvents({
       account,
       localDeviceId: loaded.deviceId,
@@ -539,11 +521,110 @@ async function failEvents(
   return noted;
 }
 
-export function runAttendanceSync(input: SyncRunInput): Promise<SyncReport> {
-  if (inflight) return inflight;
-  const run = executeSync(input).finally(() => {
-    if (inflight === run) inflight = null;
+/// A fresh count from IndexedDB. It does not upload. Save uses this so the
+/// card is not stuck on a sync run that read the phone before the save.
+export async function readAttendanceSyncSnapshot(input: {
+  factory: IDBFactory;
+  account: SyncAccount;
+  now?: Date;
+}): Promise<SyncReport> {
+  const now = input.now ?? new Date();
+  const initial = await loadAttendanceSync(input.factory, input.account);
+  if (!initial.ok) {
+    if (initial.reason === "no_device") return problem("This phone has no saved device id yet. Nothing was sent.");
+    return problem("Saved attendance on this phone could not be read. Nothing was sent, and nothing was deleted.");
+  }
+  const collected = collectEligibleEvents({
+    account: input.account,
+    localDeviceId: initial.loaded.deviceId,
+    records: [...initial.loaded.practice, ...initial.loaded.events],
+    retry: initial.loaded.meta,
+    now,
+    mode: "automatic",
   });
-  inflight = run;
+  if (!collected.ok) return problem("Saved attendance on this phone could not be read. Nothing was sent, and nothing was deleted.");
+  const summary = counts(initial.loaded, collected, input.account);
+  return reportFrom(initial.loaded, collected, input.account, "waiting", waitingMessage(summary));
+}
+
+/// Session history is server data. Refresh only after this run stored an
+/// acknowledgment. A retry, a refusal with nothing confirmed, and a failed
+/// connection do not use status "sent".
+export function shouldRefreshAttendanceHistory(report: SyncReport): boolean {
+  return report.status === "sent";
+}
+
+async function hasNewEligible(input: SyncRunInput, seen: Set<string>): Promise<boolean> {
+  const loaded = await loadAttendanceSync(input.factory, input.account);
+  if (!loaded.ok) return false;
+  const collected = collectEligibleEvents({
+    account: input.account,
+    localDeviceId: loaded.loaded.deviceId,
+    records: [...loaded.loaded.practice, ...loaded.loaded.events],
+    retry: loaded.loaded.meta,
+    now: input.now ?? new Date(),
+    mode: input.mode,
+  });
+  if (!collected.ok) return false;
+  return collected.events.some((event) => !seen.has(event.clientEventId));
+}
+
+let current: Promise<SyncReport> | null = null;
+let queued: SyncRunInput | null = null;
+
+async function drain(initial: SyncRunInput): Promise<SyncReport> {
+  let input: SyncRunInput | null = initial;
+  let report!: SyncReport;
+  while (input) {
+    report = await executeSync(input);
+    const seen = new Set(observedIds);
+    const next = queued;
+    queued = null;
+    if (!next) break;
+    // One follow-up upload when a mark became eligible after this run collected.
+    // A held correction or a backoff wait is not eligible, so it does not loop.
+    if (await hasNewEligible(next, seen)) {
+      input = next;
+      continue;
+    }
+    const arrivedDuringCheck = queued;
+    queued = null;
+    const fresh = await readAttendanceSyncSnapshot({ factory: next.factory, account: next.account, now: next.now });
+    report = mergeFreshCount(report, fresh);
+    if (arrivedDuringCheck && (await hasNewEligible(arrivedDuringCheck, seen))) {
+      input = arrivedDuringCheck;
+      continue;
+    }
+    break;
+  }
+  return report;
+}
+
+/// The follow-up did not upload. Keep a successful acknowledgment so history
+/// can refresh, but show the count from the latest read.
+function mergeFreshCount(run: SyncReport, fresh: SyncReport): SyncReport {
+  if (run.status === "unreachable" || run.status === "session_expired" || run.status === "access_denied" || run.status === "problem") {
+    return run;
+  }
+  if (run.status !== "sent") return fresh;
+  const message =
+    fresh.waiting > 0
+      ? "Some attendance was sent. More is still waiting on this phone."
+      : fresh.rejected > 0
+        ? "Sent attendance is confirmed. Some marks were refused and are still on this phone."
+        : "Attendance saved on this phone was confirmed by the server.";
+  return { ...fresh, status: "sent", message, lastSuccessAt: run.lastSuccessAt ?? fresh.lastSuccessAt };
+}
+
+export function runAttendanceSync(input: SyncRunInput): Promise<SyncReport> {
+  if (current) {
+    queued = input;
+    return current;
+  }
+  const run = drain(input);
+  current = run;
+  void run.finally(() => {
+    if (current === run) current = null;
+  });
   return run;
 }

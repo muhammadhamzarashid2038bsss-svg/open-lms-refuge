@@ -1826,6 +1826,7 @@ exports.chooseReason = chooseReason;
 exports.pendingMarks = pendingMarks;
 exports.sheetCounts = sheetCounts;
 exports.normalizeAttendanceBatch = normalizeAttendanceBatch;
+exports.compareAttendanceOrder = compareAttendanceOrder;
 exports.latestEventByLearner = latestEventByLearner;
 exports.buildSessionHistory = buildSessionHistory;
 const timetable_1 = require("lib/lms/timetable.ts");
@@ -1948,6 +1949,7 @@ function pendingMarks(drafts) {
             reasonCode: draft.reasonCode,
             clientEventId: draft.clientEventId,
             recordedAt: draft.recordedAt,
+            correctsRecordId: draft.saved?.eventId ?? null,
         });
     }
     return marks;
@@ -2006,30 +2008,61 @@ function normalizeAttendanceBatch(marks) {
             const who = mark.status === "PRESENT" ? "Present" : "Late";
             return { ok: false, message: `${who} does not take a reason.` };
         }
+        let correctsRecordId = null;
+        if (mark.correctsRecordId !== undefined && mark.correctsRecordId !== null) {
+            const link = mark.correctsRecordId.trim();
+            if (!(0, timetable_1.isUuid)(link)) {
+                return { ok: false, message: "That correction does not match an earlier mark." };
+            }
+            correctsRecordId = link;
+        }
         normalized.push({
             learnerId: mark.learnerId,
             status: mark.status,
             reasonCode,
             clientEventId,
             recordedAt: mark.recordedAt,
+            correctsRecordId,
         });
     }
     return { ok: true, marks: normalized };
 }
-function sortEvents(events) {
-    return [...events].sort((a, b) => {
-        const synced = a.syncedAt.getTime() - b.syncedAt.getTime();
-        if (synced !== 0)
-            return synced;
-        const created = a.createdAt.getTime() - b.createdAt.getTime();
-        if (created !== 0)
-            return created;
-        if (a.id < b.id)
+/// Newest server receipt wins.
+/// A row with a receipt number was stored after every row that has none, because
+/// the number started when the column was added. Those numbered rows use only
+/// the number. Older rows use the server receipt time, then the stored time,
+/// then the phone's save id, which does not change between reads.
+function compareAttendanceOrder(left, right) {
+    const leftOrder = left.receiptOrder ?? null;
+    const rightOrder = right.receiptOrder ?? null;
+    if (leftOrder !== null && rightOrder !== null) {
+        if (leftOrder < rightOrder)
             return -1;
-        if (a.id > b.id)
+        if (leftOrder > rightOrder)
             return 1;
-        return 0;
-    });
+    }
+    else if (leftOrder !== null) {
+        return 1;
+    }
+    else if (rightOrder !== null) {
+        return -1;
+    }
+    const synced = left.syncedAt.getTime() - right.syncedAt.getTime();
+    if (synced !== 0)
+        return synced;
+    const created = left.createdAt.getTime() - right.createdAt.getTime();
+    if (created !== 0)
+        return created;
+    const leftId = left.clientEventId ?? "";
+    const rightId = right.clientEventId ?? "";
+    if (leftId < rightId)
+        return -1;
+    if (leftId > rightId)
+        return 1;
+    return 0;
+}
+function sortEvents(events) {
+    return [...events].sort(compareAttendanceOrder);
 }
 /// Latest server receipt wins. The phone clock is ignored on purpose:
 /// classroom phones are often set wrong.
@@ -2046,20 +2079,39 @@ function receivedLabel(syncedAt, timeZone) {
         return syncedAt.toISOString();
     return `${(0, timetable_1.formatShortDate)(local)}, ${clock}`;
 }
+function correctionSummary(earlier, statusText, reasonSentence) {
+    const named = earlier ? `the earlier ${statusLabel(earlier.status)} mark` : "an earlier mark";
+    return `Corrects ${named}. The sheet now shows ${statusText}. The earlier mark is kept.${reasonSentence}`;
+}
 function buildSessionHistory(events, timeZone) {
     const ordered = sortEvents(events);
-    const previous = new Map();
+    const byId = new Map(events.map((event) => [event.id, event]));
+    // Old rows have no stored link. Their history is still a best effort: each
+    // later unlinked row for that learner is described as a correction of the
+    // previous unlinked row. A new row is a correction only when it names one.
+    const legacyPrevious = new Map();
     const currentIds = new Set();
     for (const event of latestEventByLearner(ordered).values())
         currentIds.add(event.id);
     return ordered.map((event) => {
-        const earlier = previous.get(event.learnerId) ?? null;
-        previous.set(event.learnerId, event);
+        const linked = event.correctsRecordId !== null;
+        const legacy = event.receiptOrder === null && event.correctsRecordId === null;
+        let earlier = null;
+        let supersedesEventId = null;
+        if (linked) {
+            supersedesEventId = event.correctsRecordId;
+            earlier = event.correctsRecordId ? (byId.get(event.correctsRecordId) ?? null) : null;
+        }
+        else if (legacy) {
+            earlier = legacyPrevious.get(event.learnerId) ?? null;
+            legacyPrevious.set(event.learnerId, event);
+            supersedesEventId = earlier?.id ?? null;
+        }
         const statusText = statusLabel(event.status);
         const reasonText = event.reasonCode ? reasonLabel(event.reasonCode) : null;
         const reasonSentence = reasonText ? ` Reason: ${reasonText}.` : "";
-        const summary = earlier
-            ? `Corrects the earlier ${statusLabel(earlier.status)} mark. The sheet now shows ${statusText}. The earlier mark is kept.${reasonSentence}`
+        const summary = supersedesEventId
+            ? correctionSummary(earlier, statusText, reasonSentence)
             : `First mark: ${statusText}.${reasonSentence}`;
         return {
             id: event.id,
@@ -2070,9 +2122,9 @@ function buildSessionHistory(events, timeZone) {
             reasonLabel: reasonText,
             recordedByName: event.recordedByName,
             receivedLabel: receivedLabel(event.syncedAt, timeZone),
-            kind: earlier ? "correction" : "first",
+            kind: supersedesEventId ? "correction" : "first",
             summary,
-            supersedesEventId: earlier?.id ?? null,
+            supersedesEventId,
             isCurrent: currentIds.has(event.id),
         };
     });
@@ -3134,6 +3186,777 @@ async function revokeServerSession() {
 }
 
 });
+  define("lib/sync/explain.ts", function (exports, require) {
+"use strict";
+// Short sentences for a sync code the phone already stored.
+// The attendance screen and the offline shell share these words so a refused
+// mark is described the same way in both places.
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.explainSyncCode = explainSyncCode;
+function explainSyncCode(code) {
+    switch (code) {
+        case "forbidden":
+            return "This account cannot record that class.";
+        case "wrong_center":
+            return "That class belongs to another center.";
+        case "not_enrolled":
+            return "That learner is not enrolled in the class.";
+        case "unknown_class":
+            return "That class is not on the server.";
+        case "different_mark":
+            return "This mark does not match the one already saved.";
+        case "invalid_correction":
+            return "The correction does not match an earlier mark.";
+        case "invalid_event":
+            return "This mark cannot be sent as it is saved.";
+        case "oversized":
+            return "This mark is too large to send.";
+        case "predecessor":
+            return "The earlier mark has not reached the server yet.";
+        case "database":
+            return "The server could not finish saving. It will be tried again.";
+        case "network":
+        case "timeout":
+            return "The server could not be reached. It will be tried again.";
+        case "server":
+        case "rate_limited":
+            return "The server was busy. It will be tried again.";
+        default:
+            return "This mark was not confirmed.";
+    }
+}
+
+});
+  define("lib/sync/retry.ts", function (exports, require) {
+"use strict";
+// Retry timing for attendance that the server has not confirmed.
+// The wait is stored later under the IndexedDB meta key sync:${centerId}:${userId}.
+// This file does not open IndexedDB and does not change an attendance row.
+// A reload can read the same key and continue the wait instead of starting again.
+// Phone clocks jump, so a stored wait longer than the maximum delay is treated as due.
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.RETRY_MAX_STORED_ATTEMPTS = exports.RETRY_MAX_ATTEMPTS = exports.RETRY_MAX_DELAY_MS = exports.RETRY_BASE_MS = void 0;
+exports.canonicalInstant = canonicalInstant;
+exports.syncMetaKey = syncMetaKey;
+exports.emptySyncRetryMeta = emptySyncRetryMeta;
+exports.backoffUpperMs = backoffUpperMs;
+exports.backoffDelayMs = backoffDelayMs;
+exports.withinAutomaticCap = withinAutomaticCap;
+exports.isAutomaticAttemptDue = isAutomaticAttemptDue;
+exports.isManualAttemptAllowed = isManualAttemptAllowed;
+exports.parseSyncRetryMeta = parseSyncRetryMeta;
+exports.recordRetryFailure = recordRetryFailure;
+exports.RETRY_BASE_MS = 2_000;
+exports.RETRY_MAX_DELAY_MS = 5 * 60 * 1000;
+exports.RETRY_MAX_ATTEMPTS = 6;
+exports.RETRY_MAX_STORED_ATTEMPTS = 99;
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const RETRY_CODE = /^[a-z][a-z0-9_]{0,39}$/;
+const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
+const META_KEYS = ["key", "lastSuccessAt", "events"];
+const ENTRY_KEYS = ["attempts", "nextAttemptAt", "lastCode", "permanent"];
+function isRecord(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function exactKeys(value, keys) {
+    const own = Object.keys(value);
+    return own.length === keys.length && keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
+}
+function safeAccountPart(value) {
+    return value.length > 0 && value.length <= 80 && !value.includes(":") && !value.includes("/");
+}
+function canonicalInstant(value) {
+    return ISO_INSTANT.test(value) && new Date(value).toISOString() === value;
+}
+function syncMetaKey(account) {
+    if (!safeAccountPart(account.centerId) || !safeAccountPart(account.userId))
+        return null;
+    return `sync:${account.centerId}:${account.userId}`;
+}
+function emptySyncRetryMeta(account) {
+    const key = syncMetaKey(account);
+    if (!key)
+        return null;
+    return { key, lastSuccessAt: null, events: {} };
+}
+/// First failure waits at most the base delay. Each later failure doubles that
+/// cap, and the cap never grows past five minutes. `failures` is how many
+/// unsuccessful tries have already been recorded, starting at 1.
+function backoffUpperMs(failures) {
+    if (!Number.isInteger(failures) || failures < 1)
+        return null;
+    const shift = failures - 1;
+    const factor = shift >= 31 ? Number.POSITIVE_INFINITY : 2 ** shift;
+    return Math.min(exports.RETRY_MAX_DELAY_MS, exports.RETRY_BASE_MS * factor);
+}
+/// Full jitter: every delay from zero through the upper bound is possible.
+/// A value outside 0..1 is refused so a caller cannot stretch the wait.
+function backoffDelayMs(failures, randomUnit) {
+    const upper = backoffUpperMs(failures);
+    if (upper === null)
+        return null;
+    if (typeof randomUnit !== "number" || !Number.isFinite(randomUnit) || randomUnit < 0 || randomUnit > 1)
+        return null;
+    return Math.min(upper, Math.floor(randomUnit * (upper + 1)));
+}
+function withinAutomaticCap(attempts) {
+    return Number.isInteger(attempts) && attempts >= 0 && attempts < exports.RETRY_MAX_ATTEMPTS;
+}
+function isAutomaticAttemptDue(entry, now) {
+    if (!entry)
+        return true;
+    if (entry.permanent || !withinAutomaticCap(entry.attempts))
+        return false;
+    if (Number.isNaN(now.getTime()) || !canonicalInstant(entry.nextAttemptAt))
+        return false;
+    const dueAt = new Date(entry.nextAttemptAt).getTime();
+    if (dueAt - now.getTime() > exports.RETRY_MAX_DELAY_MS)
+        return true;
+    return dueAt <= now.getTime();
+}
+/// Sync now can try a transient failure again after the automatic cap.
+/// A permanent reject is never included in that pass.
+function isManualAttemptAllowed(entry) {
+    if (!entry)
+        return true;
+    return entry.permanent === false;
+}
+function readInstant(value) {
+    if (value === null)
+        return null;
+    if (typeof value !== "string" || !canonicalInstant(value))
+        return undefined;
+    return value;
+}
+function readEntry(value) {
+    if (!isRecord(value) || !exactKeys(value, ENTRY_KEYS))
+        return null;
+    const { attempts, nextAttemptAt, lastCode, permanent } = value;
+    if (!Number.isInteger(attempts) || attempts < 0 || attempts > exports.RETRY_MAX_STORED_ATTEMPTS)
+        return null;
+    if (typeof nextAttemptAt !== "string" || !canonicalInstant(nextAttemptAt))
+        return null;
+    if (typeof lastCode !== "string" || !RETRY_CODE.test(lastCode))
+        return null;
+    if (typeof permanent !== "boolean")
+        return null;
+    return {
+        attempts: attempts,
+        nextAttemptAt,
+        lastCode,
+        permanent,
+    };
+}
+/// Invalid meta is a failed read, not an empty queue. The caller must not
+/// upload, and must not replace the stored object with a blank one.
+function parseSyncRetryMeta(value, account) {
+    const key = syncMetaKey(account);
+    if (!key || !isRecord(value) || !exactKeys(value, META_KEYS) || value.key !== key)
+        return { ok: false };
+    const lastSuccessAt = readInstant(value.lastSuccessAt);
+    if (lastSuccessAt === undefined)
+        return { ok: false };
+    if (!isRecord(value.events))
+        return { ok: false };
+    const events = {};
+    for (const [eventId, entry] of Object.entries(value.events)) {
+        if (!SAFE_ID.test(eventId))
+            return { ok: false };
+        const parsed = readEntry(entry);
+        if (!parsed)
+            return { ok: false };
+        events[eventId] = parsed;
+    }
+    return { ok: true, meta: { key, lastSuccessAt, events } };
+}
+function copyMeta(meta) {
+    const events = {};
+    for (const [eventId, entry] of Object.entries(meta.events)) {
+        events[eventId] = { ...entry };
+    }
+    return { key: meta.key, lastSuccessAt: meta.lastSuccessAt, events };
+}
+/// Returns the next meta object. It does not write to the phone.
+/// A permanent entry stays permanent if this is called again.
+function recordRetryFailure(meta, clientEventId, input) {
+    if (!SAFE_ID.test(clientEventId) || !RETRY_CODE.test(input.code))
+        return null;
+    const existing = meta.events[clientEventId];
+    if (existing?.permanent)
+        return copyMeta(meta);
+    const attempts = Math.min(exports.RETRY_MAX_STORED_ATTEMPTS, (existing?.attempts ?? 0) + 1);
+    const delay = backoffDelayMs(attempts, input.randomUnit);
+    if (delay === null || Number.isNaN(input.now.getTime()))
+        return null;
+    const next = copyMeta(meta);
+    next.events[clientEventId] = {
+        attempts,
+        nextAttemptAt: new Date(input.now.getTime() + delay).toISOString(),
+        lastCode: input.code,
+        permanent: input.permanent === true,
+    };
+    return next;
+}
+
+});
+  define("lib/sync/batch.ts", function (exports, require) {
+"use strict";
+// Builds one attendance upload without dropping a mark that does not fit.
+// Prepaid data and a small phone need a hard stop: 25 events, 64 KiB of JSON,
+// and 32 KiB after gzip. A mark that does not fit stays in `remaining` for a
+// later batch. This file does not upload and does not delete local rows.
+// Gzip uses the browser CompressionStream. When that API is missing, or the
+// gzip result is over 32 KiB while the JSON is still within 64 KiB, the same
+// JSON is sent plain. A mark that fits neither limit stays in `remaining`.
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.MAX_COMPRESSED_BYTES = exports.MAX_UNCOMPRESSED_BYTES = exports.MAX_EVENTS_PER_BATCH = exports.SYNC_ENVELOPE_VERSION = void 0;
+exports.resolveBatchLimits = resolveBatchLimits;
+exports.utf8Bytes = utf8Bytes;
+exports.toWireEvent = toWireEvent;
+exports.validateSyncEnvelope = validateSyncEnvelope;
+exports.gzipWithCompressionStream = gzipWithCompressionStream;
+exports.selectSyncBatch = selectSyncBatch;
+const attendance_1 = require("lib/lms/attendance.ts");
+const timetable_1 = require("lib/lms/timetable.ts");
+const retry_1 = require("lib/sync/retry.ts");
+exports.SYNC_ENVELOPE_VERSION = 1;
+exports.MAX_EVENTS_PER_BATCH = 25;
+exports.MAX_UNCOMPRESSED_BYTES = 64 * 1024;
+exports.MAX_COMPRESSED_BYTES = 32 * 1024;
+const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
+const ENVELOPE_KEYS = ["version", "localDeviceId", "events"];
+const EVENT_KEYS = [
+    "clientEventId",
+    "sectionId",
+    "classSessionId",
+    "learnerId",
+    "status",
+    "reasonCode",
+    "recordedAt",
+    "sequence",
+    "correctsClientEventId",
+    "correctsServerEventId",
+];
+const DEFAULT_LIMITS = {
+    maxEvents: exports.MAX_EVENTS_PER_BATCH,
+    maxUncompressedBytes: exports.MAX_UNCOMPRESSED_BYTES,
+    maxCompressedBytes: exports.MAX_COMPRESSED_BYTES,
+};
+function isRecord(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function exactKeys(value, keys) {
+    const own = Object.keys(value);
+    return own.length === keys.length && keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
+}
+function boundedInteger(value, max) {
+    if (value === undefined)
+        return max;
+    if (!Number.isInteger(value) || value < 1 || value > max)
+        return max;
+    return value;
+}
+/// A requested limit can be smaller than the cap. It cannot be larger.
+function resolveBatchLimits(tighter) {
+    return {
+        maxEvents: boundedInteger(tighter?.maxEvents, DEFAULT_LIMITS.maxEvents),
+        maxUncompressedBytes: boundedInteger(tighter?.maxUncompressedBytes, DEFAULT_LIMITS.maxUncompressedBytes),
+        maxCompressedBytes: boundedInteger(tighter?.maxCompressedBytes, DEFAULT_LIMITS.maxCompressedBytes),
+    };
+}
+function utf8Bytes(value) {
+    return new TextEncoder().encode(value);
+}
+function nullableId(value) {
+    if (value === null)
+        return null;
+    if (typeof value !== "string" || !SAFE_ID.test(value))
+        return undefined;
+    return value;
+}
+function toWireEvent(event) {
+    if (event.syncState !== "pending")
+        return null;
+    if (!SAFE_ID.test(event.clientEventId) || !(0, timetable_1.isUuid)(event.localDeviceId))
+        return null;
+    if (!(0, timetable_1.isUuid)(event.sectionId) || !(0, timetable_1.isUuid)(event.classSessionId) || !(0, timetable_1.isUuid)(event.learnerId))
+        return null;
+    if (!(0, attendance_1.isAttendanceStatus)(event.status))
+        return null;
+    if (event.reasonCode !== null && (!(0, attendance_1.isAbsenceReason)(event.reasonCode) || !(0, attendance_1.reasonAllowedFor)(event.status)))
+        return null;
+    if (!(0, retry_1.canonicalInstant)(event.recordedAt))
+        return null;
+    if (!Number.isInteger(event.sequence) || event.sequence < 1)
+        return null;
+    const correctsClientEventId = nullableId(event.correctsClientEventId);
+    const correctsServerEventId = nullableId(event.correctsServerEventId);
+    if (correctsClientEventId === undefined || correctsServerEventId === undefined)
+        return null;
+    if (correctsClientEventId !== null && correctsServerEventId !== null)
+        return null;
+    if (event.centerId.trim() === "" || event.userId.trim() === "")
+        return null;
+    return {
+        clientEventId: event.clientEventId,
+        sectionId: event.sectionId,
+        classSessionId: event.classSessionId,
+        learnerId: event.learnerId,
+        status: event.status,
+        reasonCode: event.reasonCode,
+        recordedAt: event.recordedAt,
+        sequence: event.sequence,
+        correctsClientEventId,
+        correctsServerEventId,
+    };
+}
+function wireFromUnknown(value) {
+    if (!isRecord(value) || !exactKeys(value, EVENT_KEYS))
+        return null;
+    const correctsClientEventId = nullableId(value.correctsClientEventId);
+    const correctsServerEventId = nullableId(value.correctsServerEventId);
+    if (correctsClientEventId === undefined || correctsServerEventId === undefined)
+        return null;
+    if (correctsClientEventId !== null && correctsServerEventId !== null)
+        return null;
+    if (typeof value.clientEventId !== "string" || !SAFE_ID.test(value.clientEventId))
+        return null;
+    if (typeof value.sectionId !== "string" || !(0, timetable_1.isUuid)(value.sectionId))
+        return null;
+    if (typeof value.classSessionId !== "string" || !(0, timetable_1.isUuid)(value.classSessionId))
+        return null;
+    if (typeof value.learnerId !== "string" || !(0, timetable_1.isUuid)(value.learnerId))
+        return null;
+    if (typeof value.status !== "string" || !(0, attendance_1.isAttendanceStatus)(value.status))
+        return null;
+    if (value.reasonCode !== null && (typeof value.reasonCode !== "string" || !(0, attendance_1.isAbsenceReason)(value.reasonCode) || !(0, attendance_1.reasonAllowedFor)(value.status))) {
+        return null;
+    }
+    if (typeof value.recordedAt !== "string" || !(0, retry_1.canonicalInstant)(value.recordedAt))
+        return null;
+    if (typeof value.sequence !== "number" || !Number.isInteger(value.sequence) || value.sequence < 1)
+        return null;
+    return {
+        clientEventId: value.clientEventId,
+        sectionId: value.sectionId,
+        classSessionId: value.classSessionId,
+        learnerId: value.learnerId,
+        status: value.status,
+        reasonCode: value.reasonCode === null ? null : value.reasonCode,
+        recordedAt: value.recordedAt,
+        sequence: value.sequence,
+        correctsClientEventId,
+        correctsServerEventId,
+    };
+}
+function validateSyncEnvelope(value, limits = DEFAULT_LIMITS) {
+    if (!isRecord(value) || !exactKeys(value, ENVELOPE_KEYS))
+        return { ok: false };
+    if (value.version !== exports.SYNC_ENVELOPE_VERSION)
+        return { ok: false };
+    if (typeof value.localDeviceId !== "string" || !(0, timetable_1.isUuid)(value.localDeviceId))
+        return { ok: false };
+    if (!Array.isArray(value.events) || value.events.length < 1 || value.events.length > limits.maxEvents)
+        return { ok: false };
+    const events = [];
+    const seen = new Set();
+    for (const item of value.events) {
+        const wire = wireFromUnknown(item);
+        if (!wire || seen.has(wire.clientEventId))
+            return { ok: false };
+        seen.add(wire.clientEventId);
+        events.push(wire);
+    }
+    const envelope = { version: exports.SYNC_ENVELOPE_VERSION, localDeviceId: value.localDeviceId, events };
+    if (utf8Bytes(JSON.stringify(envelope)).byteLength > limits.maxUncompressedBytes)
+        return { ok: false };
+    return { ok: true, envelope };
+}
+function buildEnvelope(localDeviceId, events) {
+    const wire = [];
+    for (const event of events) {
+        const next = toWireEvent(event);
+        if (!next)
+            return null;
+        wire.push(next);
+    }
+    const envelope = { version: exports.SYNC_ENVELOPE_VERSION, localDeviceId, events: wire };
+    const json = JSON.stringify(envelope);
+    return { envelope, json, bytes: utf8Bytes(json) };
+}
+/// Chrome leaves CompressionStream's writer.write() unresolved. The health
+/// check has already succeeded by then, so the panel stays on "sending" and
+/// never posts the marks. A Blob stream finishes. Null still means "send the
+/// plain JSON": compression is only there to save prepaid data.
+const GZIP_LIMIT_MS = 5000;
+async function gzipWithCompressionStream(bytes) {
+    const factory = globalThis.CompressionStream;
+    if (typeof factory !== "function")
+        return null;
+    // A view into a larger buffer is copied first. The stream must see only
+    // these bytes, and a later encode must not change them while they compress.
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(bytes);
+    let timer;
+    try {
+        const compressed = await Promise.race([
+            new Response(new Blob([copy]).stream().pipeThrough(new factory("gzip"))).arrayBuffer(),
+            new Promise((resolve) => {
+                timer = setTimeout(() => resolve(null), GZIP_LIMIT_MS);
+            }),
+        ]);
+        if (!compressed || compressed.byteLength === 0)
+            return null;
+        return new Uint8Array(compressed);
+    }
+    catch {
+        return null;
+    }
+    finally {
+        if (timer !== undefined)
+            clearTimeout(timer);
+    }
+}
+async function fits(bytes, limits, gzip, identity) {
+    if (bytes.byteLength > limits.maxUncompressedBytes)
+        return { ok: false, identity };
+    if (identity)
+        return { ok: true, compressed: null, identity: true };
+    const compressed = await gzip(bytes);
+    if (compressed === null || compressed.byteLength === 0)
+        return { ok: true, compressed: null, identity: true };
+    // The server accepts plain JSON up to 64 KiB. A gzip result over 32 KiB
+    // must not leave a valid mark stuck when that plain JSON still fits.
+    if (compressed.byteLength > limits.maxCompressedBytes)
+        return { ok: true, compressed: null, identity: true };
+    return { ok: true, compressed, identity: false };
+}
+function encodedFrom(built, compressed) {
+    if (compressed === null) {
+        return { envelope: built.envelope, encoding: "identity", body: built.bytes, uncompressedBytes: built.bytes.byteLength };
+    }
+    return {
+        envelope: built.envelope,
+        encoding: "gzip",
+        body: compressed,
+        uncompressedBytes: built.bytes.byteLength,
+    };
+}
+/// Packs the longest prefix that fits. The event that stops the prefix, and
+/// every event after it, stay in `remaining` in the same order. They are not
+/// deleted and they are not skipped so a later correction cannot jump ahead.
+async function selectSyncBatch(input) {
+    if (!(0, timetable_1.isUuid)(input.localDeviceId))
+        return { ok: false, reason: "invalid_device" };
+    // Sequence order is the phone's correction order. Packing must not follow
+    // the order the rows happened to be read.
+    const events = [...input.events].sort((left, right) => left.sequence - right.sequence);
+    const seen = new Set();
+    const sequences = new Set();
+    for (const event of events) {
+        if (seen.has(event.clientEventId))
+            return { ok: false, reason: "duplicate_id" };
+        if (sequences.has(event.sequence))
+            return { ok: false, reason: "duplicate_sequence" };
+        seen.add(event.clientEventId);
+        sequences.add(event.sequence);
+    }
+    const limits = resolveBatchLimits(input.limits);
+    const gzip = input.gzip ?? gzipWithCompressionStream;
+    const chosen = [];
+    let identity = false;
+    const finish = async (start, blockedBy) => {
+        if (chosen.length === 0) {
+            return { ok: true, encoded: null, remaining: events.slice(start), blockedBy };
+        }
+        const built = buildEnvelope(input.localDeviceId, chosen);
+        const first = chosen[0];
+        if (!built || !first)
+            return { ok: false, reason: "duplicate_id" };
+        const fit = await fits(built.bytes, limits, gzip, identity);
+        if (!fit.ok) {
+            return { ok: true, encoded: null, remaining: events, blockedBy: { clientEventId: first.clientEventId, reason: "oversized" } };
+        }
+        return { ok: true, encoded: encodedFrom(built, fit.compressed), remaining: events.slice(start), blockedBy };
+    };
+    for (let index = 0; index < events.length; index += 1) {
+        const event = events[index];
+        if (!toWireEvent(event)) {
+            return finish(index, { clientEventId: event.clientEventId, reason: "invalid" });
+        }
+        if (chosen.length + 1 > limits.maxEvents)
+            return finish(index, null);
+        const candidate = buildEnvelope(input.localDeviceId, [...chosen, event]);
+        if (!candidate)
+            return finish(index, { clientEventId: event.clientEventId, reason: "invalid" });
+        const fit = await fits(candidate.bytes, limits, gzip, identity);
+        if (!fit.ok) {
+            const alone = chosen.length === 0;
+            return finish(index, alone ? { clientEventId: event.clientEventId, reason: "oversized" } : null);
+        }
+        identity = fit.identity;
+        chosen.push(event);
+    }
+    return finish(events.length, null);
+}
+
+});
+  define("lib/device/phone-lines.ts", function (exports, require) {
+"use strict";
+// Which stored attendance rows the "On this phone" list may show, and which
+// of those rows the waiting number may count.
+// The waiting number matches the signed-in sync card: a mark that can still be
+// sent or tried again counts, and a permanent refusal does not.
+// A refused or unsendable row stays on the list. Hiding it would look like the
+// mark was lost. A correction keeps its predecessor link; this list does not
+// delete it.
+// When the phone cannot read its send notes, the row stays visible with an
+// uncertain status. An empty note is not used, because that would call a
+// refused mark "waiting".
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.UNCHECKED_SEND_STATUS = exports.PHONE_LIST_INTRO = void 0;
+exports.permanentRefusalCodes = permanentRefusalCodes;
+exports.phoneSyncNotes = phoneSyncNotes;
+exports.countPhoneAttendance = countPhoneAttendance;
+exports.phoneAttendanceLines = phoneAttendanceLines;
+const explain_1 = require("lib/sync/explain.ts");
+const batch_1 = require("lib/sync/batch.ts");
+const local_attendance_1 = require("lib/device/local-attendance.ts");
+exports.PHONE_LIST_INTRO = "Marks still on this phone are listed here. The waiting number counts marks that can still be sent or tried again. A refused mark stays on the list with its reason, and it is not included in that number. If the send notes cannot be read, the mark stays listed and is not called waiting or refused. A correction is a new line, and the earlier mark stays until the server confirms it.";
+exports.UNCHECKED_SEND_STATUS = "Still on this phone. Its send status could not be checked.";
+function permanentRefusalCodes(events) {
+    const codes = {};
+    for (const [id, entry] of Object.entries(events)) {
+        if (entry.permanent)
+            codes[id] = entry.lastCode;
+    }
+    return codes;
+}
+function phoneSyncNotes(meta) {
+    if (!meta.ok)
+        return { readable: false };
+    return { readable: true, permanentCodes: permanentRefusalCodes(meta.meta.events) };
+}
+function ownedPending(events, account) {
+    return events.filter((event) => event.syncState === "pending" &&
+        event.userId === account.userId &&
+        event.centerId === account.centerId &&
+        event.localDeviceId === account.localDeviceId);
+}
+/// Same split as the sync card. A mark waiting on a retry delay, or on an
+/// earlier mark, still counts. A permanent refusal does not. A mark that cannot
+/// be sent as saved does not count either, and it is still returned in the list.
+function countPhoneAttendance(events, account, notes) {
+    const pending = ownedPending(events, account);
+    if (!notes.readable)
+        return { waiting: null, refused: 0 };
+    let waiting = 0;
+    let refused = 0;
+    for (const event of pending) {
+        if (notes.permanentCodes[event.clientEventId] || !(0, batch_1.toWireEvent)(event))
+            refused += 1;
+        else
+            waiting += 1;
+    }
+    return { waiting, refused };
+}
+function phoneAttendanceLines(events, notes) {
+    const lines = [];
+    for (const event of (0, local_attendance_1.eventsInSequence)(events)) {
+        if (event.syncState !== "pending")
+            continue;
+        const correction = Boolean(event.correctsClientEventId || event.correctsServerEventId);
+        const base = {
+            clientEventId: event.clientEventId,
+            learnerId: event.learnerId,
+            status: event.status,
+            reasonCode: event.reasonCode,
+            correction,
+        };
+        if (!notes.readable) {
+            lines.push({ ...base, attention: "unchecked", detail: exports.UNCHECKED_SEND_STATUS });
+            continue;
+        }
+        const code = notes.permanentCodes[event.clientEventId];
+        if (code) {
+            lines.push({ ...base, attention: "refused", detail: `Refused. ${(0, explain_1.explainSyncCode)(code)}` });
+            continue;
+        }
+        if (!(0, batch_1.toWireEvent)(event)) {
+            lines.push({ ...base, attention: "refused", detail: `Cannot be sent. ${(0, explain_1.explainSyncCode)("invalid_event")}` });
+            continue;
+        }
+        lines.push({ ...base, attention: "waiting", detail: "Waiting to send." });
+    }
+    return lines;
+}
+
+});
+  define("lib/sync/local.ts", function (exports, require) {
+"use strict";
+// Reads and updates the phone's attendance sync notes.
+// IndexedDB is not encrypted. This file does not delete attendance rows,
+// does not change the database version, and does not touch the old
+// localStorage backup. A mark becomes acknowledged only after the write
+// is read back. A failed write leaves the mark pending.
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.readRetryMeta = readRetryMeta;
+exports.writeRetryMeta = writeRetryMeta;
+exports.loadAttendanceSync = loadAttendanceSync;
+exports.acknowledgeEvents = acknowledgeEvents;
+const local_db_1 = require("lib/device/local-db.ts");
+const local_attendance_1 = require("lib/device/local-attendance.ts");
+const retry_1 = require("lib/sync/retry.ts");
+function isRecord(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function sameFacts(stored, event) {
+    return (stored.clientEventId === event.clientEventId &&
+        stored.centerId === event.centerId &&
+        stored.userId === event.userId &&
+        stored.localDeviceId === event.localDeviceId &&
+        stored.sectionId === event.sectionId &&
+        stored.classSessionId === event.classSessionId &&
+        stored.learnerId === event.learnerId &&
+        stored.status === event.status &&
+        stored.reasonCode === event.reasonCode &&
+        stored.recordedAt === event.recordedAt &&
+        stored.sequence === event.sequence &&
+        stored.correctsClientEventId === event.correctsClientEventId &&
+        stored.correctsServerEventId === event.correctsServerEventId);
+}
+async function readPractice(factory) {
+    const opened = await (0, local_db_1.openWorkingDatabase)(factory);
+    if (!opened.ok)
+        return null;
+    try {
+        const rows = await (0, local_db_1.runLocalTransaction)(opened.db, ["deviceItems"], "readonly", (tx) => (0, local_db_1.localRequest)(tx.objectStore("deviceItems").getAll()));
+        if (!Array.isArray(rows))
+            return null;
+        const practice = [];
+        for (const row of rows) {
+            if (!isRecord(row) || row.kind !== "practice")
+                continue;
+            if (typeof row.id !== "string" || typeof row.userId !== "string" || typeof row.centerId !== "string")
+                return null;
+            practice.push({ kind: "practice", id: row.id, userId: row.userId, centerId: row.centerId });
+        }
+        return practice;
+    }
+    catch {
+        return null;
+    }
+    finally {
+        (0, local_db_1.closeWorkingDatabase)(opened.db);
+    }
+}
+async function readRetryMeta(factory, account) {
+    const key = (0, retry_1.syncMetaKey)(account);
+    const empty = (0, retry_1.emptySyncRetryMeta)(account);
+    if (!key || !empty)
+        return { ok: false, reason: "unreadable" };
+    const opened = await (0, local_db_1.openWorkingDatabase)(factory);
+    if (!opened.ok)
+        return { ok: false, reason: "unavailable" };
+    try {
+        const value = await (0, local_db_1.runLocalTransaction)(opened.db, ["meta"], "readonly", (tx) => (0, local_db_1.localRequest)(tx.objectStore("meta").get(key)));
+        if (value === undefined)
+            return { ok: true, meta: empty };
+        const parsed = (0, retry_1.parseSyncRetryMeta)(value, account);
+        if (!parsed.ok)
+            return { ok: false, reason: "unreadable" };
+        return parsed;
+    }
+    catch {
+        return { ok: false, reason: "unavailable" };
+    }
+    finally {
+        (0, local_db_1.closeWorkingDatabase)(opened.db);
+    }
+}
+/// Writes the note and reads it back. A failed write does not replace a bad
+/// note with an empty one. The caller decides that before calling.
+async function writeRetryMeta(factory, account, meta) {
+    const parsed = (0, retry_1.parseSyncRetryMeta)(meta, account);
+    if (!parsed.ok)
+        return false;
+    const opened = await (0, local_db_1.openWorkingDatabase)(factory);
+    if (!opened.ok)
+        return false;
+    try {
+        await (0, local_db_1.runLocalTransaction)(opened.db, ["meta"], "readwrite", async (tx) => {
+            await (0, local_db_1.localRequest)(tx.objectStore("meta").put(parsed.meta));
+            const stored = (0, retry_1.parseSyncRetryMeta)(await (0, local_db_1.localRequest)(tx.objectStore("meta").get(parsed.meta.key)), account);
+            if (!stored.ok || JSON.stringify(stored.meta) !== JSON.stringify(parsed.meta))
+                throw new Error("sync note was not stored");
+        });
+        return true;
+    }
+    catch {
+        return false;
+    }
+    finally {
+        (0, local_db_1.closeWorkingDatabase)(opened.db);
+    }
+}
+async function loadAttendanceSync(factory, account) {
+    const catalog = await (0, local_attendance_1.readLocalCatalog)(factory);
+    if (!catalog.ok)
+        return { ok: false, reason: "unreadable" };
+    if (!catalog.deviceId)
+        return { ok: false, reason: "no_device" };
+    const practice = await readPractice(factory);
+    if (!practice)
+        return { ok: false, reason: "unreadable" };
+    const meta = await readRetryMeta(factory, account);
+    if (!meta.ok)
+        return { ok: false, reason: meta.reason === "unavailable" ? "unavailable" : "unreadable" };
+    return {
+        ok: true,
+        loaded: { deviceId: catalog.deviceId, events: catalog.events, practice, meta: meta.meta },
+    };
+}
+/// Marks confirmed rows acknowledged. The transaction rolls back on failure,
+/// so a crash does not delete the row or leave a half-applied claim that
+/// this function then reports as confirmed.
+async function acknowledgeEvents(factory, events) {
+    if (events.length === 0)
+        return true;
+    const opened = await (0, local_db_1.openWorkingDatabase)(factory);
+    if (!opened.ok)
+        return false;
+    try {
+        await (0, local_db_1.runLocalTransaction)(opened.db, ["events"], "readwrite", async (tx) => {
+            for (const event of events) {
+                const stored = await (0, local_db_1.localRequest)(tx.objectStore("events").get(event.clientEventId));
+                if (!isRecord(stored) || !sameFacts(stored, event))
+                    throw new Error("attendance row did not match");
+                if (stored.syncState !== "pending" && stored.syncState !== "acknowledged")
+                    throw new Error("attendance row did not match");
+                if (stored.syncState === "acknowledged")
+                    continue;
+                await (0, local_db_1.localRequest)(tx.objectStore("events").put({ ...event, syncState: "acknowledged" }));
+            }
+        });
+        const confirmed = await (0, local_db_1.runLocalTransaction)(opened.db, ["events"], "readonly", async (tx) => {
+            for (const event of events) {
+                const stored = await (0, local_db_1.localRequest)(tx.objectStore("events").get(event.clientEventId));
+                if (!isRecord(stored) || !sameFacts(stored, event) || stored.syncState !== "acknowledged")
+                    return false;
+            }
+            return true;
+        });
+        return confirmed;
+    }
+    catch {
+        return false;
+    }
+    finally {
+        (0, local_db_1.closeWorkingDatabase)(opened.db);
+    }
+}
+
+});
   define("lib/device/persistence-status.ts", function (exports, require) {
 "use strict";
 // One look at browser storage persistence. persist() asks the browser to
@@ -3238,6 +4061,8 @@ const offline_decisions_1 = require("lib/device/offline-decisions.ts");
 const phone_access_1 = require("lib/device/phone-access.ts");
 const revoke_session_1 = require("lib/device/revoke-session.ts");
 const local_attendance_1 = require("lib/device/local-attendance.ts");
+const phone_lines_1 = require("lib/device/phone-lines.ts");
+const local_1 = require("lib/sync/local.ts");
 const persistence_status_1 = require("lib/device/persistence-status.ts");
 const storage_readiness_1 = require("lib/device/storage-readiness.ts");
 const attendance_1 = require("lib/lms/attendance.ts");
@@ -3353,23 +4178,35 @@ function planKioskShell(input) {
             : null,
     })), sessionEvents);
     const names = new Map(roster.learners.map((learner) => [learner.learnerId, learner.displayName]));
+    const syncNotes = input.syncNotes ?? { readable: true, permanentCodes: {} };
+    const phoneLines = (0, phone_lines_1.phoneAttendanceLines)(sessionEvents, syncNotes);
+    // The class list is this session. The number matches the sync card: every
+    // pending mark for this account on this phone, except permanent refusals
+    // and marks that cannot be sent.
+    const totals = deviceId
+        ? (0, phone_lines_1.countPhoneAttendance)(events, { userId: snapshot.userId, centerId: snapshot.centerId, localDeviceId: deviceId }, syncNotes)
+        : { waiting: null, refused: 0 };
     return {
         kind: "class",
-        pendingCount: events.filter((event) => event.centerId === snapshot.centerId && event.userId === snapshot.userId && event.syncState === "pending").length,
+        pendingCount: totals.waiting,
+        refusedCount: totals.refused,
         owner: { userId: snapshot.userId, centerId: snapshot.centerId },
         sectionId: snapshot.sectionId,
         classSessionId: snapshot.classSessionId,
         learners,
-        localLearnerIds: [...new Set(sessionEvents.map((event) => event.learnerId))],
+        // Acknowledged rows are confirmed, so the card does not call them a phone save.
+        localLearnerIds: [...new Set(phoneLines.map((line) => line.learnerId))],
         serverRecordIds: roster.learners.map((learner) => ({
             learnerId: learner.learnerId,
             serverAttendanceRecordId: learner.serverAttendanceRecordId,
         })),
-        history: sessionEvents.map((event) => ({
-            clientEventId: event.clientEventId,
-            displayName: names.get(event.learnerId) ?? "Learner",
-            summary: event.reasonCode ? `${(0, attendance_1.statusLabel)(event.status)} · ${(0, attendance_1.reasonLabel)(event.reasonCode)}` : (0, attendance_1.statusLabel)(event.status),
-            correction: Boolean(event.correctsClientEventId || event.correctsServerEventId),
+        history: phoneLines.map((line) => ({
+            clientEventId: line.clientEventId,
+            displayName: names.get(line.learnerId) ?? "Learner",
+            summary: line.reasonCode ? `${(0, attendance_1.statusLabel)(line.status)} · ${(0, attendance_1.reasonLabel)(line.reasonCode)}` : (0, attendance_1.statusLabel)(line.status),
+            correction: line.correction,
+            attention: line.attention,
+            detail: line.detail,
         })),
     };
 }
@@ -3389,8 +4226,11 @@ function paintClass(doc, root, plan, drafts, message, saving, actions) {
         back,
         el(doc, "h1", "Attendance"),
         el(doc, "p", "Unmarked learners stay unmarked. They are not saved as absent or present."),
-        el(doc, "p", `Waiting to send: ${plan.pendingCount}`, "count"),
+        el(doc, "p", plan.pendingCount === null ? "Waiting to send: could not be checked." : `Waiting to send: ${plan.pendingCount}`, "count"),
     ];
+    if (plan.refusedCount > 0) {
+        blocks.push(el(doc, "p", `Refused: ${plan.refusedCount}. Refused marks stay listed below and are not included in the waiting number.`, "count"));
+    }
     for (const draft of drafts) {
         const card = el(doc, "article");
         card.setAttribute("data-learner", draft.learnerId);
@@ -3443,6 +4283,7 @@ function paintClass(doc, root, plan, drafts, message, saving, actions) {
         blocks.push(el(doc, "p", message, "message"));
     const history = el(doc, "section");
     history.append(el(doc, "h2", "On this phone"));
+    history.append(el(doc, "p", phone_lines_1.PHONE_LIST_INTRO));
     if (plan.history.length === 0)
         history.append(el(doc, "p", "No attendance is waiting on this phone for this class."));
     for (const line of plan.history) {
@@ -3450,6 +4291,7 @@ function paintClass(doc, root, plan, drafts, message, saving, actions) {
         item.append(`${line.displayName}: ${line.summary}`);
         if (line.correction)
             item.append(" Corrects an earlier mark. The earlier mark is kept.");
+        item.append(` ${line.detail}`);
         history.append(item);
     }
     blocks.push(history);
@@ -3583,11 +4425,17 @@ async function mountKioskShell(doc, env = {}) {
             rosters: catalog.rosters.filter((roster) => roster.userId === queue.active?.userId && roster.centerId === queue.active.centerId),
             events: catalog.events.filter((event) => event.userId === queue.active?.userId && event.centerId === queue.active.centerId),
         };
+        let syncNotes = { readable: false };
+        if (queue.active) {
+            const meta = await (0, local_1.readRetryMeta)(factory, { userId: queue.active.userId, centerId: queue.active.centerId });
+            syncNotes = (0, phone_lines_1.phoneSyncNotes)(meta);
+        }
         const plan = planKioskShell({
             catalog: ownedCatalog,
             stored: { status: "ready", state: { ...queue.state, lock: null } },
             pathname,
             now: now(),
+            syncNotes,
         });
         if (plan.kind === "unreadable") {
             seal(plan.message);

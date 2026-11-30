@@ -3,7 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { Actor } from "../lib/auth/permissions";
 import { loadActor } from "../lib/auth/load-actor";
 import { recordAttendance, readAttendanceSheet } from "../lib/data/attendance";
+import { loadExportFacts } from "../lib/export/load";
 import { createTimetableSession } from "../lib/data/timetable";
+import { buildScoreRequest } from "../lib/risk/payload";
 import { prisma } from "../lib/db";
 import { assertConnectedTestDatabase } from "../lib/test-db/connect";
 import {
@@ -207,6 +209,8 @@ describe("attendance choices", () => {
       recordedAt: new Date("2026-09-23T09:00:00.000Z"),
       createdAt: new Date("2026-09-21T11:00:00.000Z"),
       createdOffline: true,
+      receiptOrder: null,
+      correctsRecordId: null,
     };
     const correction: AttendanceEventFact = {
       ...first,
@@ -218,6 +222,8 @@ describe("attendance choices", () => {
       recordedAt: new Date("2026-09-21T09:20:00.000Z"),
       createdAt: new Date("2026-09-21T17:00:00.000Z"),
       createdOffline: false,
+      receiptOrder: null,
+      correctsRecordId: null,
     };
     const lines = buildSessionHistory([correction, first], "UTC");
     expect(lines.map((line) => line.id)).toEqual(["event-absent", "event-present"]);
@@ -230,6 +236,170 @@ describe("attendance choices", () => {
     expect(lines[1]?.summary).toContain("Corrects the earlier Absent mark");
     expect(lines[1]?.summary).toContain("The earlier mark is kept");
     expect(lines[1]?.summary).toContain("Present");
+  });
+
+  it("follows an explicit correction chain and keeps both sibling branches", () => {
+    const when = new Date("2026-09-21T11:00:00.000Z");
+    const base: AttendanceEventFact = {
+      id: "original",
+      clientEventId: "kiosk-test-chain-original",
+      learnerId: "learner-1",
+      learnerName: "Demo Learner 01",
+      learnerCode: "LNR-0001",
+      status: "ABSENT",
+      reasonCode: "ILLNESS",
+      recordedByName: "Demo Teacher One",
+      syncedAt: when,
+      recordedAt: new Date("2026-09-23T09:00:00.000Z"),
+      createdAt: when,
+      createdOffline: true,
+      receiptOrder: BigInt(10),
+      correctsRecordId: null,
+    };
+    const firstCorrection: AttendanceEventFact = {
+      ...base,
+      id: "correction-a",
+      clientEventId: "kiosk-test-chain-a",
+      status: "LATE",
+      reasonCode: null,
+      receiptOrder: BigInt(11),
+      correctsRecordId: "original",
+    };
+    const secondCorrection: AttendanceEventFact = {
+      ...base,
+      id: "correction-b",
+      clientEventId: "kiosk-test-chain-b",
+      status: "PRESENT",
+      reasonCode: null,
+      receiptOrder: BigInt(12),
+      correctsRecordId: "correction-a",
+    };
+    const sibling: AttendanceEventFact = {
+      ...base,
+      id: "correction-c",
+      clientEventId: "kiosk-test-chain-c",
+      status: "EXCUSED",
+      reasonCode: "FAMILY_CARE",
+      receiptOrder: BigInt(13),
+      correctsRecordId: "original",
+    };
+    const lines = buildSessionHistory([sibling, firstCorrection, base, secondCorrection], "UTC");
+    expect(lines.map((line) => line.id)).toEqual(["original", "correction-a", "correction-b", "correction-c"]);
+    expect(lines.map((line) => line.supersedesEventId)).toEqual([null, "original", "correction-a", "original"]);
+    expect(lines.map((line) => line.isCurrent)).toEqual([false, false, false, true]);
+    expect(lines[3]?.summary).toContain("Corrects the earlier Absent mark");
+    expect(JSON.stringify(lines)).not.toContain("receiptOrder");
+  });
+
+  it("orders old rows with the same receipt time by the stable phone id", () => {
+    const when = new Date("2026-09-21T11:00:00.000Z");
+    const laterId: AttendanceEventFact = {
+      id: "00000000-0000-4000-8000-0000000000aa",
+      clientEventId: "kiosk-test-tie-b",
+      learnerId: "learner-1",
+      learnerName: "Demo Learner 01",
+      learnerCode: "LNR-0001",
+      status: "LATE",
+      reasonCode: null,
+      recordedByName: "Demo Teacher One",
+      syncedAt: when,
+      recordedAt: when,
+      createdAt: when,
+      createdOffline: false,
+      receiptOrder: null,
+      correctsRecordId: null,
+    };
+    const earlierId: AttendanceEventFact = {
+      ...laterId,
+      id: "ffffffff-ffff-4fff-8fff-ffffffffffff",
+      clientEventId: "kiosk-test-tie-a",
+      status: "PRESENT",
+    };
+    const forward = buildSessionHistory([laterId, earlierId], "UTC");
+    const backward = buildSessionHistory([earlierId, laterId], "UTC");
+    expect(forward.map((line) => line.id)).toEqual(["ffffffff-ffff-4fff-8fff-ffffffffffff", "00000000-0000-4000-8000-0000000000aa"]);
+    expect(backward.map((line) => line.id)).toEqual(forward.map((line) => line.id));
+    expect(forward[1]?.isCurrent).toBe(true);
+    expect(forward[1]?.kind).toBe("correction");
+  });
+
+  it("uses the receipt number when two new rows share a receipt time", () => {
+    const when = new Date("2026-09-21T11:00:00.000Z");
+    const second: AttendanceEventFact = {
+      id: "row-second",
+      clientEventId: "kiosk-test-number-a",
+      learnerId: "learner-1",
+      learnerName: "Demo Learner 01",
+      learnerCode: "LNR-0001",
+      status: "PRESENT",
+      reasonCode: null,
+      recordedByName: "Demo Teacher One",
+      syncedAt: when,
+      recordedAt: when,
+      createdAt: when,
+      createdOffline: false,
+      receiptOrder: BigInt(2),
+      correctsRecordId: "row-first",
+    };
+    const first: AttendanceEventFact = {
+      ...second,
+      id: "row-first",
+      clientEventId: "kiosk-test-number-z",
+      status: "ABSENT",
+      reasonCode: "UNKNOWN",
+      receiptOrder: BigInt(1),
+      correctsRecordId: null,
+    };
+    const lines = buildSessionHistory([second, first], "UTC");
+    expect(lines.map((line) => line.id)).toEqual(["row-first", "row-second"]);
+    expect(lines[1]).toMatchObject({ kind: "correction", supersedesEventId: "row-first", isCurrent: true });
+  });
+
+  it("does not call a new unlinked mark a correction of the row before it", () => {
+    const when = new Date("2026-09-21T11:00:00.000Z");
+    const first: AttendanceEventFact = {
+      id: "plain-first",
+      clientEventId: "kiosk-test-plain-1",
+      learnerId: "learner-1",
+      learnerName: "Demo Learner 01",
+      learnerCode: "LNR-0001",
+      status: "ABSENT",
+      reasonCode: null,
+      recordedByName: "Demo Teacher One",
+      syncedAt: when,
+      recordedAt: when,
+      createdAt: when,
+      createdOffline: false,
+      receiptOrder: BigInt(1),
+      correctsRecordId: null,
+    };
+    const second: AttendanceEventFact = {
+      ...first,
+      id: "plain-second",
+      clientEventId: "kiosk-test-plain-2",
+      status: "PRESENT",
+      receiptOrder: BigInt(2),
+    };
+    const lines = buildSessionHistory([second, first], "UTC");
+    expect(lines.map((line) => line.kind)).toEqual(["first", "first"]);
+    expect(lines[1]?.supersedesEventId).toBeNull();
+    expect(lines[1]?.isCurrent).toBe(true);
+  });
+
+  it("sends the shown server mark as the predecessor of an online correction", () => {
+    const savedId = "00000000-0000-4000-8000-000000000091";
+    const draft = chooseStatus(
+      draftFromLearner(
+        row({
+          saved: { eventId: savedId, status: "ABSENT", reasonCode: "ILLNESS" },
+        }),
+      ),
+      "PRESENT",
+      ids("link"),
+    );
+    expect(pendingMarks([draft])[0]?.correctsRecordId).toBe(savedId);
+    const first = chooseStatus(draftFromLearner(row({ id: "learner-9" })), "PRESENT", ids("fresh"));
+    expect(pendingMarks([first])[0]?.correctsRecordId).toBeNull();
   });
 });
 
@@ -249,7 +419,7 @@ describe("attendance kiosk screen", () => {
     };
   }
 
-  it("shows unmarked learners apart from marked ones, with large keyboard buttons", () => {
+  it("shows unmarked learners apart from marked ones, with tappable status buttons", () => {
     const html = renderToStaticMarkup(
       <AttendanceSheetView
         learners={[
@@ -280,7 +450,8 @@ describe("attendance kiosk screen", () => {
     expect(marked).not.toContain("Not marked yet");
     expect(html).toContain("grid-cols-2");
     expect(html).toContain("sm:grid-cols-4");
-    expect(html).toContain("min-h-16");
+    expect(html).toContain("min-h-11");
+    expect(html).toContain("sm:min-h-12");
     expect(html).toContain("Demo Learner 01");
     expect(html).toContain("Still unmarked");
     const buttons = html.match(/<button\b[^>]*>/g) ?? [];
@@ -527,6 +698,7 @@ describe("attendance saves", () => {
     status: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED",
     reasonCode: string | null,
     clientEventId: string,
+    correctsRecordId: string | null = null,
   ) {
     const learner = learners[index];
     if (!learner) throw new Error(`missing learner ${index}`);
@@ -536,6 +708,7 @@ describe("attendance saves", () => {
       reasonCode,
       clientEventId,
       recordedAt: "2026-11-07T01:00:00.000Z",
+      correctsRecordId,
     };
   }
 
@@ -623,7 +796,7 @@ describe("attendance saves", () => {
     });
 
     const corrected = await recordAttendance(teacherOne, morningId, sessionId, [
-      mark(8, "PRESENT", null, "kiosk-test-correction-next"),
+      mark(8, "PRESENT", null, "kiosk-test-correction-next", original.id),
     ]);
     expect(corrected).toMatchObject({ ok: true, created: 1 });
 
@@ -631,6 +804,17 @@ describe("attendance saves", () => {
     expect(still.status).toBe("ABSENT");
     expect(still.reasonCode).toBe("ILLNESS");
     expect(still.clientEventId).toBe("kiosk-test-correction-original");
+    expect(still.correctsRecordId).toBeNull();
+    const next = await prisma.attendanceRecord.findUniqueOrThrow({
+      where: { clientEventId: "kiosk-test-correction-next" },
+      select: { correctsRecordId: true, receiptOrder: true, status: true },
+    });
+    expect(next.correctsRecordId).toBe(original.id);
+    expect(next.status).toBe("PRESENT");
+    expect(next.receiptOrder).not.toBeNull();
+    expect(original.receiptOrder).not.toBeNull();
+    if (next.receiptOrder === null || original.receiptOrder === null) return;
+    expect(next.receiptOrder > original.receiptOrder).toBe(true);
 
     await expect(
       prisma.attendanceRecord.update({ where: { id: original.id }, data: { status: "LATE" } }),
@@ -650,6 +834,315 @@ describe("attendance saves", () => {
       isCurrent: true,
     });
     expect(lines[1]?.summary).toContain("earlier mark is kept");
+  });
+
+  it("numbers several learners in one save and reads that order again", async () => {
+    const saved = await recordAttendance(teacherOne, morningId, sessionId, [
+      mark(3, "PRESENT", null, "kiosk-test-batch-c"),
+      mark(4, "LATE", null, "kiosk-test-batch-a"),
+      mark(5, "ABSENT", "ILLNESS", "kiosk-test-batch-b"),
+    ]);
+    expect(saved).toMatchObject({ ok: true, created: 3 });
+    const read = () =>
+      prisma.attendanceRecord.findMany({
+        where: { clientEventId: { in: ["kiosk-test-batch-c", "kiosk-test-batch-a", "kiosk-test-batch-b"] } },
+        select: { clientEventId: true, receiptOrder: true, syncedAt: true, createdAt: true, correctsRecordId: true },
+        orderBy: { receiptOrder: "asc" },
+      });
+    const first = await read();
+    const second = await read();
+    expect(first.map((row) => row.clientEventId)).toEqual(["kiosk-test-batch-c", "kiosk-test-batch-a", "kiosk-test-batch-b"]);
+    expect(second.map((row) => row.receiptOrder?.toString())).toEqual(first.map((row) => row.receiptOrder?.toString()));
+    expect(first.every((row) => row.correctsRecordId === null)).toBe(true);
+    expect(new Set(first.map((row) => row.syncedAt.toISOString())).size).toBe(1);
+    expect(new Set(first.map((row) => row.createdAt.toISOString())).size).toBe(1);
+  });
+
+  it("keeps identical timestamps in receipt order, including after a second read", async () => {
+    const anchor = await recordAttendance(teacherOne, morningId, sessionId, [
+      mark(6, "PRESENT", null, "kiosk-test-tie-anchor"),
+    ]);
+    expect(anchor).toMatchObject({ ok: true, created: 1 });
+    const storedAnchor = await prisma.attendanceRecord.findUniqueOrThrow({
+      where: { clientEventId: "kiosk-test-tie-anchor" },
+      select: { deviceId: true },
+    });
+    const learner = learners[6];
+    if (!learner) throw new Error("missing learner 6");
+    const when = new Date("2026-11-07T01:00:00.000Z");
+    const firstRow = await prisma.attendanceRecord.create({
+      data: {
+        clientEventId: "kiosk-test-tie-z",
+        learnerId: learner.id,
+        sessionId,
+        status: "ABSENT",
+        reasonCode: null,
+        deviceId: storedAnchor.deviceId,
+        recordedById: teacherOne.id,
+        recordedAt: when,
+        syncedAt: when,
+        createdAt: when,
+        createdOffline: false,
+      },
+      select: { id: true },
+    });
+    await prisma.attendanceRecord.create({
+      data: {
+        clientEventId: "kiosk-test-tie-m",
+        learnerId: learner.id,
+        sessionId,
+        status: "LATE",
+        reasonCode: null,
+        deviceId: storedAnchor.deviceId,
+        recordedById: teacherOne.id,
+        recordedAt: when,
+        syncedAt: when,
+        createdAt: when,
+        createdOffline: false,
+        correctsRecordId: firstRow.id,
+      },
+    });
+    const linesOf = async () => {
+      const sheet = await readAttendanceSheet(teacherOne, morningId, sessionId);
+      if (sheet.kind !== "ok") throw new Error("sheet hidden");
+      expect(() => JSON.stringify(sheet.sheet)).not.toThrow();
+      return sheet.sheet.history.filter((line) => line.learnerId === learner.id);
+    };
+    const first = await linesOf();
+    const second = await linesOf();
+    expect(second.map((line) => line.id)).toEqual(first.map((line) => line.id));
+    const tieLines = first.filter((line) => line.summary.includes("Late") || line.summary.includes("Absent"));
+    expect(first.at(-1)).toMatchObject({ kind: "correction", supersedesEventId: firstRow.id, isCurrent: true, statusLabel: "Late" });
+    expect(tieLines.map((line) => line.id).slice(-2)[0]).toBe(firstRow.id);
+  });
+
+  it("keeps a repeated online correction and rejects a different predecessor", async () => {
+    const opened = await recordAttendance(teacherOne, morningId, sessionId, [
+      mark(7, "ABSENT", "ILLNESS", "kiosk-test-retry-original"),
+    ]);
+    expect(opened).toMatchObject({ ok: true, created: 1 });
+    const original = await prisma.attendanceRecord.findUniqueOrThrow({
+      where: { clientEventId: "kiosk-test-retry-original" },
+      select: { id: true },
+    });
+    const corrected = await recordAttendance(teacherOne, morningId, sessionId, [
+      mark(7, "LATE", null, "kiosk-test-retry-next", original.id),
+    ]);
+    expect(corrected).toMatchObject({ ok: true, created: 1 });
+    const same = await recordAttendance(teacherOne, morningId, sessionId, [
+      mark(7, "LATE", null, "kiosk-test-retry-next", original.id),
+    ]);
+    expect(same).toEqual({ ok: true, created: 0, alreadyStored: 1 });
+    const clash = await recordAttendance(teacherOne, morningId, sessionId, [
+      mark(7, "LATE", null, "kiosk-test-retry-next", null),
+    ]);
+    expect(clash).toMatchObject({ ok: false, code: "conflict" });
+    const still = await prisma.attendanceRecord.findUniqueOrThrow({
+      where: { clientEventId: "kiosk-test-retry-next" },
+      select: { status: true, correctsRecordId: true },
+    });
+    expect(still).toEqual({ status: "LATE", correctsRecordId: original.id });
+  });
+
+  it("rejects a predecessor from another learner or another class", async () => {
+    const opened = await recordAttendance(teacherOne, morningId, sessionId, [
+      mark(9, "PRESENT", null, "kiosk-test-cross-prior"),
+    ]);
+    expect(opened).toMatchObject({ ok: true, created: 1 });
+    const prior = await prisma.attendanceRecord.findUniqueOrThrow({
+      where: { clientEventId: "kiosk-test-cross-prior" },
+      select: { id: true, deviceId: true },
+    });
+    const otherLearner = await recordAttendance(teacherOne, morningId, sessionId, [
+      mark(10, "ABSENT", null, "kiosk-test-cross-learner", prior.id),
+    ]);
+    expect(otherLearner).toMatchObject({ ok: false, code: "invalid" });
+    expect(await rowsFor("kiosk-test-cross-learner")).toHaveLength(0);
+
+    const otherSession = await prisma.classSession.findFirstOrThrow({
+      where: { sectionId: morningId, id: { not: sessionId } },
+      select: { id: true },
+    });
+    const learner = learners[9];
+    if (!learner) throw new Error("missing learner 9");
+    const elsewhere = await prisma.attendanceRecord.create({
+      data: {
+        clientEventId: "kiosk-test-cross-session-row",
+        learnerId: learner.id,
+        sessionId: otherSession.id,
+        status: "ABSENT",
+        reasonCode: null,
+        deviceId: prior.deviceId,
+        recordedById: teacherOne.id,
+        recordedAt: new Date("2026-11-07T01:00:00.000Z"),
+        syncedAt: new Date("2026-11-07T01:00:00.000Z"),
+        createdOffline: false,
+      },
+      select: { id: true },
+    });
+    const otherClass = await recordAttendance(teacherOne, morningId, sessionId, [
+      mark(9, "LATE", null, "kiosk-test-cross-session", elsewhere.id),
+    ]);
+    expect(otherClass).toMatchObject({ ok: false, code: "invalid" });
+    expect(await rowsFor("kiosk-test-cross-session")).toHaveLength(0);
+    expect((await prisma.attendanceRecord.findUniqueOrThrow({ where: { id: elsewhere.id } })).status).toBe("ABSENT");
+  });
+
+  it("lets a legacy row retry without gaining a link, and shares one current mark with risk and export", async () => {
+    const learner = learners[13];
+    if (!learner) throw new Error("missing learner 13");
+    const deviceSeed = await recordAttendance(teacherOne, morningId, sessionId, [
+      mark(13, "PRESENT", null, "kiosk-test-shared-anchor"),
+    ]);
+    expect(deviceSeed).toMatchObject({ ok: true, created: 1 });
+    const anchor = await prisma.attendanceRecord.findUniqueOrThrow({
+      where: { clientEventId: "kiosk-test-shared-anchor" },
+      select: { id: true, deviceId: true },
+    });
+    const when = new Date("2026-11-01T00:00:00.000Z");
+    await prisma.attendanceRecord.create({
+      data: {
+        clientEventId: "kiosk-test-legacy-retry",
+        learnerId: learner.id,
+        sessionId,
+        status: "PRESENT",
+        reasonCode: null,
+        deviceId: anchor.deviceId,
+        recordedById: teacherOne.id,
+        recordedAt: when,
+        syncedAt: when,
+        createdAt: when,
+        createdOffline: false,
+        receiptOrder: null,
+        correctsRecordId: null,
+      },
+    });
+    const legacyAgain = await recordAttendance(teacherOne, morningId, sessionId, [
+      mark(13, "PRESENT", null, "kiosk-test-legacy-retry", anchor.id),
+    ]);
+    expect(legacyAgain).toEqual({ ok: true, created: 0, alreadyStored: 1 });
+    const legacy = await prisma.attendanceRecord.findUniqueOrThrow({
+      where: { clientEventId: "kiosk-test-legacy-retry" },
+      select: { receiptOrder: true, correctsRecordId: true, status: true },
+    });
+    expect(legacy).toEqual({ receiptOrder: null, correctsRecordId: null, status: "PRESENT" });
+
+    const original = await recordAttendance(teacherOne, morningId, sessionId, [
+      mark(13, "ABSENT", "ILLNESS", "kiosk-test-shared-original"),
+    ]);
+    expect(original).toMatchObject({ ok: true, created: 1 });
+    const originalRow = await prisma.attendanceRecord.findUniqueOrThrow({
+      where: { clientEventId: "kiosk-test-shared-original" },
+      select: { id: true },
+    });
+    const firstBranch = await recordAttendance(teacherOne, morningId, sessionId, [
+      mark(13, "LATE", null, "kiosk-test-shared-a", originalRow.id),
+    ]);
+    expect(firstBranch).toMatchObject({ ok: true, created: 1 });
+    const firstBranchRow = await prisma.attendanceRecord.findUniqueOrThrow({
+      where: { clientEventId: "kiosk-test-shared-a" },
+      select: { id: true, receiptOrder: true },
+    });
+    const chain = await recordAttendance(teacherOne, morningId, sessionId, [
+      mark(13, "PRESENT", null, "kiosk-test-shared-chain", firstBranchRow.id),
+    ]);
+    expect(chain).toMatchObject({ ok: true, created: 1 });
+    const secondBranch = await recordAttendance(teacherOne, morningId, sessionId, [
+      mark(13, "EXCUSED", "FAMILY_CARE", "kiosk-test-shared-b", originalRow.id),
+    ]);
+    expect(secondBranch).toMatchObject({ ok: true, created: 1 });
+    const chainRow = await prisma.attendanceRecord.findUniqueOrThrow({
+      where: { clientEventId: "kiosk-test-shared-chain" },
+      select: { correctsRecordId: true, receiptOrder: true },
+    });
+    expect(chainRow.correctsRecordId).toBe(firstBranchRow.id);
+    const branchRow = await prisma.attendanceRecord.findUniqueOrThrow({
+      where: { clientEventId: "kiosk-test-shared-b" },
+      select: { correctsRecordId: true, receiptOrder: true },
+    });
+    expect(branchRow.correctsRecordId).toBe(originalRow.id);
+    if (chainRow.receiptOrder === null || branchRow.receiptOrder === null || firstBranchRow.receiptOrder === null) {
+      throw new Error("missing receipt order");
+    }
+    expect(branchRow.receiptOrder > chainRow.receiptOrder).toBe(true);
+    expect(chainRow.receiptOrder > firstBranchRow.receiptOrder).toBe(true);
+
+    const sheet = await readAttendanceSheet(teacherOne, morningId, sessionId);
+    expect(sheet.kind).toBe("ok");
+    if (sheet.kind !== "ok") return;
+    expect(() => JSON.stringify(sheet.sheet)).not.toThrow();
+    expect(sheet.sheet.learners.find((row) => row.id === learner.id)?.saved?.status).toBe("EXCUSED");
+    const lines = sheet.sheet.history.filter((line) => line.learnerId === learner.id);
+    expect(lines.filter((line) => line.supersedesEventId === originalRow.id).map((line) => line.statusLabel).sort()).toEqual([
+      "Excused",
+      "Late",
+    ]);
+    expect(lines.find((line) => line.supersedesEventId === firstBranchRow.id)?.statusLabel).toBe("Present");
+    expect(lines.find((line) => line.isCurrent)?.statusLabel).toBe("Excused");
+
+    const profile = await prisma.learnerProfile.findUniqueOrThrow({
+      where: { id: learner.id },
+      select: { learnerCode: true },
+    });
+    const events = await prisma.attendanceRecord.findMany({
+      where: { sessionId, learnerId: learner.id },
+      select: {
+        id: true,
+        clientEventId: true,
+        status: true,
+        reasonCode: true,
+        syncedAt: true,
+        createdAt: true,
+        receiptOrder: true,
+      },
+    });
+    const scored = buildScoreRequest({
+      learnerCode: profile.learnerCode,
+      scoringDate: "2027-08-03",
+      timeZone: "UTC",
+      now: new Date("2027-08-03T18:00:00.000Z"),
+      thresholds: { watch: 40, high: 70 },
+      enrollments: [
+        {
+          enrolledOn: new Date("2026-09-01T00:00:00.000Z"),
+          withdrawnOn: null,
+          sessions: [{ id: sessionId, startsAt: new Date("2027-08-02T09:00:00.000Z"), status: "HELD" }],
+          attendance: events.map((event) => ({
+            id: event.id,
+            sessionId,
+            status: event.status,
+            reasonCode: event.reasonCode,
+            syncedAt: event.syncedAt,
+            createdAt: event.createdAt,
+            clientEventId: event.clientEventId,
+            receiptOrder: event.receiptOrder,
+          })),
+          assignments: [],
+          grades: [],
+          submissions: [],
+        },
+      ],
+    });
+    expect(scored.ok).toBe(true);
+    if (!scored.ok) return;
+    expect(() => JSON.stringify(scored.request)).not.toThrow();
+    expect(scored.request.attendance.find((row) => row.session_date === "2027-08-02")?.status).toBe("excused");
+
+    const exported = await prisma.$transaction((tx) =>
+      loadExportFacts(tx, {
+        centerId: teacherOne.centerId,
+        timeZone: "UTC",
+        genderEnabled: false,
+        now: new Date("2027-08-03T18:00:00.000Z"),
+      }),
+    );
+    expect(exported.ok).toBe(true);
+    if (!exported.ok) return;
+    expect(() => JSON.stringify(exported.facts)).not.toThrow();
+    const exportedMark = exported.facts.classes.find(
+      (row) => row.sessionKey === sessionId && row.learnerCode === profile.learnerCode,
+    );
+    expect(exportedMark?.mark).toBe("EXCUSED");
   });
 
   it("treats the same client event id as one mark and refuses a different mark with that id", async () => {

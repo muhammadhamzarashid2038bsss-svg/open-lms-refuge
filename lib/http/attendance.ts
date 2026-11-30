@@ -25,6 +25,9 @@ function readMark(value: unknown): MarkDraftInput | null {
   }
   if (row.reasonCode !== null && row.reasonCode !== undefined && typeof row.reasonCode !== "string") return null;
   if (row.recordedAt !== null && row.recordedAt !== undefined && typeof row.recordedAt !== "string") return null;
+  if (row.correctsRecordId !== null && row.correctsRecordId !== undefined && typeof row.correctsRecordId !== "string") {
+    return null;
+  }
   // Family notes are not a field. Anything else on the object is ignored.
   return {
     learnerId: row.learnerId,
@@ -32,6 +35,7 @@ function readMark(value: unknown): MarkDraftInput | null {
     reasonCode: typeof row.reasonCode === "string" ? row.reasonCode : null,
     clientEventId: row.clientEventId,
     recordedAt: typeof row.recordedAt === "string" ? row.recordedAt : null,
+    correctsRecordId: typeof row.correctsRecordId === "string" ? row.correctsRecordId : null,
   };
 }
 
