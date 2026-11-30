@@ -5,6 +5,7 @@
 // A paper mark is not treated as a submitted file. Paper is often collected in class
 // and entered later, while a digital file has its own upload state.
 
+import { compareAttendanceOrder } from "./attendance";
 import { fileStatusLabel, serverFileStatus } from "./gradebook";
 import { clockOfInstant, formatShortDate, isValidTimeZone, localDateOfInstant, type CivilDate } from "./timetable";
 
@@ -94,6 +95,9 @@ export type PerformanceAttendance = {
   /// Optional so the performance page can omit it. Handoff uses it to keep
   /// a family-circumstances absence out of the unexcused count.
   reasonCode?: string | null;
+  /// Used only to choose the current mark. Omitted by older fixtures.
+  clientEventId?: string | null;
+  receiptOrder?: bigint | null;
 };
 
 export type TrajectoryResult = {
@@ -518,17 +522,7 @@ function emptyAttendance(label: string): AttendanceRates {
 function latestAttendance(events: PerformanceAttendance[]): PerformanceAttendance | null {
   let best: PerformanceAttendance | null = null;
   for (const event of events) {
-    if (!best) {
-      best = event;
-      continue;
-    }
-    const synced = event.syncedAt.getTime() - best.syncedAt.getTime();
-    if (synced > 0) best = event;
-    else if (synced === 0) {
-      const created = event.createdAt.getTime() - best.createdAt.getTime();
-      if (created > 0) best = event;
-      else if (created === 0 && event.id.localeCompare(best.id) > 0) best = event;
-    }
+    if (!best || compareAttendanceOrder(event, best) > 0) best = event;
   }
   return best;
 }

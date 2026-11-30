@@ -509,7 +509,16 @@ async function loadProfiles(centerId: string): Promise<
         },
       },
       attendanceRecords: {
-        select: { id: true, sessionId: true, status: true, reasonCode: true, syncedAt: true, createdAt: true },
+        select: {
+          id: true,
+          sessionId: true,
+          status: true,
+          reasonCode: true,
+          syncedAt: true,
+          createdAt: true,
+          clientEventId: true,
+          receiptOrder: true,
+        },
       },
       gradeEntries: {
         select: {
@@ -546,6 +555,8 @@ async function loadProfiles(centerId: string): Promise<
             reasonCode: event.reasonCode,
             syncedAt: event.syncedAt,
             createdAt: event.createdAt,
+            clientEventId: event.clientEventId,
+            receiptOrder: event.receiptOrder,
           })),
         assignments: enrollment.section.assignments.map((assignment) => ({
           id: assignment.id,

@@ -8,6 +8,7 @@
 // Enrollment dates are calendar dates. A class or assignment outside that
 // window is not this learner's work.
 
+import { compareAttendanceOrder } from "../lms/attendance";
 import { formatCivilDate, isValidTimeZone, localDateOfInstant, parseIsoDate, type CivilDate } from "../lms/timetable";
 
 export const LEARNER_CODE = /^[A-Z]{2,12}-[A-Z0-9]{2,16}$/;
@@ -39,6 +40,10 @@ export type RiskAttendanceEvent = {
   reasonCode: string | null;
   syncedAt: Date;
   createdAt: Date;
+  /// Present on rows read from the database. Older callers may omit them.
+  /// They are used only to choose the current mark and are not sent onward.
+  clientEventId?: string | null;
+  receiptOrder?: bigint | null;
 };
 
 export type RiskAssignment = {
@@ -124,17 +129,7 @@ function covers(day: CivilDate, enrolledOn: Date, withdrawnOn: Date | null): boo
 function latestEvent(events: RiskAttendanceEvent[]): RiskAttendanceEvent | null {
   let best: RiskAttendanceEvent | null = null;
   for (const event of events) {
-    if (!best) {
-      best = event;
-      continue;
-    }
-    const synced = event.syncedAt.getTime() - best.syncedAt.getTime();
-    if (synced > 0) best = event;
-    else if (synced === 0) {
-      const created = event.createdAt.getTime() - best.createdAt.getTime();
-      if (created > 0) best = event;
-      else if (created === 0 && event.id.localeCompare(best.id) > 0) best = event;
-    }
+    if (!best || compareAttendanceOrder(event, best) > 0) best = event;
   }
   return best;
 }

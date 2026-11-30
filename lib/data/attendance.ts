@@ -1,8 +1,9 @@
 // Saves kiosk attendance as new AttendanceRecord rows.
-// The Day 2 table is append-only: this file only inserts. A correction is a
-// later row for the same learner and class. The sheet reads the row with the
-// latest server receipt time. Unmarked learners are omitted from the save,
-// so a blank name never becomes an absence.
+// The table is append-only: this file only inserts. A correction is a later
+// row that names the mark it replaces. The sheet shows the row with the latest
+// server receipt number. Rows stored before that number existed still use the
+// server receipt time. Unmarked learners are omitted from the save, so a blank
+// name never becomes an absence.
 //
 // Day 6 writes while the teacher is connected. createdOffline stays false.
 // The offline queue is Day 7 and is not started here.
@@ -122,6 +123,8 @@ function toFact(
     syncedAt: Date;
     createdAt: Date;
     createdOffline: boolean;
+    receiptOrder: bigint | null;
+    correctsRecordId: string | null;
     learner: { displayName: string; learnerCode: string };
     recordedBy: { displayName: string | null };
   },
@@ -141,6 +144,8 @@ function toFact(
     syncedAt: row.syncedAt,
     createdAt: row.createdAt,
     createdOffline: row.createdOffline,
+    receiptOrder: row.receiptOrder,
+    correctsRecordId: row.correctsRecordId,
   };
 }
 
@@ -157,10 +162,14 @@ async function loadFacts(sessionId: string, db: Db): Promise<AttendanceEventFact
       syncedAt: true,
       createdAt: true,
       createdOffline: true,
+      receiptOrder: true,
+      correctsRecordId: true,
       learner: { select: { displayName: true, learnerCode: true } },
       recordedBy: { select: { displayName: true } },
     },
-    orderBy: [{ syncedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+    // The screen sorts again in compareAttendanceOrder. This database order
+    // matches that rule so a reload does not depend on a random row id.
+    orderBy: [{ receiptOrder: "asc" }, { syncedAt: "asc" }, { createdAt: "asc" }, { clientEventId: "asc" }],
   });
   return rows.flatMap((row) => {
     const fact = toFact(row);
@@ -274,11 +283,39 @@ type StoredRow = {
   status: string;
   reasonCode: string | null;
   recordedById: string;
+  correctsRecordId: string | null;
+  receiptOrder: bigint | null;
 };
+
+const storedSelect = {
+  id: true,
+  clientEventId: true,
+  learnerId: true,
+  sessionId: true,
+  status: true,
+  reasonCode: true,
+  recordedById: true,
+  correctsRecordId: true,
+  receiptOrder: true,
+} as const;
+
+/// A row stored before this change has neither a receipt number nor a link.
+/// Its original relationship cannot be rebuilt, so a repeated save id is still
+/// the same mark. A newer row keeps the link it was inserted with.
+function sameLink(row: StoredRow, correctsRecordId: string | null): boolean {
+  if (row.receiptOrder === null && row.correctsRecordId === null) return true;
+  return (row.correctsRecordId ?? null) === correctsRecordId;
+}
 
 function classifyExisting(
   rows: StoredRow[],
-  marks: { learnerId: string; status: AttendanceStatusName; reasonCode: AbsenceReasonName | null; clientEventId: string }[],
+  marks: {
+    learnerId: string;
+    status: AttendanceStatusName;
+    reasonCode: AbsenceReasonName | null;
+    clientEventId: string;
+    correctsRecordId: string | null;
+  }[],
   sessionId: string,
   recordedById: string,
 ): { ok: true; already: StoredRow[]; freshIds: Set<string> } | { ok: false } {
@@ -291,10 +328,33 @@ function classifyExisting(
       freshIds.add(mark.clientEventId);
       continue;
     }
-    if (!sameFact(row, mark, sessionId, recordedById)) return { ok: false };
+    if (!sameFact(row, mark, sessionId, recordedById) || !sameLink(row, mark.correctsRecordId)) return { ok: false };
     already.push(row);
   }
   return { ok: true, already, freshIds };
+}
+
+async function predecessorsMatch(
+  tx: Prisma.TransactionClient,
+  fresh: { mark: { learnerId: string; correctsRecordId: string | null } }[],
+  sessionId: string,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const ids = [...new Set(fresh.flatMap((item) => (item.mark.correctsRecordId ? [item.mark.correctsRecordId] : [])))];
+  if (ids.length === 0) return { ok: true };
+  const rows = await tx.attendanceRecord.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, learnerId: true, sessionId: true },
+  });
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  for (const item of fresh) {
+    const link = item.mark.correctsRecordId;
+    if (!link) continue;
+    const prior = byId.get(link);
+    if (!prior || prior.learnerId !== item.mark.learnerId || prior.sessionId !== sessionId) {
+      return { ok: false, message: "That correction does not match an earlier mark." };
+    }
+  }
+  return { ok: true };
 }
 
 export async function recordAttendance(
@@ -339,15 +399,7 @@ export async function recordAttendance(
     return db.$transaction(async (tx) => {
       const existing = await tx.attendanceRecord.findMany({
         where: { clientEventId: { in: timed.map((item) => item.mark.clientEventId) } },
-        select: {
-          id: true,
-          clientEventId: true,
-          learnerId: true,
-          sessionId: true,
-          status: true,
-          reasonCode: true,
-          recordedById: true,
-        },
+        select: storedSelect,
       });
       const classified = classifyExisting(
         existing,
@@ -360,10 +412,14 @@ export async function recordAttendance(
       if (fresh.length === 0) {
         return { ok: true, created: 0, alreadyStored: classified.already.length };
       }
+      const linked = await predecessorsMatch(tx, fresh, session.id);
+      if (!linked.ok) return invalid(linked.message);
 
       // A retry of the same save id must not insert again. The device row is
-      // the identity the existing table requires. Day 7 will send the phone's
-      // own device id with the offline queue.
+      // the identity the existing table requires. The offline queue sends the
+      // phone's own device id through the sync path, not through this save.
+      // receiptOrder is left unset so the database sequence assigns it. The
+      // array order is the teacher's save order, and the sequence follows it.
       const deviceId = await ensureWebKioskDevice(tx, actor, now);
       await tx.attendanceRecord.createMany({
         data: fresh.map((item) => ({
@@ -377,6 +433,7 @@ export async function recordAttendance(
           recordedAt: item.recordedAt,
           syncedAt: now,
           createdOffline: false,
+          correctsRecordId: item.mark.correctsRecordId,
         })),
       });
       return { ok: true, created: fresh.length, alreadyStored: classified.already.length };
@@ -392,15 +449,7 @@ export async function recordAttendance(
     // and refuses it when the same id was used for a different mark.
     const existing = await db.attendanceRecord.findMany({
       where: { clientEventId: { in: timed.map((item) => item.mark.clientEventId) } },
-      select: {
-        id: true,
-        clientEventId: true,
-        learnerId: true,
-        sessionId: true,
-        status: true,
-        reasonCode: true,
-        recordedById: true,
-      },
+      select: storedSelect,
     });
     const classified = classifyExisting(
       existing,

@@ -663,14 +663,26 @@ model AttendanceRecord {
   recordedBy      User                @relation("AttendanceRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
   /// Clock on the phone. Often wrong. Do not sort corrections by this.
   recordedAt      DateTime
-  /// When the server received this event. Corrections are ordered by this time.
+  /// When the server received this event. Old rows, stored before receiptOrder
+  /// existed, are still ordered by this time. It is not the phone clock.
   syncedAt        DateTime
   createdOffline  Boolean
   createdAt       DateTime            @default(now())
+  /// Server id of the mark this row corrects. Null on a first mark and on every
+  /// row stored before this column existed. Written only on insert.
+  /// There is no foreign key. A demo reset deletes many attendance rows at once,
+  /// and the append-only trigger rejects the update a foreign key would need.
+  correctsRecordId String?            @db.Uuid
+  /// Order the server accepted this row. The database sequence assigns it on
+  /// insert. Null on rows stored before this column existed. Not the phone clock.
+  /// The migration adds the column without a default first, then attaches this
+  /// sequence, so rows that already existed stay null.
+  receiptOrder    BigInt?             @default(autoincrement())
 
   @@index([sessionId, learnerId])
   @@index([learnerId, syncedAt])
   @@index([deviceId, syncedAt])
+  @@index([correctsRecordId])
   @@map("attendance_records")
 }
 

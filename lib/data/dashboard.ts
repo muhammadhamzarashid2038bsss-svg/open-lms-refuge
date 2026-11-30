@@ -123,7 +123,17 @@ async function readSections(actor: Actor, sectionIds: string[], now: Date, db: D
             title: true,
             startsAt: true,
             status: true,
-            attendanceRecords: { select: { id: true, learnerId: true, status: true, syncedAt: true, createdAt: true } },
+            attendanceRecords: {
+              select: {
+                id: true,
+                learnerId: true,
+                status: true,
+                syncedAt: true,
+                createdAt: true,
+                clientEventId: true,
+                receiptOrder: true,
+              },
+            },
           },
         },
       },
@@ -166,7 +176,15 @@ function toInput(
       title: string;
       startsAt: Date;
       status: string;
-      attendanceRecords: { id: string; learnerId: string; status: string; syncedAt: Date; createdAt: Date }[];
+      attendanceRecords: {
+        id: string;
+        learnerId: string;
+        status: string;
+        syncedAt: Date;
+        createdAt: Date;
+        clientEventId: string;
+        receiptOrder: bigint | null;
+      }[];
     }[];
   },
   openIds: Set<string>,
@@ -231,7 +249,18 @@ function toInput(
       session.attendanceRecords.flatMap((event) => {
         const status = asAttendance(event.status);
         return status
-          ? [{ id: event.id, sessionId: session.id, learnerId: event.learnerId, status, syncedAt: event.syncedAt, createdAt: event.createdAt }]
+          ? [
+              {
+                id: event.id,
+                sessionId: session.id,
+                learnerId: event.learnerId,
+                status,
+                syncedAt: event.syncedAt,
+                createdAt: event.createdAt,
+                clientEventId: event.clientEventId,
+                receiptOrder: event.receiptOrder,
+              },
+            ]
           : [];
       }),
     ),

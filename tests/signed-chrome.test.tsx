@@ -16,6 +16,7 @@ const { performPhoneSignOut, pathname } = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   usePathname: () => pathname.current,
+  useRouter: () => ({ refresh: () => undefined }),
 }));
 
 vi.mock("@/lib/device/phone-access", () => ({
@@ -43,6 +44,7 @@ vi.mock("@/lib/device/file-queue", () => ({
 
 vi.mock("@/lib/sync/trigger", () => ({
   ATTENDANCE_SYNC_EVENT: "olr-attendance-sync",
+  ATTENDANCE_SAVED_EVENT: "olr-attendance-saved",
   bindAttendanceSync: () => ({
     load: () => undefined,
     manual: () => undefined,

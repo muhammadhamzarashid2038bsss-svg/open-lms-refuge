@@ -26,6 +26,8 @@ import {
   runLocalTransaction,
 } from "../lib/device/local-db";
 import { OUTDATED_SNAPSHOT, readLocalCatalog, saveLocalAttendance, storeAuthorizedClass, type ServerMarkInput } from "../lib/device/local-attendance";
+import { writeRetryMeta } from "../lib/sync/local";
+import { emptySyncRetryMeta, recordRetryFailure } from "../lib/sync/retry";
 import { UNREADABLE_RECORDS } from "../lib/device/offline-decisions";
 import type { StorageProbe } from "../lib/device/storage-readiness";
 import { statusLabel, type AbsenceReasonName, type AttendanceStatusName } from "../lib/lms/attendance";
@@ -34,9 +36,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const phoneNow = new Date("2026-11-08T08:00:00.000Z");
 const owner = { userId: "user-a", centerId: "center-a" };
 const other = { userId: "user-b", centerId: "center-b" };
-const sectionId = "section-1";
-const classSessionId = "session-1";
-const otherSessionId = "session-2";
+const sectionId = "11111111-1111-4111-8111-111111111111";
+const classSessionId = "22222222-2222-4222-8222-222222222221";
+const otherSessionId = "22222222-2222-4222-8222-222222222222";
 const saved = "Saved on this phone, waiting to send";
 
 const roomy: StorageProbe = {
@@ -45,8 +47,8 @@ const roomy: StorageProbe = {
 };
 
 const learners = [
-  { learnerId: "learner-01", displayName: "Demo Learner 01", learnerCode: "LNR-0001" },
-  { learnerId: "learner-02", displayName: "Demo Learner 02", learnerCode: "LNR-0002" },
+  { learnerId: "33333333-3333-4333-8333-333333333301", displayName: "Demo Learner 01", learnerCode: "LNR-0001" },
+  { learnerId: "33333333-3333-4333-8333-333333333302", displayName: "Demo Learner 02", learnerCode: "LNR-0002" },
 ];
 const labels = {
   sectionName: "Morning group",
@@ -69,7 +71,7 @@ function withServer(
 }
 
 const otherLearners = [
-  { learnerId: "learner-09", displayName: "Demo Learner 09", learnerCode: "LNR-0009" },
+  { learnerId: "33333333-3333-4333-8333-333333333309", displayName: "Demo Learner 09", learnerCode: "LNR-0009" },
 ];
 
 beforeEach(() => {
@@ -303,7 +305,7 @@ describe("offline kiosk shell", () => {
       classSessionId,
       marks: [
         {
-          learnerId: "learner-01",
+          learnerId: "33333333-3333-4333-8333-333333333301",
           status: "PRESENT",
           reasonCode: null,
           serverEventId: null,
@@ -372,7 +374,7 @@ describe("offline kiosk shell", () => {
       classSessionId,
       marks: [
         {
-          learnerId: "learner-01",
+          learnerId: "33333333-3333-4333-8333-333333333301",
           status: "LATE",
           reasonCode: null,
           serverEventId: null,
@@ -408,7 +410,7 @@ describe("offline kiosk shell", () => {
       classSessionId,
       marks: [
         {
-          learnerId: "learner-01",
+          learnerId: "33333333-3333-4333-8333-333333333301",
           status: "PRESENT",
           reasonCode: null,
           serverEventId: null,
@@ -465,7 +467,7 @@ describe("offline kiosk shell", () => {
       classSessionId,
       marks: [
         {
-          learnerId: "learner-01",
+          learnerId: "33333333-3333-4333-8333-333333333301",
           status: "PRESENT",
           reasonCode: null,
           serverEventId: null,
@@ -521,6 +523,9 @@ describe("offline kiosk shell", () => {
     expect(doc.root.text()).toContain("Waiting to send: 2");
     expect(doc.root.text()).toContain("Saved: Absent");
     expect(doc.root.text()).toContain("Corrects an earlier mark. The earlier mark is kept.");
+    expect(doc.root.text()).toContain("Marks still on this phone are listed here.");
+    expect(doc.root.text()).toContain("it is not included in that number");
+    expect(doc.root.text()).toContain("Waiting to send.");
     expect(doc.root.text()).toContain("Present");
     const catalog = await readLocalCatalog(factory);
     expect(catalog.ok).toBe(true);
@@ -530,6 +535,96 @@ describe("offline kiosk shell", () => {
     expect(ordered[0]?.syncState).toBe("pending");
     expect(ordered[1]?.correctsClientEventId).toBe(ordered[0]?.clientEventId);
     expect(ordered.every((event) => event.correctsServerEventId === null)).toBe(true);
+  });
+
+  it("keeps a refused mark visible and leaves it out of the waiting number", async () => {
+    const factory = new IDBFactory();
+    await authorize(factory, { owner, sectionId, classSessionId, learners });
+    const refusedId = crypto.randomUUID();
+    const waitingId = crypto.randomUUID();
+    const marked = await saveLocalAttendance({
+      factory,
+      storage: roomy,
+      owner,
+      sectionId,
+      classSessionId,
+      marks: [
+        {
+          learnerId: "33333333-3333-4333-8333-333333333301",
+          status: "PRESENT",
+          reasonCode: null,
+          serverEventId: null,
+          clientEventId: refusedId,
+          recordedAt: phoneNow.toISOString(),
+        },
+        {
+          learnerId: "33333333-3333-4333-8333-333333333302",
+          status: "ABSENT",
+          reasonCode: "ILLNESS",
+          serverEventId: null,
+          clientEventId: waitingId,
+          recordedAt: phoneNow.toISOString(),
+        },
+      ],
+      phoneNow,
+    });
+    expect(marked.ok).toBe(true);
+    const empty = emptySyncRetryMeta(owner);
+    const noted = empty && recordRetryFailure(empty, refusedId, { now: phoneNow, code: "forbidden", randomUnit: 0, permanent: true });
+    expect(noted).not.toBeNull();
+    if (!noted) return;
+    expect(await writeRetryMeta(factory, owner, noted)).toBe(true);
+    const { doc } = await show(factory, classPath);
+    const text = doc.root.text();
+    expect(text).toContain("Waiting to send: 1");
+    expect(text).toContain("Refused: 1.");
+    expect(text).toContain("Demo Learner 01");
+    expect(text).toContain("Refused. This account cannot record that class.");
+    expect(text).toContain("Demo Learner 02");
+    expect(text).toContain("Waiting to send.");
+  });
+
+  it("keeps a mark visible when the send notes cannot be read", async () => {
+    const factory = new IDBFactory();
+    await authorize(factory, { owner, sectionId, classSessionId, learners });
+    const marked = await saveLocalAttendance({
+      factory,
+      storage: roomy,
+      owner,
+      sectionId,
+      classSessionId,
+      marks: [
+        {
+          learnerId: "33333333-3333-4333-8333-333333333301",
+          status: "PRESENT",
+          reasonCode: null,
+          serverEventId: null,
+          clientEventId: crypto.randomUUID(),
+          recordedAt: phoneNow.toISOString(),
+        },
+      ],
+      phoneNow,
+    });
+    expect(marked.ok).toBe(true);
+    const opened = await openWorkingDatabase(factory);
+    expect(opened.ok).toBe(true);
+    if (!opened.ok) return;
+    await runLocalTransaction(opened.db, ["meta"], "readwrite", (tx) =>
+      localRequest(tx.objectStore("meta").put({ key: `sync:${owner.centerId}:${owner.userId}`, events: "unreadable" })),
+    );
+    closeWorkingDatabase(opened.db);
+    const { doc } = await show(factory, classPath);
+    const text = doc.root.text();
+    expect(text).toContain("Demo Learner 01");
+    expect(text).toContain("Waiting to send: could not be checked.");
+    expect(text).toContain("Its send status could not be checked.");
+    expect(text).not.toContain("Waiting to send: 0");
+    expect(text).not.toContain("Refused.");
+    const catalog = await readLocalCatalog(factory);
+    expect(catalog.ok).toBe(true);
+    if (!catalog.ok) return;
+    expect(catalog.events).toHaveLength(1);
+    expect(catalog.events[0]?.syncState).toBe("pending");
   });
 
   it("serves the same document at a class address without the signed-in page", async () => {
@@ -631,7 +726,7 @@ describe("offline kiosk shell", () => {
       sectionId,
       classSessionId,
       learners: [learners[0]!],
-      marks: { "learner-01": { serverAttendanceRecordId, serverStatus: "PRESENT", serverReasonCode: null } },
+      marks: { "33333333-3333-4333-8333-333333333301": { serverAttendanceRecordId, serverStatus: "PRESENT", serverReasonCode: null } },
     });
     const catalog = await readLocalCatalog(factory);
     expect(catalog.ok).toBe(true);
@@ -644,9 +739,9 @@ describe("offline kiosk shell", () => {
   it("keeps Absent, Late, and Excused marks and their reasons", async () => {
     const factory = new IDBFactory();
     const rows = [
-      { learnerId: "learner-02", displayName: "Demo Learner 02", learnerCode: "LNR-0002" },
-      { learnerId: "learner-03", displayName: "Demo Learner 03", learnerCode: "LNR-0003" },
-      { learnerId: "learner-04", displayName: "Demo Learner 04", learnerCode: "LNR-0004" },
+      { learnerId: "33333333-3333-4333-8333-333333333302", displayName: "Demo Learner 02", learnerCode: "LNR-0002" },
+      { learnerId: "33333333-3333-4333-8333-333333333303", displayName: "Demo Learner 03", learnerCode: "LNR-0003" },
+      { learnerId: "33333333-3333-4333-8333-333333333304", displayName: "Demo Learner 04", learnerCode: "LNR-0004" },
     ];
     await authorize(factory, {
       owner,
@@ -654,9 +749,9 @@ describe("offline kiosk shell", () => {
       classSessionId,
       learners: rows,
       marks: {
-        "learner-02": { serverAttendanceRecordId: "00000000-0000-4000-8000-000000000102", serverStatus: "ABSENT", serverReasonCode: "ILLNESS" },
-        "learner-03": { serverAttendanceRecordId: "00000000-0000-4000-8000-000000000103", serverStatus: "LATE", serverReasonCode: null },
-        "learner-04": { serverAttendanceRecordId: "00000000-0000-4000-8000-000000000104", serverStatus: "EXCUSED", serverReasonCode: "FAMILY_CARE" },
+        "33333333-3333-4333-8333-333333333302": { serverAttendanceRecordId: "00000000-0000-4000-8000-000000000102", serverStatus: "ABSENT", serverReasonCode: "ILLNESS" },
+        "33333333-3333-4333-8333-333333333303": { serverAttendanceRecordId: "00000000-0000-4000-8000-000000000103", serverStatus: "LATE", serverReasonCode: null },
+        "33333333-3333-4333-8333-333333333304": { serverAttendanceRecordId: "00000000-0000-4000-8000-000000000104", serverStatus: "EXCUSED", serverReasonCode: "FAMILY_CARE" },
       },
     });
     const catalog = await readLocalCatalog(factory);
@@ -699,7 +794,7 @@ describe("offline kiosk shell", () => {
       sectionId,
       classSessionId,
       learners: [learners[0]!],
-      marks: { "learner-01": { serverAttendanceRecordId, serverStatus: "PRESENT", serverReasonCode: null } },
+      marks: { "33333333-3333-4333-8333-333333333301": { serverAttendanceRecordId, serverStatus: "PRESENT", serverReasonCode: null } },
     });
     const { doc } = await show(factory, classPath);
     buttons(doc.root, statusLabel("ABSENT"))[0]?.click();
@@ -723,7 +818,7 @@ describe("offline kiosk shell", () => {
       sectionId,
       classSessionId,
       learners: [learners[0]!],
-      marks: { "learner-01": { serverAttendanceRecordId, serverStatus: "PRESENT", serverReasonCode: null } },
+      marks: { "33333333-3333-4333-8333-333333333301": { serverAttendanceRecordId, serverStatus: "PRESENT", serverReasonCode: null } },
     });
     const { doc } = await show(factory, classPath);
     buttons(doc.root, statusLabel("ABSENT"))[0]?.click();
@@ -763,7 +858,7 @@ describe("offline kiosk shell", () => {
       phoneNow,
       marks: [
         {
-          learnerId: "learner-01",
+          learnerId: "33333333-3333-4333-8333-333333333301",
           status: "PRESENT",
           reasonCode: null,
           serverEventId: null,
@@ -806,7 +901,7 @@ describe("offline kiosk shell", () => {
       phoneNow,
       marks: [
         {
-          learnerId: "learner-01",
+          learnerId: "33333333-3333-4333-8333-333333333301",
           status: "ABSENT",
           reasonCode: null,
           serverEventId: null,

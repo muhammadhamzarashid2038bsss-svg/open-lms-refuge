@@ -4,6 +4,7 @@ export function Shell({
   title,
   lede,
   wide,
+  compact = false,
   children,
 }: {
   title: string;
@@ -15,14 +16,21 @@ export function Shell({
   /// its left edge matches the paragraphs. The words themselves stay
   /// left-aligned. Other pages do not use that width.
   wide?: boolean | "performance";
+  /// Attendance uses this so a class of 15 or more still has room for two
+  /// learner rows under the fixed header and the sync notice. Other pages
+  /// keep the roomier title.
+  compact?: boolean;
   children: ReactNode;
 }) {
   const width = wide === "performance" ? "max-w-3xl xl:max-w-6xl" : wide ? "max-w-3xl" : "max-w-lg";
   const reading = wide === "performance" ? "w-full max-w-3xl xl:mx-auto" : "";
+  const stack = compact ? "gap-2 px-4 py-3" : "gap-6 px-4 py-8";
+  const titleSize = compact ? "text-xl font-semibold leading-tight" : "text-3xl font-semibold leading-tight";
+  const ledeSize = compact ? "text-base leading-6" : "text-lg leading-7";
   return (
-    <main id="main-content" className={`mx-auto flex w-full flex-col gap-6 bg-white px-4 py-8 text-zinc-950 ${width}`}>
-      <h1 className={`text-3xl font-semibold leading-tight ${reading}`}>{title}</h1>
-      {lede ? <p className={`text-lg leading-7 ${reading}`}>{lede}</p> : null}
+    <main id="main-content" className={`mx-auto flex w-full flex-col bg-white text-zinc-950 ${stack} ${width}`}>
+      <h1 className={`${titleSize} ${reading}`}>{title}</h1>
+      {lede ? <p className={`${ledeSize} ${reading}`}>{lede}</p> : null}
       {children}
     </main>
   );

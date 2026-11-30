@@ -39,10 +39,11 @@ async function Attendance({ params }: { params: Promise<{ sectionId: string; ses
   return (
     <Shell
       wide
+      compact
       title={`${sheet.title} attendance`}
       lede={`${sheet.sectionName}. ${sheet.whenLabel}. Tap a status for each learner you want to mark, then save.`}
     >
-      <p className="text-lg">
+      <p className="text-base">
         <Link className="underline" href={back}>
           Back to the timetable
         </Link>

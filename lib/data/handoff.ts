@@ -220,7 +220,17 @@ async function buildProfiles(
     ? []
     : await tx.attendanceRecord.findMany({
         where: { sessionId: { in: sessionIds }, learnerId: { in: learnerIds } },
-        select: { id: true, sessionId: true, learnerId: true, status: true, reasonCode: true, syncedAt: true, createdAt: true },
+        select: {
+          id: true,
+          sessionId: true,
+          learnerId: true,
+          status: true,
+          reasonCode: true,
+          syncedAt: true,
+          createdAt: true,
+          clientEventId: true,
+          receiptOrder: true,
+        },
       });
   const openConflicts = grades.length === 0
     ? []

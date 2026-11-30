@@ -10,8 +10,11 @@ import {
   type LearnerDraft,
 } from "@/lib/lms/attendance";
 
+// About 44px on a phone and 48px on a wider screen. A class of 15 to 30
+// learners cannot use a 64px button on every row, and a smaller target is
+// still large enough to tap.
 const tapClass =
-  "inline-flex min-h-16 w-full items-center justify-center rounded-lg border-2 border-zinc-950 px-2 text-center text-lg font-semibold focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-zinc-950";
+  "inline-flex min-h-11 w-full items-center justify-center rounded-md border border-zinc-950 px-3 py-1 text-center text-sm font-semibold leading-5 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-zinc-950 sm:min-h-12";
 
 function statusLine(learner: LearnerDraft): string {
   return attendanceCardLine(learner);
@@ -45,20 +48,20 @@ export function AttendanceSheetView({
 }) {
   const counts = sheetCounts(learners);
   return (
-    // The class list scrolls in its own box, and Save sits under that box
-    // in normal page flow. A bar fixed over the cards would cover the status
-    // and reason buttons on a shared phone. The box is tall enough for a
-    // card, and short enough that Save is the next thing on the page rather
-    // than after every learner. The bottom padding keeps Save above a phone's
-    // home bar.
-    <div className="flex flex-col gap-4">
-      <p className="text-lg leading-7">
+    // The class list is the part that scrolls. Save stays under that box, in
+    // normal page flow, so a fixed bar cannot cover the status buttons on a
+    // shared phone. The list grows with the screen and keeps a minimum height
+    // on a short one, so the page itself can scroll instead of crushing a card.
+    // Each card refuses to shrink, so the box scrolls the whole card rather
+    // than cutting off its buttons.
+    <div className="flex flex-col gap-3">
+      <p className="text-base leading-6">
         Unmarked learners stay unmarked. They are not saved as absent or present.
       </p>
-      {cancelled ? <p className="text-lg font-semibold">This class is cancelled.</p> : null}
+      {cancelled ? <p className="text-base font-semibold">This class is cancelled.</p> : null}
       <div
         data-learner-list=""
-        className="flex max-h-[min(32rem,calc(100dvh-var(--app-header-height,12rem)-22rem))] min-h-40 flex-col gap-4 overflow-y-auto overscroll-contain"
+        className="flex max-h-[max(16rem,calc(100dvh-var(--app-header-height,12rem)-12rem))] flex-col gap-2 overflow-y-auto overscroll-contain"
       >
         {learners.map((learner) => {
           const unmarked = learner.status === null;
@@ -70,19 +73,21 @@ export function AttendanceSheetView({
               aria-labelledby={`learner-name-${learner.learnerId}`}
               className={
                 unmarked
-                  ? "rounded-lg border-4 border-dashed border-zinc-950 bg-white p-3"
+                  ? "shrink-0 rounded-md border border-dashed border-zinc-800 bg-white px-3 py-2"
                   : pending
-                    ? "rounded-lg border-4 border-solid border-zinc-950 bg-white p-3"
-                    : "rounded-lg border-2 border-solid border-zinc-950 bg-white p-3"
+                    ? "shrink-0 rounded-md border-2 border-zinc-950 bg-white px-3 py-2"
+                    : "shrink-0 rounded-md border border-zinc-300 bg-white px-3 py-2"
               }
             >
-              <h2 id={`learner-name-${learner.learnerId}`} className="text-2xl font-semibold leading-tight">
-                {learner.displayName}
-              </h2>
-              <p className="text-lg">{learner.learnerCode}</p>
-              <p className="mt-2 text-lg font-semibold">{statusLine(learner)}</p>
-              {learner.reasonCode ? <p className="text-lg">Reason: {reasonLabel(learner.reasonCode)}</p> : null}
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label={`Status for ${learner.displayName}`}>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                <h2 id={`learner-name-${learner.learnerId}`} className="text-base font-semibold leading-5">
+                  {learner.displayName}
+                </h2>
+                <p className="text-sm leading-5 text-zinc-700">{learner.learnerCode}</p>
+              </div>
+              <p className="text-sm font-medium leading-5">{statusLine(learner)}</p>
+              {learner.reasonCode ? <p className="text-sm leading-5">Reason: {reasonLabel(learner.reasonCode)}</p> : null}
+              <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label={`Status for ${learner.displayName}`}>
                 {ATTENDANCE_STATUSES.map((status) => {
                   const selected = learner.status === status;
                   return (
@@ -99,9 +104,9 @@ export function AttendanceSheetView({
                 })}
               </div>
               {learner.status === "ABSENT" || learner.status === "EXCUSED" ? (
-                <div className="mt-3" role="group" aria-label={`Optional reason for ${learner.displayName}`}>
-                  <p className="text-lg font-semibold">Reason, optional. Tap again to clear it.</p>
-                  <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="mt-2" role="group" aria-label={`Optional reason for ${learner.displayName}`}>
+                  <p className="text-sm font-medium leading-5">Reason, optional. Tap again to clear it.</p>
+                  <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                     {ABSENCE_REASONS.map((reason) => {
                       const selected = learner.reasonCode === reason;
                       return (
@@ -124,8 +129,8 @@ export function AttendanceSheetView({
         })}
         {counts.unmarkedNames.length > 0 ? (
           <div>
-            <p className="text-lg">Still unmarked, and not included in the save:</p>
-            <ul className="list-disc pl-6 text-lg">
+            <p className="text-sm">Still unmarked, and not included in the save:</p>
+            <ul className="list-disc pl-5 text-sm">
               {learners
                 .filter((learner) => learner.status === null)
                 .map((learner) => (
@@ -137,23 +142,23 @@ export function AttendanceSheetView({
       </div>
       <div
         data-attendance-actions=""
-        className="flex shrink-0 flex-col gap-3 border-t-4 border-zinc-950 bg-white pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className="flex shrink-0 flex-col gap-2 border-t-2 border-zinc-950 bg-white pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
-        <p aria-live="polite" className="text-lg font-semibold">
+        <p aria-live="polite" className="text-base font-semibold">
           Marked {counts.marked}. Not marked yet {counts.unmarked}. Ready to save {counts.pending}.
         </p>
         {typeof waitingCount === "number" ? (
-          <p aria-live="polite" className="text-lg font-semibold">
+          <p aria-live="polite" className="text-base font-semibold">
             Waiting to send: {waitingCount}
           </p>
         ) : null}
         {counts.unmarkedNames.length > 0 ? (
-          <p className="text-lg">Still unmarked, and not included in the save. Their names are in the list above.</p>
+          <p className="text-sm">Still unmarked, and not included in the save. Their names are in the list above.</p>
         ) : (
-          <p className="text-lg">Everyone on this list has a status. Only changes are saved.</p>
+          <p className="text-sm">Everyone on this list has a status. Only changes are saved.</p>
         )}
         <button
-          className="inline-flex min-h-16 w-full items-center justify-center rounded-lg bg-zinc-950 px-4 text-xl font-semibold text-white focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-zinc-950 disabled:opacity-60"
+          className="inline-flex min-h-12 w-full items-center justify-center rounded-md bg-zinc-950 px-4 text-base font-semibold text-white focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-zinc-950 disabled:opacity-60"
           type="button"
           onClick={onSave}
           disabled={saving || counts.pending === 0}
@@ -161,7 +166,7 @@ export function AttendanceSheetView({
           {saving ? "Saving…" : "Save attendance"}
         </button>
         {message ? (
-          <p role="alert" className="text-lg font-medium">
+          <p role="alert" className="text-sm font-medium">
             {message}
           </p>
         ) : null}

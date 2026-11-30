@@ -87,6 +87,8 @@ async function rows(clientEventId: string) {
       syncedAt: true,
       createdOffline: true,
       deviceId: true,
+      correctsRecordId: true,
+      receiptOrder: true,
     },
   });
 }
@@ -574,5 +576,267 @@ describe("sync server", () => {
     expect(correction).toHaveLength(1);
     expect(original[0]?.status).toBe("ABSENT");
     expect(correction[0]?.status).toBe("LATE");
+    expect(correction[0]?.correctsRecordId).toBe(original[0]?.id);
+    expect(original[0]?.correctsRecordId).toBeNull();
+    expect(original[0]?.receiptOrder).not.toBeNull();
+    expect(correction[0]?.receiptOrder).not.toBeNull();
+    if (!original[0]?.receiptOrder || !correction[0]?.receiptOrder) return;
+    expect(correction[0].receiptOrder > original[0].receiptOrder).toBe(true);
+  });
+
+  it("links a correction to an original that was already synced", async () => {
+    holder.userId = teacherOne.id;
+    const id = phone();
+    const first = await postJson(envelope(id, [event("sync-test-already", learnerId, { status: "ABSENT", reasonCode: "ILLNESS" })]));
+    expect(first.status).toBe(200);
+    const original = await rows("sync-test-already");
+    const second = await postJson(
+      envelope(id, [
+        event("sync-test-already-fix", learnerId, {
+          status: "PRESENT",
+          sequence: 2,
+          correctsClientEventId: "sync-test-already",
+        }),
+      ]),
+    );
+    expect(second.status).toBe(200);
+    const correction = await rows("sync-test-already-fix");
+    expect(correction[0]?.correctsRecordId).toBe(original[0]?.id);
+    expect(original[0]?.status).toBe("ABSENT");
+  });
+
+  it("stores a server-id correction, a correction of that correction, and both sibling branches", async () => {
+    holder.userId = teacherOne.id;
+    const id = phone();
+    const opened = await postJson(envelope(id, [event("sync-test-root", learnerId, { status: "ABSENT", reasonCode: "UNKNOWN" })]));
+    expect(opened.status).toBe(200);
+    const root = await rows("sync-test-root");
+    const rootId = root[0]?.id;
+    if (!rootId) throw new Error("missing root");
+    const linked = await postJson(
+      envelope(id, [
+        event("sync-test-server-link", learnerId, {
+          status: "LATE",
+          sequence: 2,
+          correctsServerEventId: rootId,
+        }),
+      ]),
+    );
+    expect(linked.status).toBe(200);
+    const serverLink = await rows("sync-test-server-link");
+    expect(serverLink[0]?.correctsRecordId).toBe(rootId);
+
+    const chain = await postJson(
+      envelope(id, [
+        event("sync-test-chain", learnerId, {
+          status: "PRESENT",
+          sequence: 3,
+          correctsClientEventId: "sync-test-server-link",
+        }),
+      ]),
+    );
+    expect(chain.status).toBe(200);
+    const chainRow = await rows("sync-test-chain");
+    expect(chainRow[0]?.correctsRecordId).toBe(serverLink[0]?.id);
+
+    const sibling = await postJson(
+      envelope(id, [
+        event("sync-test-sibling", learnerId, {
+          status: "EXCUSED",
+          reasonCode: "FAMILY_CARE",
+          sequence: 4,
+          correctsServerEventId: rootId,
+        }),
+      ]),
+    );
+    expect(sibling.status).toBe(200);
+    const siblingRow = await rows("sync-test-sibling");
+    expect(siblingRow[0]?.correctsRecordId).toBe(rootId);
+    expect(siblingRow[0]?.correctsRecordId).not.toBe(chainRow[0]?.id);
+    if (!siblingRow[0]?.receiptOrder || !chainRow[0]?.receiptOrder) throw new Error("missing receipt order");
+    expect(siblingRow[0].receiptOrder > chainRow[0].receiptOrder).toBe(true);
+    const again = await readTwice(learnerId);
+    expect(again[0]?.clientEventId).toBe("sync-test-sibling");
+    expect(again[1]?.clientEventId).toBe("sync-test-sibling");
+  });
+
+  it("does not store a correction whose predecessor is not on the server yet", async () => {
+    holder.userId = teacherOne.id;
+    const id = phone();
+    const response = await postJson(
+      envelope(id, [
+        event("sync-test-waiting", learnerId, { status: "LATE", sequence: 2, correctsClientEventId: "sync-test-not-here" }),
+      ]),
+    );
+    const body = (await response.json()) as { results: { clientEventId: string; outcome: string; code?: string }[] };
+    expect(body.results).toEqual([{ clientEventId: "sync-test-waiting", outcome: "retryable_failure", code: "predecessor" }]);
+    expect(await rows("sync-test-waiting")).toHaveLength(0);
+  });
+
+  it("accepts the same correction twice and rejects a changed predecessor", async () => {
+    holder.userId = teacherOne.id;
+    const id = phone();
+    const opened = await postJson(
+      envelope(id, [
+        event("sync-test-keep", learnerId, { status: "ABSENT", reasonCode: "ILLNESS" }),
+        event("sync-test-other-root", learnerId, { status: "PRESENT", sequence: 2 }),
+      ]),
+    );
+    expect(opened.status).toBe(200);
+    const kept = await rows("sync-test-keep");
+    const other = await rows("sync-test-other-root");
+    const correction = event("sync-test-same-fix", learnerId, {
+      status: "LATE",
+      sequence: 3,
+      correctsClientEventId: "sync-test-keep",
+    });
+    const first = await postJson(envelope(id, [correction]));
+    expect(first.status).toBe(200);
+    const stored = await rows("sync-test-same-fix");
+    expect(stored[0]?.correctsRecordId).toBe(kept[0]?.id);
+    const second = await postJson(envelope(id, [correction]));
+    const secondBody = (await second.json()) as { results: { outcome: string }[] };
+    expect(secondBody.results).toEqual([{ clientEventId: "sync-test-same-fix", outcome: "already_accepted" }]);
+    expect(await rows("sync-test-same-fix")).toHaveLength(1);
+
+    const changed = await postJson(
+      envelope(id, [
+        event("sync-test-same-fix", learnerId, {
+          status: "LATE",
+          sequence: 3,
+          correctsServerEventId: other[0]?.id,
+        }),
+      ]),
+    );
+    const changedBody = (await changed.json()) as { results: { outcome: string; code?: string }[] };
+    expect(changedBody.results).toEqual([{ clientEventId: "sync-test-same-fix", outcome: "rejected", code: "different_mark" }]);
+    const after = await rows("sync-test-same-fix");
+    expect(after).toHaveLength(1);
+    expect(after[0]?.correctsRecordId).toBe(kept[0]?.id);
+    expect(after[0]?.status).toBe("LATE");
+  });
+
+  it("retries a legacy row without attaching a correction link", async () => {
+    holder.userId = teacherOne.id;
+    const id = phone();
+    const opened = await postJson(envelope(id, [event("sync-test-legacy-anchor", learnerId)]));
+    expect(opened.status).toBe(200);
+    const anchor = await rows("sync-test-legacy-anchor");
+    const when = new Date("2026-11-01T00:00:00.000Z");
+    await prisma.attendanceRecord.create({
+      data: {
+        clientEventId: "sync-test-legacy-row",
+        learnerId,
+        sessionId,
+        status: "PRESENT",
+        reasonCode: null,
+        deviceId: id,
+        recordedById: teacherOne.id,
+        recordedAt: when,
+        syncedAt: when,
+        createdAt: when,
+        createdOffline: true,
+        receiptOrder: null,
+        correctsRecordId: null,
+      },
+    });
+    const retry = await postJson(
+      envelope(id, [
+        event("sync-test-legacy-row", learnerId, { correctsServerEventId: anchor[0]?.id }),
+      ]),
+    );
+    const body = (await retry.json()) as { results: { outcome: string }[] };
+    expect(body.results).toEqual([{ clientEventId: "sync-test-legacy-row", outcome: "already_accepted" }]);
+    const legacy = await rows("sync-test-legacy-row");
+    expect(legacy).toHaveLength(1);
+    expect(legacy[0]?.receiptOrder).toBeNull();
+    expect(legacy[0]?.correctsRecordId).toBeNull();
+    expect(legacy[0]?.status).toBe("PRESENT");
+  });
+
+  it("rejects a correction aimed at another learner or another class", async () => {
+    holder.userId = teacherOne.id;
+    const id = phone();
+    const second = (
+      await prisma.enrollment.findFirstOrThrow({
+        where: { sectionId: morningId, status: "ACTIVE", learnerId: { not: learnerId } },
+        select: { learnerId: true },
+      })
+    ).learnerId;
+    const opened = await postJson(
+      envelope(id, [event("sync-test-cross-root", learnerId, { status: "PRESENT" })]),
+    );
+    expect(opened.status).toBe(200);
+    const root = await rows("sync-test-cross-root");
+    const otherLearner = await postJson(
+      envelope(id, [
+        event("sync-test-cross-learner", second, {
+          status: "LATE",
+          sequence: 2,
+          correctsServerEventId: root[0]?.id,
+        }),
+      ]),
+    );
+    const learnerBody = (await otherLearner.json()) as { results: { outcome: string; code?: string }[] };
+    expect(learnerBody.results).toEqual([
+      { clientEventId: "sync-test-cross-learner", outcome: "rejected", code: "invalid_correction" },
+    ]);
+    expect(await rows("sync-test-cross-learner")).toHaveLength(0);
+
+    const otherSession = await prisma.classSession.findFirstOrThrow({
+      where: { sectionId: morningId, id: { not: sessionId } },
+      select: { id: true },
+    });
+    const elsewhere = await postJson(
+      envelope(id, [
+        event("sync-test-cross-elsewhere", learnerId, { classSessionId: otherSession.id, sequence: 3 }),
+      ]),
+    );
+    expect(elsewhere.status).toBe(200);
+    const elsewhereRow = await rows("sync-test-cross-elsewhere");
+    const wrongClass = await postJson(
+      envelope(id, [
+        event("sync-test-cross-class", learnerId, {
+          status: "ABSENT",
+          reasonCode: "UNKNOWN",
+          sequence: 4,
+          correctsServerEventId: elsewhereRow[0]?.id,
+        }),
+      ]),
+    );
+    const classBody = (await wrongClass.json()) as { results: { outcome: string; code?: string }[] };
+    expect(classBody.results).toEqual([
+      { clientEventId: "sync-test-cross-class", outcome: "rejected", code: "invalid_correction" },
+    ]);
+    expect(await rows("sync-test-cross-class")).toHaveLength(0);
+    expect((await rows("sync-test-cross-elsewhere"))[0]?.status).toBe("PRESENT");
   });
 });
+
+async function readTwice(learner: string) {
+  const select = {
+    clientEventId: true,
+    receiptOrder: true,
+    syncedAt: true,
+    createdAt: true,
+  } as const;
+  const where = { learnerId: learner, clientEventId: { startsWith: "sync-test-root" } };
+  const first = await prisma.attendanceRecord.findMany({ where, select, orderBy: { receiptOrder: "desc" } });
+  const second = await prisma.attendanceRecord.findMany({ where, select, orderBy: { receiptOrder: "desc" } });
+  const siblingWhere = {
+    learnerId: learner,
+    clientEventId: { in: ["sync-test-root", "sync-test-server-link", "sync-test-chain", "sync-test-sibling"] },
+  };
+  const siblingFirst = await prisma.attendanceRecord.findMany({
+    where: siblingWhere,
+    select,
+    orderBy: { receiptOrder: "desc" },
+  });
+  const siblingSecond = await prisma.attendanceRecord.findMany({
+    where: siblingWhere,
+    select,
+    orderBy: { receiptOrder: "desc" },
+  });
+  expect(siblingSecond.map((row) => row.clientEventId)).toEqual(siblingFirst.map((row) => row.clientEventId));
+  return [siblingFirst[0], siblingSecond[0], first[0]];
+}

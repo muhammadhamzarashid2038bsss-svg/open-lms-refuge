@@ -3,6 +3,7 @@ import { loadActor } from "../lib/auth/load-actor";
 import type { Actor } from "../lib/auth/permissions";
 import { loadCenterPerformance, loadLearnerPerformance, loadSectionPerformance } from "../lib/data/dashboard";
 import { prisma } from "../lib/db";
+import { compareAttendanceOrder } from "../lib/lms/attendance";
 import { assertConnectedTestDatabase } from "../lib/test-db/connect";
 
 const now = new Date("2026-11-11T12:00:00.000Z");
@@ -104,7 +105,15 @@ describe("dashboard authorization and seeded counts", () => {
     });
     const events = await prisma.attendanceRecord.findMany({
       where: { learnerId: morningLearnerId, sessionId: { in: sessions.map((session) => session.id) } },
-      select: { id: true, sessionId: true, status: true, syncedAt: true, createdAt: true },
+      select: {
+        id: true,
+        sessionId: true,
+        status: true,
+        syncedAt: true,
+        createdAt: true,
+        clientEventId: true,
+        receiptOrder: true,
+      },
     });
     const hand = handAttendance(sessions, events, now, enrollment.enrolledOn, enrollment.withdrawnOn);
     expect(page.learner.attendance.eligibleSessions).toBe(hand.eligible);
@@ -181,7 +190,15 @@ describe("dashboard authorization and seeded counts", () => {
 
 function handAttendance(
   sessions: { id: string; status: string; startsAt: Date }[],
-  events: { id: string; sessionId: string; status: string; syncedAt: Date; createdAt: Date }[],
+  events: {
+    id: string;
+    sessionId: string;
+    status: string;
+    syncedAt: Date;
+    createdAt: Date;
+    clientEventId: string;
+    receiptOrder: bigint | null;
+  }[],
   at: Date,
   enrolledOn: Date,
   withdrawnOn: Date | null,
@@ -200,7 +217,7 @@ function handAttendance(
     if (withdrawnOn && day > civilUtc(withdrawnOn)) continue;
     eligible += 1;
     const marks = events.filter((event) => event.sessionId === session.id);
-    marks.sort((a, b) => a.syncedAt.getTime() - b.syncedAt.getTime() || a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
+    marks.sort(compareAttendanceOrder);
     const current = marks.at(-1);
     if (!current) unmarked += 1;
     else if (current.status === "PRESENT") present += 1;

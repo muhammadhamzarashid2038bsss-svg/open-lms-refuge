@@ -7,7 +7,7 @@
 // Reasons are the closed FEAT-3 list, and only for Absent or Excused. The
 // reason is optional. There is no free-text family story.
 
-import { clockOfInstant, formatShortDate, localDateOfInstant } from "./timetable";
+import { clockOfInstant, formatShortDate, isUuid, localDateOfInstant } from "./timetable";
 
 export const ATTENDANCE_STATUSES = ["PRESENT", "ABSENT", "LATE", "EXCUSED"] as const;
 
@@ -179,6 +179,9 @@ export type PendingMark = {
   reasonCode: AbsenceReasonName | null;
   clientEventId: string;
   recordedAt: string;
+  /// Server id of the mark already shown for this learner. Null when this is
+  /// the first mark. The phone still keeps its own local link separately.
+  correctsRecordId: string | null;
 };
 
 export function pendingMarks(drafts: LearnerDraft[]): PendingMark[] {
@@ -192,6 +195,7 @@ export function pendingMarks(drafts: LearnerDraft[]): PendingMark[] {
       reasonCode: draft.reasonCode,
       clientEventId: draft.clientEventId,
       recordedAt: draft.recordedAt,
+      correctsRecordId: draft.saved?.eventId ?? null,
     });
   }
   return marks;
@@ -218,6 +222,9 @@ export type MarkDraftInput = {
   reasonCode: string | null;
   clientEventId: string;
   recordedAt: string | null;
+  /// Server id of the mark this save corrects. Omit it, or send null, for a
+  /// first mark. An empty or unknown id is rejected rather than stored.
+  correctsRecordId?: string | null;
 };
 
 export type NormalizedMark = {
@@ -226,6 +233,7 @@ export type NormalizedMark = {
   reasonCode: AbsenceReasonName | null;
   clientEventId: string;
   recordedAt: string | null;
+  correctsRecordId: string | null;
 };
 
 function reasonMessage(): string {
@@ -282,12 +290,22 @@ export function normalizeAttendanceBatch(
       return { ok: false, message: `${who} does not take a reason.` };
     }
 
+    let correctsRecordId: string | null = null;
+    if (mark.correctsRecordId !== undefined && mark.correctsRecordId !== null) {
+      const link = mark.correctsRecordId.trim();
+      if (!isUuid(link)) {
+        return { ok: false, message: "That correction does not match an earlier mark." };
+      }
+      correctsRecordId = link;
+    }
+
     normalized.push({
       learnerId: mark.learnerId,
       status: mark.status,
       reasonCode,
       clientEventId,
       recordedAt: mark.recordedAt,
+      correctsRecordId,
     });
   }
 
@@ -307,7 +325,48 @@ export type AttendanceEventFact = {
   recordedAt: Date;
   createdAt: Date;
   createdOffline: boolean;
+  /// Null on a row stored before receipt numbers existed.
+  receiptOrder: bigint | null;
+  /// Server id of the immediate predecessor. Null when this row does not say
+  /// which mark it corrects, including every row stored before the column existed.
+  correctsRecordId: string | null;
 };
+
+/// Fields that decide which attendance row came first. The phone clock is not
+/// one of them. The random database id is not one of them either.
+export type AttendanceOrder = {
+  receiptOrder?: bigint | null;
+  syncedAt: Date;
+  createdAt: Date;
+  clientEventId?: string | null;
+};
+
+/// Newest server receipt wins.
+/// A row with a receipt number was stored after every row that has none, because
+/// the number started when the column was added. Those numbered rows use only
+/// the number. Older rows use the server receipt time, then the stored time,
+/// then the phone's save id, which does not change between reads.
+export function compareAttendanceOrder(left: AttendanceOrder, right: AttendanceOrder): number {
+  const leftOrder = left.receiptOrder ?? null;
+  const rightOrder = right.receiptOrder ?? null;
+  if (leftOrder !== null && rightOrder !== null) {
+    if (leftOrder < rightOrder) return -1;
+    if (leftOrder > rightOrder) return 1;
+  } else if (leftOrder !== null) {
+    return 1;
+  } else if (rightOrder !== null) {
+    return -1;
+  }
+  const synced = left.syncedAt.getTime() - right.syncedAt.getTime();
+  if (synced !== 0) return synced;
+  const created = left.createdAt.getTime() - right.createdAt.getTime();
+  if (created !== 0) return created;
+  const leftId = left.clientEventId ?? "";
+  const rightId = right.clientEventId ?? "";
+  if (leftId < rightId) return -1;
+  if (leftId > rightId) return 1;
+  return 0;
+}
 
 export type HistoryLine = {
   id: string;
@@ -325,15 +384,7 @@ export type HistoryLine = {
 };
 
 function sortEvents(events: AttendanceEventFact[]): AttendanceEventFact[] {
-  return [...events].sort((a, b) => {
-    const synced = a.syncedAt.getTime() - b.syncedAt.getTime();
-    if (synced !== 0) return synced;
-    const created = a.createdAt.getTime() - b.createdAt.getTime();
-    if (created !== 0) return created;
-    if (a.id < b.id) return -1;
-    if (a.id > b.id) return 1;
-    return 0;
-  });
+  return [...events].sort(compareAttendanceOrder);
 }
 
 /// Latest server receipt wins. The phone clock is ignored on purpose:
@@ -351,20 +402,39 @@ function receivedLabel(syncedAt: Date, timeZone: string): string {
   return `${formatShortDate(local)}, ${clock}`;
 }
 
+function correctionSummary(earlier: AttendanceEventFact | null, statusText: string, reasonSentence: string): string {
+  const named = earlier ? `the earlier ${statusLabel(earlier.status)} mark` : "an earlier mark";
+  return `Corrects ${named}. The sheet now shows ${statusText}. The earlier mark is kept.${reasonSentence}`;
+}
+
 export function buildSessionHistory(events: AttendanceEventFact[], timeZone: string): HistoryLine[] {
   const ordered = sortEvents(events);
-  const previous = new Map<string, AttendanceEventFact>();
+  const byId = new Map(events.map((event) => [event.id, event]));
+  // Old rows have no stored link. Their history is still a best effort: each
+  // later unlinked row for that learner is described as a correction of the
+  // previous unlinked row. A new row is a correction only when it names one.
+  const legacyPrevious = new Map<string, AttendanceEventFact>();
   const currentIds = new Set<string>();
   for (const event of latestEventByLearner(ordered).values()) currentIds.add(event.id);
 
   return ordered.map((event) => {
-    const earlier = previous.get(event.learnerId) ?? null;
-    previous.set(event.learnerId, event);
+    const linked = event.correctsRecordId !== null;
+    const legacy = event.receiptOrder === null && event.correctsRecordId === null;
+    let earlier: AttendanceEventFact | null = null;
+    let supersedesEventId: string | null = null;
+    if (linked) {
+      supersedesEventId = event.correctsRecordId;
+      earlier = event.correctsRecordId ? (byId.get(event.correctsRecordId) ?? null) : null;
+    } else if (legacy) {
+      earlier = legacyPrevious.get(event.learnerId) ?? null;
+      legacyPrevious.set(event.learnerId, event);
+      supersedesEventId = earlier?.id ?? null;
+    }
     const statusText = statusLabel(event.status);
     const reasonText = event.reasonCode ? reasonLabel(event.reasonCode) : null;
     const reasonSentence = reasonText ? ` Reason: ${reasonText}.` : "";
-    const summary = earlier
-      ? `Corrects the earlier ${statusLabel(earlier.status)} mark. The sheet now shows ${statusText}. The earlier mark is kept.${reasonSentence}`
+    const summary = supersedesEventId
+      ? correctionSummary(earlier, statusText, reasonSentence)
       : `First mark: ${statusText}.${reasonSentence}`;
     return {
       id: event.id,
@@ -375,9 +445,9 @@ export function buildSessionHistory(events: AttendanceEventFact[], timeZone: str
       reasonLabel: reasonText,
       recordedByName: event.recordedByName,
       receivedLabel: receivedLabel(event.syncedAt, timeZone),
-      kind: earlier ? "correction" : "first",
+      kind: supersedesEventId ? "correction" : "first",
       summary,
-      supersedesEventId: earlier?.id ?? null,
+      supersedesEventId,
       isCurrent: currentIds.has(event.id),
     };
   });

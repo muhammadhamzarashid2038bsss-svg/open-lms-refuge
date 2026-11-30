@@ -29,6 +29,8 @@ import {
   type LocalCatalog,
   type LocalRoster,
 } from "./local-attendance";
+import { countPhoneAttendance, phoneAttendanceLines, phoneSyncNotes, PHONE_LIST_INTRO, type PhoneLineAttention, type PhoneSyncNotes } from "./phone-lines";
+import { readRetryMeta } from "@/lib/sync/local";
 import { persistenceLines, readPersistenceOnce } from "./persistence-status";
 import { browserStorageProbe, type StorageProbe } from "./storage-readiness";
 import {
@@ -76,14 +78,23 @@ export type ShellPlan =
   | { kind: "list"; sessions: ShellSession[] }
   | {
       kind: "class";
-      pendingCount: number;
+      /// Null when the send notes could not be read. Zero would hide those marks.
+      pendingCount: number | null;
+      refusedCount: number;
       owner: AccountRef;
       sectionId: string;
       classSessionId: string;
       learners: LearnerDraft[];
       localLearnerIds: string[];
       serverRecordIds: { learnerId: string; serverAttendanceRecordId: string | null }[];
-      history: { clientEventId: string; displayName: string; summary: string; correction: boolean }[];
+      history: {
+        clientEventId: string;
+        displayName: string;
+        summary: string;
+        correction: boolean;
+        attention: PhoneLineAttention;
+        detail: string;
+      }[];
     };
 
 function accountKey(account: AccountRef): string {
@@ -135,6 +146,9 @@ export function planKioskShell(input: {
   stored: StoredDevice;
   pathname: string;
   now: Date;
+  /// Absent notes mean the caller already knows there are no refusals.
+  /// `readable: false` is only for a failed read of the send notes.
+  syncNotes?: PhoneSyncNotes;
 }): ShellPlan {
   // A failed read uses the shared-phone warning. It must not look like an empty class.
   if (!input.catalog.ok || input.stored.status === "unavailable") {
@@ -199,23 +213,35 @@ export function planKioskShell(input: {
     sessionEvents,
   );
   const names = new Map(roster.learners.map((learner) => [learner.learnerId, learner.displayName]));
+  const syncNotes = input.syncNotes ?? { readable: true, permanentCodes: {} };
+  const phoneLines = phoneAttendanceLines(sessionEvents, syncNotes);
+  // The class list is this session. The number matches the sync card: every
+  // pending mark for this account on this phone, except permanent refusals
+  // and marks that cannot be sent.
+  const totals = deviceId
+    ? countPhoneAttendance(events, { userId: snapshot.userId, centerId: snapshot.centerId, localDeviceId: deviceId }, syncNotes)
+    : { waiting: null, refused: 0 };
   return {
     kind: "class",
-    pendingCount: events.filter((event) => event.centerId === snapshot.centerId && event.userId === snapshot.userId && event.syncState === "pending").length,
+    pendingCount: totals.waiting,
+    refusedCount: totals.refused,
     owner: { userId: snapshot.userId, centerId: snapshot.centerId },
     sectionId: snapshot.sectionId,
     classSessionId: snapshot.classSessionId,
     learners,
-    localLearnerIds: [...new Set(sessionEvents.map((event) => event.learnerId))],
+    // Acknowledged rows are confirmed, so the card does not call them a phone save.
+    localLearnerIds: [...new Set(phoneLines.map((line) => line.learnerId))],
     serverRecordIds: roster.learners.map((learner) => ({
       learnerId: learner.learnerId,
       serverAttendanceRecordId: learner.serverAttendanceRecordId,
     })),
-    history: sessionEvents.map((event) => ({
-      clientEventId: event.clientEventId,
-      displayName: names.get(event.learnerId) ?? "Learner",
-      summary: event.reasonCode ? `${statusLabel(event.status)} · ${reasonLabel(event.reasonCode)}` : statusLabel(event.status),
-      correction: Boolean(event.correctsClientEventId || event.correctsServerEventId),
+    history: phoneLines.map((line) => ({
+      clientEventId: line.clientEventId,
+      displayName: names.get(line.learnerId) ?? "Learner",
+      summary: line.reasonCode ? `${statusLabel(line.status)} · ${reasonLabel(line.reasonCode)}` : statusLabel(line.status),
+      correction: line.correction,
+      attention: line.attention,
+      detail: line.detail,
     })),
   };
 }
@@ -273,8 +299,11 @@ function paintClass(
     back,
     el(doc, "h1", "Attendance"),
     el(doc, "p", "Unmarked learners stay unmarked. They are not saved as absent or present."),
-    el(doc, "p", `Waiting to send: ${plan.pendingCount}`, "count"),
+    el(doc, "p", plan.pendingCount === null ? "Waiting to send: could not be checked." : `Waiting to send: ${plan.pendingCount}`, "count"),
   ];
+  if (plan.refusedCount > 0) {
+    blocks.push(el(doc, "p", `Refused: ${plan.refusedCount}. Refused marks stay listed below and are not included in the waiting number.`, "count"));
+  }
   for (const draft of drafts) {
     const card = el(doc, "article");
     card.setAttribute("data-learner", draft.learnerId);
@@ -325,11 +354,13 @@ function paintClass(
   if (message) blocks.push(el(doc, "p", message, "message"));
   const history = el(doc, "section");
   history.append(el(doc, "h2", "On this phone"));
+  history.append(el(doc, "p", PHONE_LIST_INTRO));
   if (plan.history.length === 0) history.append(el(doc, "p", "No attendance is waiting on this phone for this class."));
   for (const line of plan.history) {
     const item = el(doc, "p");
     item.append(`${line.displayName}: ${line.summary}`);
     if (line.correction) item.append(" Corrects an earlier mark. The earlier mark is kept.");
+    item.append(` ${line.detail}`);
     history.append(item);
   }
   blocks.push(history);
@@ -463,11 +494,17 @@ export async function mountKioskShell(doc: KioskDocument, env: KioskEnv = {}): P
         (event) => event.userId === queue.active?.userId && event.centerId === queue.active.centerId,
       ),
     };
+    let syncNotes: PhoneSyncNotes = { readable: false };
+    if (queue.active) {
+      const meta = await readRetryMeta(factory, { userId: queue.active.userId, centerId: queue.active.centerId });
+      syncNotes = phoneSyncNotes(meta);
+    }
     const plan = planKioskShell({
       catalog: ownedCatalog,
       stored: { status: "ready", state: { ...queue.state, lock: null } },
       pathname,
       now: now(),
+      syncNotes,
     });
     if (plan.kind === "unreadable") {
       seal(plan.message);

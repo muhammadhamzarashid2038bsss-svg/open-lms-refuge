@@ -1684,11 +1684,14 @@ async function seedMain(): Promise<void> {
     // assignment lookups. Each table is now inserted once.
     const attendance = [
       ...learners.flatMap((learner, index) => [
-        attendanceRow(present, learner.profileId, "PRESENT", new Date("2026-10-02T00:00:00.000Z"), new Date("2026-01-01T00:00:00.000Z")),
-        attendanceRow(recordedAbsent, learner.profileId, "ABSENT", new Date("2026-10-04T00:00:00.000Z"), new Date("2026-10-04T00:00:00.000Z")),
+        // This absent row was received on 1 October. Its phone clock says
+        // December. It is inserted first so its receipt number stays earlier
+        // than the present mark the server received on 2 October.
         ...(index === 0
           ? [attendanceRow(present, learner.profileId, "ABSENT", new Date("2026-10-01T00:00:00.000Z"), new Date("2026-12-01T00:00:00.000Z"))]
           : []),
+        attendanceRow(present, learner.profileId, "PRESENT", new Date("2026-10-02T00:00:00.000Z"), new Date("2026-01-01T00:00:00.000Z")),
+        attendanceRow(recordedAbsent, learner.profileId, "ABSENT", new Date("2026-10-04T00:00:00.000Z"), new Date("2026-10-04T00:00:00.000Z")),
         attendanceRow(cancelled, learner.profileId, "ABSENT", new Date("2026-10-03T00:00:00.000Z"), new Date("2026-10-03T00:00:00.000Z")),
       ]),
       ...learners.slice(0, 6).flatMap((learner, index) => [
@@ -2096,6 +2099,8 @@ async function performanceInput(sectionId: string, now: Date, day: string | null
       status: event.status,
       syncedAt: event.syncedAt,
       createdAt: event.createdAt,
+      clientEventId: event.clientEventId,
+      receiptOrder: event.receiptOrder,
     })),
   };
 }
