@@ -252,6 +252,8 @@ The core timetable functionality is now implemented, and both the timetable feat
 
 Day 7 was completed with one documented browser limitation. The offline kiosk shell, caching boundaries, IndexedDB migration, and shared-device protection were verified. However, actual offline attendance saving could not be demonstrated because Chrome refused persistent storage. The application correctly blocked the save rather than risking an inaccurate confirmation. Uploading unsynchronized attendance records remains part of Day 8.
 
+Later review, 30 November 2026: the block described above was the Day 7 rule. Day 19 changed it. A refused persistence promise does not by itself stop a local attendance write when there is enough measured space and the read-back succeeds. The app still must not claim that the browser will keep those rows.
+
 ## Day 8 of 20 · 2026-11-09
 
 ### What I built
@@ -465,6 +467,8 @@ Day 10 was completed with the Hybrid Assignment Portal, offline paper gradebook,
 The ten-mark offline grade-entry test passed manually, and the learner file queue and photo preparation were also tested in the browser. Automated tests, TypeScript, ESLint, and the production build all passed.
 
 The implementation was committed and pushed to GitHub. Real Cloudflare R2 acceptance testing remains pending until the private bucket and credentials are configured.
+
+Later review, 30 November 2026: the provider in the paragraph above was the Day 10 choice. Commit `c970784` on 27 November 2026 points homework and course files at one private Backblaze B2 bucket. A course PDF upload and a learner download of that file were checked by hand. Automated tests still use a stand-in. Live homework uploads, an interrupted upload, and every permission case on that bucket were not part of that check. See the note after Day 19.
 
 ---
 
@@ -934,3 +938,44 @@ The three decisions above shaped the project around accuracy, privacy, and relia
 - Confirmed that locally saved attendance survived a page reload.
 - Confirmed that pending attendance records were successfully synchronized with the server and that the waiting count returned to zero.
 - Committed and pushed all 11 changed files to GitHub on November 21, 2026.
+
+Later review, 30 November 2026: the Chrome save, reload, and sync above are a basic check. They are not the full attendance acceptance list. Still outstanding: 30 synthetic learners in under two minutes, a PostgreSQL row check that the event appears once, an interrupted upload and retry, and a shared-device account switch while a mark is unsent.
+
+## After Day 19 · recorded 30 November 2026
+
+This section was added from the Git history on `main` at `e1cf2f65c325b407d5aa4995e37fa7294e5fe700`. It is not another day of the original plan, and it is not a published release. `package.json` still says 0.1.0 as the starting project number.
+
+### 22 November 2026 · Next.js 16.4.6
+
+- Commit `ce99436` upgraded Next.js from 16.4.2 to 16.4.6. The branch was named `fix/day20-nextjs-security`.
+- That commit was merged on 27 November 2026 in pull request #2 (`673f1e1`).
+- The commit message does not name an advisory. This log does not add one.
+
+### 23 and 26 November 2026 · Handoff and section assignments
+
+- On 23 November 2026, `bc0021e` closes a teacher's current class rows immediately when the account is switched off, including a row that started that UTC day.
+- On 26 November 2026, `8e1ad54` puts staffed and unstaffed sections in one place, Manage section assignments. A section with no current teacher can be given an active teacher from that centre. That assignment does not create another handoff report.
+
+### 27 November 2026 · Export screen and Backblaze B2
+
+- Commit `2e533c1` adds the Export page controls that record a learner-level requirement and turn one off. The form asks for an explanation and an optional short reference. It does not ask for a funder name. The saved explanation cannot be edited. A learner-level download still needs the requirement to be active and a separate confirmation that the file is still sensitive and is not anonymous.
+- Commit `c970784` stores homework files and course PDFs and MP3s in one private Backblaze B2 bucket. Homework object names start with `submissions/`. Course files start with `course-resources/`. The application key is not in this repository.
+- A course PDF upload and a learner download of that file were checked by hand. Automated storage tests still use a stand-in. That hand check does not cover every homework file type, an interrupted homework upload, or every permission case on the live bucket.
+
+### 28 November 2026 · UX Stage 2
+
+- Pull request #3 (`01fa9db`) adds the shared menu. A teacher's bar is **Home**, **My sections**, **Attendance**, and **Gradebook**. **Materials** is on the bar on a wider screen and inside **More** on a narrow screen.
+- Pull request #4 (`d740909`) reorganises the learner home around daily learning tasks.
+- Pull request #5 (`64f0c8e`) puts the teacher's offline jobs on the home page as cards. Assigned sections are opened from **My sections**, not from a list on that home page.
+- Pull request #6 (`63fc6bf`) reorganises the director home around centre operations.
+- Pull request #7 (`7fb2849`) reorganises the administrator home around sections and accounts.
+
+### 28–30 November 2026 · UX Stage 3
+
+- Package A, pull request #8 (`ca1435e`, 28 November). The signed-in attendance line says **not saved yet**, **on this phone**, or **on the server**. **Save attendance** stays under the scrolling class list. The week being viewed marks **Today**. The installed kiosk can still say **Saved:** for a mark that is only on the phone.
+- Package B, pull request #9 (`694b7bb`, 28 November). A grade waiting on the phone is shown in the gradebook. **Save marks on this phone** does not send it. **Send saved edits** does. The boxes stay locked until this visit has read the phone.
+- Package C, pull request #10 (`65867e6`, 29 November). Homework messages stay on the task. A file still on the learner's phone is **Waiting on this phone**, and the learner sends it with **Send pending submissions**. Removing a course material asks for confirmation first.
+- Package D, pull request #11 (merged as `b9307dd` on 30 November, including `22f0620`). Performance figures are labelled lines below 1280 pixels and tables from 1280 pixels. The calculations were not changed.
+- Package E, pull request #12 (`7f202ee`, merged as `e1cf2f6` on 30 November). Check-in suggestions are placed before the run and threshold forms. Switching an account off and reassigning a section each ask before the change. The **This phone** count says it includes practice records and attendance waiting to send, and not grades, notes, or homework. Audit rows are labelled in plain words. The stored codes are unchanged.
+
+A full validation reported for `e1cf2f6` passed 596 Vitest tests in 72 files, 67 pytest tests, ESLint, and the production build. This section did not re-run those commands. No centre feedback was added to `docs/USER_FEEDBACK.md`. No private pilot exists, and no successful database restore has been demonstrated.
