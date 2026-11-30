@@ -1,6 +1,6 @@
 # Private homework and course files
 
-Digital and Both assignments can accept a JPEG, PNG, WebP, or PDF of at most 1 MB. Teachers can add a course PDF of up to 25 MB or an MP3 of up to 20 MB. Those files are not stored in PostgreSQL and they are not stored in the browser cache. The browser uploads them with a short-lived link to one private Backblaze B2 bucket, using Backblaze's S3-compatible API.
+Digital and Both assignments can accept a JPEG, PNG, WebP, or PDF of at most 1 MB. Teachers can add a course PDF of up to 25 MB or an MP3 of up to 20 MB. Those files are not stored in PostgreSQL and they are not stored in the browser cache. The browser uploads them with a short-lived link to one private Backblaze B2 bucket, using Backblaze's S3-compatible API. Day 10 selected Cloudflare R2 and tested it with a stand-in. The bucket below replaced that plan on 27 November 2026.
 
 The bucket `open-lms-refuge-private` already exists in region `eu-central-003`. This repository does not contain the key. For local development the bucket is configured. A course PDF upload and a learner download of that file were checked by hand. Automated tests still use a stand-in store. That check does not cover every file type, an interrupted homework upload, or every permission case on the live bucket.
 

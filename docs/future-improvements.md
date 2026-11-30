@@ -1,8 +1,8 @@
 # Open LMS Refugee – Future Improvements Backlog
 
-These are potential improvements, confirmed issues, and outstanding verification tasks identified during development and testing through Day 10.
+These are potential improvements, confirmed issues, and outstanding verification tasks. The list began during development and testing through Day 10. Later reviews, including the note added on 30 November 2026, correct items whose original wording no longer matches the code. A corrected item is kept when work remains.
 
-They are not automatically approved requirements for the current development phase. Review each item against the PRD, Execution Plan V3, and real educator feedback before implementation.
+They are not automatically approved requirements for the current development phase. Review each item against the PRD, Execution Plan V3, and real educator feedback before implementation. This page does not make the prototype production-ready or pilot-ready.
 
 The backlog distinguishes between:
 
@@ -105,24 +105,21 @@ Future synchronization should:
 
 ### 8. Verify the Complete Real-Browser Offline Attendance and Synchronization Path
 
-**Observation:** The PWA shell and IndexedDB functionality have been tested, and automated synchronization tests have passed. However, Chrome and Edge refused to grant persistent storage during earlier attendance testing. The application correctly refused to claim that an attendance mark had been safely stored.
+**Observation:** On Days 7 and 8, Chrome and Edge refused persistent storage, and the app blocked the attendance save. That rule changed on 21 November 2026 (Day 19). A refused persistence promise does not by itself stop a local attendance write when the measured free space covers the rows and a separate read-back succeeds. The screen must not then claim that the browser will keep the data. The stronger "Saved on this phone" sentence still requires the promise.
 
-Consequently, the full real-browser attendance workflow has not yet been demonstrated.
+Day 19 checked a basic Chrome save while online and offline, a reload that kept the marks, and a send that brought the waiting count to zero. That check is not the full acceptance list.
 
 **Possible improvement / verification:**
 
-1. Test offline attendance saving in a suitable real browser or device environment that meets the existing storage requirements.
-2. Confirm that the attendance event is stored in IndexedDB.
-3. Close and reopen the application while offline and verify that the pending event remains.
-4. Reconnect to the server and synchronize the event.
-5. Inspect PostgreSQL to confirm that the event appears once and has the correct offline-created indicator.
-6. Interrupt synchronization and verify safe retry without duplicate records.
-7. Confirm that another account cannot access the unsynchronized event.
+1. Repeat the timed attendance test with 30 synthetic learners in under two minutes. This is also item 9. Day 6 timed 15 learners. Day 19 did not repeat the 30-learner timing.
+2. Inspect PostgreSQL and confirm that the synced event appears once and has the correct offline-created indicator. Day 19 watched the waiting count return to zero. It did not record a row lookup.
+3. Interrupt synchronization and verify a safe retry without a duplicate record.
+4. Switch accounts on a shared device while a mark is still unsent, and confirm the next account cannot open that mark.
 
-Do not weaken the existing persistent-storage requirement just to make the test pass.
+Do not treat a refused persistence promise as a reason to block every save when space and the read-back are enough. Do not describe that save as a promise that the browser will retain the data.
 
 **Priority:** High before claiming complete Phase 1 offline attendance acceptance  
-**Status:** Outstanding real-browser acceptance test
+**Status:** Basic Chrome save, reload, and sync checked on Day 19. The four checks above are still outstanding
 
 ### 9. Complete the 30-Learner Attendance Performance Test
 
@@ -141,19 +138,21 @@ However, Execution Plan V3 specifies a performance test involving 30 synthetic l
 
 ### 10. Improve Sign-Out and Waiting-Record Message Wording
 
-**Observation:** The sign-out messages can say that attendance marks are waiting to send even when the pending-record count is zero. The phone status area can also display a waiting count of zero.
+**Observation:** The lock screen now follows the counted queue. When that count is above zero it says how many records are still waiting. When the count is zero it says "No unsent records are blocking the next sign-in." The home box **This phone** says its count is practice records and attendance marks waiting to send, and that grades, notes, and homework are not included. If those records cannot be checked, the sign-out decision text says they were not deleted and not to hand the phone over yet.
 
-**Possible improvement:** Make the wording reflect the actual local queue state.
+The sign-out result still says "Marks waiting to send are still here" after a successful lock, including when the counted queue is zero. That sentence does not follow the count.
+
+**Possible improvement:** Make the sign-out result use the same count as the lock screen.
 
 Examples:
 - When records are pending: "3 records are still waiting to send. They remain on this phone."
 - When no records are pending: "No unsent records are waiting on this phone."
-- When the queue cannot be checked: Explain that the records could not be checked and that the phone must remain locked.
+- When the queue cannot be checked: keep the current warning that the records could not be checked and that the phone must remain locked.
 
-Preserve the existing locking and unsynchronized-data protection.
+Preserve the existing locking and unsynchronized-data protection. Sign-out must still lock the application without encrypting or erasing unsent records.
 
 **Priority:** Low  
-**Status:** Confirmed wording improvement; authorization and locking behavior must remain unchanged
+**Status:** Partly improved on 30 November 2026. The lock screen and the home count follow the queue. The sign-out result sentence does not. Authorization and locking behavior must remain unchanged
 
 ### 11. Explain Handover Permissions More Clearly
 
@@ -200,7 +199,7 @@ The server must independently validate files before marking a Submission as stor
 
 ### 13. Finish the remaining live-bucket homework checks
 
-**Observation:** The private Backblaze B2 bucket is configured. Homework objects use `submissions/`. Course PDFs and MP3s use `course-resources/` in the same bucket. Automated tests use a fake storage client and do not call Backblaze. A course PDF upload and a learner download of that file were checked by hand. That does not cover every homework file type or a cross-learner attempt on the live bucket.
+**Observation:** Day 10 selected Cloudflare R2 and tested uploads with a stand-in, because no real bucket existed then. The current provider is the private Backblaze B2 bucket named in [STORAGE.md](STORAGE.md). Choosing or creating another provider is not the remaining work. Homework objects use `submissions/`. Course PDFs and MP3s use `course-resources/` in the same bucket. Automated tests use a fake storage client and do not call Backblaze. A course PDF upload and a learner download of that file were checked by hand. That does not cover every homework file type or a cross-learner attempt on the live bucket.
 
 **Possible improvement / verification:** Using the existing private bucket, finish the homework checks that have not been repeated by hand. Do not create another bucket or make this one public.
 
@@ -257,11 +256,11 @@ These are broader readiness requirements rather than requests to add unrelated f
 Before real learner information is introduced:
 
 - Complete a specialist privacy and security review of local IndexedDB data, shared-device isolation, session expiry, logout and handover behavior.
-- Document that IndexedDB is not automatically encrypted and that browser storage can still be evicted.
-- Confirm the retention and recovery policy for unsynchronized attendance, grades, notes, and homework files.
-- Finish the remaining live-bucket homework upload and download checks, including a cross-learner authorization attempt. A course PDF upload and a learner download have already been checked by hand.
-- Verify the complete offline attendance save and synchronization workflow on a suitable real device or browser.
-- Use the public demo and repository with synthetic learner data only.
+- IndexedDB is not encrypted by default, and browser storage can still be evicted. [PRIVACY.md](PRIVACY.md) says so. The specialist review of that storage is still outstanding.
+- Confirm the retention and recovery policy for unsynchronized attendance, grades, notes, and homework files. The application does not implement real learner erasure or a retention procedure. No successful database restore has been demonstrated.
+- Finish the remaining live-bucket homework upload and download checks, including a cross-learner authorization attempt and a live interrupted upload. A course PDF upload and a learner download have already been checked by hand. The provider is the existing private Backblaze bucket, not a new Cloudflare R2 bucket.
+- Finish the attendance checks that Day 19 did not cover: 30 synthetic learners in under two minutes, a PostgreSQL row check, an interrupted upload and retry, and a shared-device account switch with an unsent mark. A refused persistence promise is not, by itself, a failed save.
+- No private pilot deployment exists. Use the public demonstration and this repository with synthetic learner data only.
 
 Do not claim production or real-pilot readiness merely because the automated tests and production build pass.
 
@@ -291,13 +290,13 @@ Do not claim production or real-pilot readiness merely because the automated tes
 | Simultaneous scheduling conflict protection | High before pilot | Not verified |
 | Session History ordering | High | Confirmed issue |
 | Server-side attendance correction links | High before pilot | Confirmed gap |
-| Real-browser attendance save and sync | High | Outstanding verification |
+| Real-browser attendance save and sync | High | Day 19 checked a basic Chrome save, reload, and sync. PostgreSQL row check, interrupted retry, and shared-device switch remain |
 | 30-learner attendance benchmark | Medium | Not verified |
-| Sign-out message wording | Low | Improvement identified |
+| Sign-out message wording | Low | Lock screen and home count updated. Sign-out result sentence still ignores the count |
 | Handover permission explanation | Low | Improvement identified |
 | Corrupt/truncated file validation | High before pilot | Additional gap identified |
 | Worksheet compression readability | Medium | Outstanding verification |
-| Real upload interruption and retry | High before digital pilot | Outstanding verification |
+| Real upload interruption and retry | High before digital pilot | Outstanding on the live Backblaze bucket |
 | Funder-requirement management screen | Later | Record and turn-off are on the Export page. Editing the saved explanation is not. |
 
 **Important:** These improvements are not automatically added to the current development schedule. Review them against the PRD, Execution Plan V3, real educator feedback, and the project's remaining priorities before implementation.

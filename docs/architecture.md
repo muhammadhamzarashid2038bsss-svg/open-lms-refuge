@@ -95,7 +95,7 @@ A staff member can write a handover note. Locally that is a `deviceReleases` row
 | Server session | Revoked only when `POST /session/revoke` succeeds. A copied cookie stops working after `revokedAt` is set. |
 | Rows for another account in the same browser | Kept. Reads are filtered by `centerId` and `userId`. The database file still contains them. |
 
-Browser storage can still be removed by the browser itself. A save is reported only after a storage check and a read-back. If persistence is denied, or there is not enough free space, the attendance save says the mark was not stored. A granted persistence promise still does not mean the browser can never delete IndexedDB. That limit is stated in `lib/device/offline-decisions.ts` and `lib/device/local-records.ts`.
+Browser storage can still be removed by the browser itself. A save is reported only after a storage check and a read-back. A refused persistence promise does not, by itself, stop the write when the measured free space covers the rows and the separate read-back succeeds. The screen then says the marks are on this phone and waiting to send, and that the browser did not promise to keep them. That wording is not a promise that the browser will retain the rows. If there is not enough free space, or the write or the read-back fails, the attendance save says the marks were not stored. A granted persistence promise still does not mean the browser can never delete IndexedDB. That limit is stated in `lib/device/offline-decisions.ts` and `lib/device/local-records.ts`.
 
 ### Local status words
 

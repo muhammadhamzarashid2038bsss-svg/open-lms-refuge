@@ -2,7 +2,7 @@
 
 This log follows the development days in [docs/DEV_LOG.md](docs/DEV_LOG.md) and the Git history. Dates are the days recorded in the log or on the commits. It summarises finished work. It does not treat a planned requirement as a finished feature.
 
-There is no release. `package.json` still says 0.1.0 because that is the starting project number, not a published release.
+There is no release. `package.json` still says 0.1.0 because that is the starting project number, not a published release. The current `main` commit described by the later notes is `e1cf2f65c325b407d5aa4995e37fa7294e5fe700` (30 November 2026). This page does not publish that version.
 
 ## 23–24 October 2026 · Project start
 
@@ -60,7 +60,7 @@ There is no release. `package.json` still says 0.1.0 because that is the startin
 
 - Two phones can edit the same grade or progress note offline. The server keeps both versions and asks a teacher to choose.
 - Ordering uses version vectors, not the phone clock.
-- Grade and note edits can be saved when the browser reports enough space, with a warning if it will not promise to keep them. Attendance still asks for the stronger storage promise.
+- Grade and note edits can be saved when the browser reports enough space, with a warning if it will not promise to keep them. On this day, attendance still asked for the stronger storage promise. That attendance rule changed on 21 November 2026.
 
 ## 10 November 2026 · Day 10 · Gradebook and homework files
 
@@ -105,7 +105,7 @@ There is no release. `package.json` still says 0.1.0 because that is the startin
 ## 13–15 November 2026 · Days 16 and 17 · Donor exports
 
 - Added aggregate CSV and PDF exports for directors and admins, with HMAC-SHA-256 pseudonyms and small-group suppression.
-- Pseudonymized learner-level rows are offered only when an active funder requirement is already stored. There is still no screen to create that requirement.
+- At the end of these days, pseudonymized learner-level rows were offered only when an active funder requirement was already stored. There was still no screen to create that requirement. The Export page gained that screen later. See 26 November 2026.
 - The Day 16 log recorded 421 passing Vitest tests. The Day 17 log later recorded 429. This review did not re-run the suite. The Prisma development database was left in place.
 - A director's manual export check found no learner names in the aggregate file. The pseudonymized warning could not be clicked in the demo centre because that centre had no active funder requirement.
 
@@ -113,33 +113,78 @@ There is no release. `package.json` still says 0.1.0 because that is the startin
 
 This milestone is the documentation commit. `docs/DEV_LOG.md` does not yet contain a Day 18 entry. No application feature was added or released on this day.
 
-- Documented the implemented architecture and the technical decisions, including what is not built: quizzes, lesson-completion sync, a funder-requirement screen, a live R2 bucket, and encryption of phone storage.
+- Documented the implemented architecture and the technical decisions, including what was not built on that day: quizzes, lesson-completion sync, a funder-requirement screen, a live storage bucket, and encryption of phone storage. Later notes record the Export page, private Backblaze B2 storage, and the attendance save change.
 
 Planned work that is not in this changelog as a finished feature includes in-app learner registration, learner erasure, quizzes, a teacher AI assistant, exam proctoring, and a hosted production deployment.
 
+## 21 November 2026 · Day 19 attendance save
+
+Committed in `dce54bf`. The development log for this day is already in [docs/DEV_LOG.md](docs/DEV_LOG.md). This note records the save rule that replaced the Day 7 and Day 9 attendance wording.
+
+- Attendance can be written when the measured free space covers the rows and a separate read-back succeeds, even when the browser refuses `navigator.storage.persist()`.
+- That refusal is not, by itself, a failed save. The screen then says the marks are on the phone and waiting to send, and that the browser did not promise to keep them.
+- The stronger sentence, "Saved on this phone", is still used only when that promise was granted and the read-back succeeded.
+- If there is not enough space, or the write or the read-back fails, the marks were not stored.
+- Chrome could stall on `CompressionStream`. The send now uses a Blob stream, a five-second limit, and plain JSON when compression fails or takes too long.
+- A Chrome check on this day saved attendance while online and offline, kept it after a reload, and sent it until the waiting count was zero. The Day 19 log recorded 434 passing Vitest tests across 43 files.
+- That Chrome check is not the full attendance acceptance list. Still outstanding: 30 synthetic learners in under two minutes, a PostgreSQL row check, an interrupted upload and retry, and a shared-device account switch while a mark is still unsent.
+
+## 22 November 2026 · Next.js 16.4.6
+
+- Next.js was upgraded from 16.4.2 to 16.4.6 in `ce99436`. The branch was `fix/day20-nextjs-security`. It was merged on 27 November 2026 in pull request #2 (`673f1e1`).
+- The commit message is `fix: upgrade Next.js to 16.4.6`. It does not name an advisory. This note does not add one.
+
 ## 23 November 2026 · Teacher handoff recipient
 
-- A director or administrator names the incoming teacher when switching a teacher off or ending a section assignment.
+- A director or administrator names the incoming teacher when switching a teacher off or ending a section assignment. This behaviour is in `bc0021e`.
 - If a director names nobody, that director receives the report. An administrator's blank choice works only when the centre has exactly one active director.
 - The named teacher is added to the current classes so they can open the report. The departing teacher's class rows are kept and closed immediately, including one that started today, so switching the account back on does not reopen them. Giving that teacher the same section again the same UTC day is refused with a clear message. An ordinary section reassignment that started today still lasts until the end of that UTC day.
+
+## 26 November 2026 · Section assignments in one place
+
+- Staffed and unstaffed sections are managed in one place, Manage section assignments (`8e1ad54`).
 - A director or administrator can assign an active teacher to a section that has no current teacher. That assignment starts today, does not create another handoff report, and leaves older assignment rows and reports unchanged.
-- Staffed and unstaffed sections are managed in one place, Manage section assignments. A shared display name is shown with the teacher's email so accounts such as the synthetic Lock Test teachers can be told apart.
+- A shared display name is shown with the teacher's email so accounts such as the synthetic Lock Test teachers can be told apart.
 
-## 27 November 2026 · Course PDF and MP3 files
+## 27 November 2026 · Learner-level export screen
 
-- A teacher can upload a PDF of up to 25 MB or an MP3 of up to 20 MB to the same private bucket. The object name starts with `course-resources/`. Homework files stay under `submissions/` at 1 MB.
-- The course file is listed only after the server has checked its size, type, and checksum. The upload link lasts 60 minutes. The download link lasts 2 minutes.
-
-## 27 November 2026 · Private homework storage on Backblaze B2
-
-- Homework files now use a private Backblaze B2 bucket through its S3-compatible API. The upload steps are unchanged: a 10-minute upload link, a 2-minute download link, and a server check of file type, size, and SHA-256.
-- The five settings are `OBJECT_STORAGE_ENDPOINT`, `OBJECT_STORAGE_REGION`, `OBJECT_STORAGE_BUCKET`, `OBJECT_STORAGE_ACCESS_KEY_ID`, and `OBJECT_STORAGE_SECRET_ACCESS_KEY`. The application key is not in this repository. The bucket is configured. A course PDF upload and a learner download, recorded in the note above, were later checked by hand. This note does not mean every homework file type was uploaded to the live bucket.
-
-## 26 November 2026 · Learner-level export confirmation
+Committed in `2e533c1` at 00:53 +08.
 
 - Aggregate CSV and PDF remain the usual grant export.
-- A pseudonymized learner-level file is still offered only when an active funder requirement is already stored. The Export page does not collect a funder name.
+- A pseudonymized learner-level file is offered only when an active funder requirement is stored. The Export page does not collect a funder name.
 - Before that file can be downloaded, the director or administrator must confirm that it is still sensitive and is not anonymous. The server refuses the download without that confirmation.
 - The audit row records that the confirmation was given. It does not store the warning text, the funder reason, or a learner code.
 - A director can record and turn off a learner-level requirement for their own centre. An administrator can do that for any centre. The form asks for an explanation and an optional short reference. It does not ask for a funder name. Turning the requirement off blocks the next learner-level download.
+- The saved explanation cannot be edited. Turning a requirement off does not change that text.
 - The Export page puts the aggregate download first. Recording a requirement stays in a closed section underneath. A learner-level download without the confirmation returns to this page with an error and does not start a file.
+
+## 27 November 2026 · Private Backblaze B2 files
+
+Committed in `c970784`. Day 10 had selected Cloudflare R2 and tested it with a stand-in. This commit is the private Backblaze B2 bucket, through its S3-compatible API. The application key is not in this repository.
+
+- Homework files use object names that start with `submissions/`. The limit stays 1 MB. The upload link lasts 10 minutes. The download link lasts 2 minutes. The server still checks file type, size, and SHA-256.
+- A teacher can upload a course PDF of up to 25 MB or an MP3 of up to 20 MB. Those object names start with `course-resources/`. The course file is listed only after the server has checked its size, type, and checksum. The upload link lasts 60 minutes. The download link lasts 2 minutes.
+- The five settings are `OBJECT_STORAGE_ENDPOINT`, `OBJECT_STORAGE_REGION`, `OBJECT_STORAGE_BUCKET`, `OBJECT_STORAGE_ACCESS_KEY_ID`, and `OBJECT_STORAGE_SECRET_ACCESS_KEY`.
+- The bucket is configured. A course PDF upload and a learner download of that file were checked by hand. Automated tests still use a stand-in store. That hand check does not cover every homework file type, an interrupted homework upload, or every permission case on the live bucket.
+
+## 28 November 2026 · UX Stage 2 role homes
+
+These are not extra days of the original plan. The commits are on `main`.
+
+- Pull request #3 (`01fa9db`) added the shared role menu. A teacher sees **Home**, **My sections**, **Attendance**, and **Gradebook** on the bar. **Materials** is on that bar on a wider screen and inside **More** on a narrow screen. **More** also holds **Save a grade or note**, **Conflicts**, **Handoff reports**, and **This phone**.
+- Pull request #4 (`d740909`) reorganised the learner home around daily learning tasks.
+- Pull request #5 (`64f0c8e`) shows the teacher's offline jobs as cards on the home page: save a grade or note, review conflicts, and handoff reports. Assigned sections are not listed on that home page.
+- Pull request #6 (`63fc6bf`) reorganised the director home around centre operations.
+- Pull request #7 (`7fb2849`) reorganised the administrator home around sections and accounts.
+
+## 28–30 November 2026 · UX Stage 3
+
+Five packages were merged. They change how existing jobs are shown. They do not add quizzes, learner erasure, or a production deployment.
+
+- Package A, pull request #8 (`ca1435e`, 28 November 2026). On the signed-in attendance sheet, a chosen status says **not saved yet**, a mark kept on the phone says **on this phone**, and a mark the server has says **on the server**. **Save attendance** stays under the scrolling class list. The week being viewed marks **Today**. The installed kiosk can still say **Saved:** for a mark that is only on the phone.
+- Package B, pull request #9 (`694b7bb`, 28 November 2026). The gradebook shows a waiting phone mark in the box. **Save marks on this phone** and **Send saved edits** stay separate. Typing stays off until this visit has read the phone. On a narrow screen the gradebook is one card per learner.
+- Package C, pull request #10 (`65867e6`, 29 November 2026). Homework feedback stays on the task that produced it. A file still on the learner's phone is **Waiting on this phone**. The learner sends it with **Send pending submissions**. Removing a course material asks first, and says people who use the course will no longer be able to open it.
+- Package D, pull request #11 (merged as `b9307dd`, 30 November 2026, including `22f0620`). Performance numbers are labelled lines below 1280 pixels and tables from 1280 pixels. The reading column is centred on the wider page. The calculations are unchanged.
+- Package E, pull request #12 (`7f202ee`, merged as `e1cf2f6`, 30 November 2026). Check-in suggestions are shown before the run form and the Watch and High form. Switching an account off, and reassigning a section, each ask for confirmation before the change. The **This phone** count says it is practice records plus attendance waiting to send, and that grades, notes, and homework are not in that count. The audit log shows plain labels such as **Viewed** and **Check-in suggestion**. The stored codes are unchanged.
+
+A full validation reported for `e1cf2f6` passed 596 Vitest tests in 72 files, 67 pytest tests, ESLint, and the production build. This changelog entry did not re-run those commands. It is not a release, and it is not a claim that the project is ready for a real centre.

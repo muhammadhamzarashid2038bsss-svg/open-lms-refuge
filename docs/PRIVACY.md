@@ -33,7 +33,7 @@ These limits do not stop every possible collection. A teacher can type a legal s
 | Courses, materials, and the timetable | Teachers and directors. | Links and reading text stay in PostgreSQL. A video item is a link, not an embedded player. Course PDF and MP3 bytes go to the same private Backblaze B2 bucket as homework, under `course-resources/`, when that storage is configured. | Opening a meeting link or a web link is the browser visiting that site. The app does not attach the roster to that request. PDF and MP3 bytes go to Backblaze when it is configured. They are not sent to the risk service. |
 | Risk scores and check-in notes | A director starts a run and may later write a note of up to 160 characters or choose a dismissal reason. | PostgreSQL. | The scoring request described below is sent to the Python service. The saved flag stays in this app. |
 | Handoff reports | Created when a teacher is switched off or a section assignment ends. | PostgreSQL. Opening the report shows nicknames, learner codes, attendance, grades, skill gaps, and the linked note text. | No external service. The recipient can print the page from the browser. |
-| Donor exports | A director or admin downloads a CSV or PDF. | The file is downloaded. An audit row records the export. | The file goes to the person who downloaded it. It is not sent to a funder automatically. |
+| Donor exports | A director or admin downloads a CSV or PDF from the Export page. That page can also record a learner-level requirement and turn one off. The saved explanation cannot be edited. | The file is downloaded. An audit row records the export. The requirement text stays in PostgreSQL and is not copied into the file. | The file goes to the person who downloaded it. It is not sent to a funder automatically. |
 | Audit records | Written for views or changes of grades, progress notes, handoff reports, risk flags, exports, accounts, homework submissions, skill tags, and stored funder requirements. Attendance is an allowed type, and the demo seed includes sample attendance rows. The live attendance save does not write an audit row for each mark. | PostgreSQL. The visible details are short tokens such as an action and a count. Note text is not copied into the log. | No. |
 | Shared-phone handover | A staff member releases a locked phone and types a reason of 10 to 200 characters. | PostgreSQL. The screen asks them not to type a PIN or a family story. The text is not checked. | No. |
 
@@ -41,8 +41,9 @@ These limits do not stop every possible collection. A teacher can type a legal s
 
 - Optional gender, stored only if that centre option is on.
 - Optional phone number, readable by the director if a row exists.
-- A funder-requirement reason of 10 to 200 characters. The server function and the table exist. There is no page that creates or edits the requirement. The reason is not copied into the export file.
 - Lesson-completion rows. Handoff reports can display them. Teachers have no screen to record them.
+
+The Export page can record a funder-requirement explanation of 10 to 200 characters and can turn that requirement off. It cannot edit the saved explanation. The explanation is not copied into the export file.
 
 Sign-in sessions store who signed in, when the session was last used, when it expires, and whether it was revoked. The browser cookie holds only a sealed session id. A session ends after 8 hours, or after 30 minutes without a page load. Failed sign-ins increment a counter stored under a SHA-256 hash of the email, learner code, or network address. The raw value is not stored in that counter.
 
@@ -58,9 +59,9 @@ A homework photograph or PDF is stored as the file. It may show a face, a docume
 
 The phone uses IndexedDB, a browser database named `olr-local`, and a `localStorage` key named `olr.device.v1`. IndexedDB can hold the class roster, including nicknames and learner codes, attendance marks, grade and note edits, homework file bytes, and note-view receipts.
 
-These stores are not encrypted. Anyone who can open the browser's storage tools can read them. The application lock hides the class list after sign-out. It does not scramble the data, and it does not delete unsent attendance, grades, notes, or homework files. Confirmed attendance also stays on the phone so a later correction still has the earlier mark.
+These stores are not encrypted by default. Anyone who can open the browser's storage tools can read them. Sign-out locks the application. It hides the class list. It does not encrypt the data, and it does not delete unsent attendance, grades, notes, or homework files. Confirmed attendance also stays on the phone so a later correction still has the earlier mark.
 
-A browser may refuse to promise that it will keep stored data. When that happens for attendance, the app does not claim the mark was saved.
+A browser may refuse to promise that it will keep stored data. That promise is separate from a successful IndexedDB write. Attendance can be written when the measured free space covers the rows and a separate read-back succeeds, even when the browser refuses the promise. The screen then says the marks are on the phone and waiting to send, and that the browser did not promise to keep them. It uses the stronger sentence, "Saved on this phone", only when the promise was granted and the read-back succeeded. If there is not enough space, or the write or the read-back fails, the marks were not stored. A granted promise still does not mean the person cannot clear the site, or that the browser can never remove the rows later.
 
 ## External services
 
@@ -115,7 +116,7 @@ Directors and admins can download a report. Teachers and learners cannot. The se
 
 **Aggregate report.** This is the default. It contains centre counts for a date range: registered learners, retention, attendance, and assignment completion, plus age-band counts. Gender counts are included only when that centre has the gender option turned on. A count below the centre's minimum, 5 by default, is shown as `<5`. If hiding only one cell would let a reader recover it by subtracting the other cells from the total, one more cell is hidden. Overlapping date ranges and outside knowledge can still narrow a hidden group. The report text says so.
 
-**Pseudonymized learner-level report.** This is offered only when the centre already has an active funder requirement. Each learner row in that mode contains a pseudonym and nothing else. The pseudonym is HMAC-SHA-256 of a version label, the scope, a report or requirement id, and the learner code, using `EXPORT_SECRET`. The secret stays on the server and is not written into the file. A new report normally produces a new pseudonym. The same pseudonym is reused across reports only when the saved requirement says cross-report linkage is required.
+**Pseudonymized learner-level report.** This is offered only when the centre has an active funder requirement. A director or administrator records that requirement on the Export page and can turn it off. The saved explanation cannot be edited. Each learner row in that mode contains a pseudonym and nothing else. The pseudonym is HMAC-SHA-256 of a version label, the scope, a report or requirement id, and the learner code, using `EXPORT_SECRET`. The secret stays on the server and is not written into the file. A new report normally produces a new pseudonym. The same pseudonym is reused across reports only when the saved requirement says cross-report linkage is required.
 
 The aggregate totals are still in that file. The learner-level rows do not add age or gender onto the same line as the pseudonym. The screen warns that pseudonymized learner-level data is still sensitive and is not anonymous. Someone who has the secret and a learner code can recompute the pseudonym. The whole learner list is withheld when the registered group is smaller than the minimum, because the number of rows would reveal that size.
 
@@ -136,7 +137,7 @@ Audit records show that an allowed person viewed or changed something the log co
 
 Staff and learner accounts are switched off. They are not deleted, so older records still have an author. Switching a teacher off also revokes their sign-in sessions and prepares the handoff reports described above. Switching the same teacher off again does not create a second set of reports.
 
-This version has no action that erases a learner profile, their attendance, their notes, or their files.
+This version has no action that erases a learner profile, their attendance, their notes, or their files. Real learner erasure and a retention procedure are not implemented. No successful restore of the database has been demonstrated.
 
 The app does delete some narrower things:
 
@@ -148,10 +149,13 @@ There is no general retention period in the software. A centre that needs one mu
 
 ## Limitations
 
-- Phone storage is not encrypted. Sign-out hides records in the app and leaves them in the browser.
+- IndexedDB is not encrypted by default. Sign-out locks the application. It does not encrypt records, and it does not erase unsent records.
 - Free-text fields and uploaded files can hold information the profile form never asks for.
-- The risk service receives a learner code the centre can link back to a person.
+- The risk service receives the centre's learner code. That code is pseudonymous, not anonymous. The centre can match it back to the learner.
   A public synthetic demo is not an approval to send real learner data.
 - Pseudonyms are not anonymous. Small-group suppression does not survive every overlapping report or every outside fact.
-- There is no learner-erasure workflow and no in-app registration form.
-- This document does not claim legal compliance, guaranteed anonymity, or complete security.
+- There is no learner-erasure workflow, no retention procedure in the software, and no in-app registration form.
+- No private pilot deployment exists. No successful database restore has been demonstrated.
+- [USER_FEEDBACK.md](USER_FEEDBACK.md) has headings only. It does not contain centre feedback.
+- The consent sheet is a template for a centre to review. It is not legal advice and it is not a completed centre approval.
+- A public demonstration must use synthetic data only. This document does not claim that the prototype is production-ready or pilot-ready, or that it meets a law, guarantees anonymity, or is completely secure.

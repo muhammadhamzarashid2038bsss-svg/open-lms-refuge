@@ -10,7 +10,7 @@ Open LMS Refuge is a prototype learning app. It was built for community learning
 
 [Centre name] is considering a short trial so teachers and learners can see whether it helps with attendance, class links, course materials, grades, and progress notes.
 
-This trial has not been approved by any named organisation in this template. The centre fills in its own decision.
+This trial has not been approved by any named organisation in this template. The centre fills in its own decision. This file is not legal advice and it is not a completed centre approval. This repository has no private pilot deployment. Any public demonstration must use synthetic data only.
 
 ## What people may use it for
 
