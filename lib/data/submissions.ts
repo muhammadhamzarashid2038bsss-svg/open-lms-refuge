@@ -3,13 +3,15 @@
 // A grade is not written here. Grades stay on the existing GradeEntry sync path.
 // Directors and admins do not receive a file link from this workflow.
 
-import type { Readable } from "stream";
+import { Readable } from "stream";
 import type { Actor } from "../auth/permissions";
 import { canEditAssignedRecords } from "../auth/permissions";
 import { prisma } from "../db";
 import { writeAuditEvent } from "./audit";
 import { isUuid } from "../lms/timetable";
 import { fingerprintStream } from "../storage/checksum";
+import { SUBMISSION_FILE_INVALID, validateSubmissionBytes } from "../storage/file-rules";
+import { webpPixelsDecode } from "../storage/webp-decode";
 import {
   assessStoredObject,
   assessSubmissionClaim,
@@ -234,6 +236,28 @@ async function rejectObject(
   return fail(failureStatus(code), code, error, { submissionId: row.id, clientSubmissionId: row.clientSubmissionId });
 }
 
+async function readHomeworkBytes(stream: Readable, maxBytes: number): Promise<{ bytes: Uint8Array; overflow: boolean }> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  let overflow = false;
+  try {
+    for await (const chunk of stream) {
+      const part = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      const room = maxBytes - total;
+      if (part.length > room) {
+        if (room > 0) chunks.push(part.subarray(0, room));
+        overflow = true;
+        break;
+      }
+      if (part.length > 0) chunks.push(part);
+      total += part.length;
+    }
+  } finally {
+    stream.destroy();
+  }
+  return { bytes: chunks.length === 0 ? new Uint8Array() : new Uint8Array(Buffer.concat(chunks)), overflow };
+}
+
 export async function finalizeSubmission(actor: Actor | null, submissionId: string, deps: SubmissionDeps): Promise<SubmissionResult> {
   if (!actor) return SIGN_IN;
   if (!actor.active) return fail(403, "INACTIVE", "This account is switched off.");
@@ -269,16 +293,29 @@ export async function finalizeSubmission(actor: Actor | null, submissionId: stri
   }
   if (!stream) return rejectObject(deps, row, "OBJECT_NOT_FOUND", "The file was not found in storage. Upload it again.", false);
 
-  const finger = await fingerprintStream(stream, MAX_SUBMISSION_BYTES);
+  // Course files keep using fingerprintStream on their own stream. Homework copies
+  // at most 1 MB here, then hashes that bounded copy. A matching checksum is not
+  // enough: the copy itself has to pass the structure check or the object is deleted.
+  const bounded = await readHomeworkBytes(stream, MAX_SUBMISSION_BYTES);
+  const early = bounded.overflow || bounded.bytes.byteLength !== head.byteSize;
+  const finger = await fingerprintStream(Readable.from(Buffer.from(bounded.bytes)), MAX_SUBMISSION_BYTES);
+  const structure = early ? null : validateSubmissionBytes(bounded.bytes);
+  if (!early && !structure) {
+    return rejectObject(deps, row, "UNSUPPORTED_TYPE", SUBMISSION_FILE_INVALID, true);
+  }
+  // The bytes just read from storage are decoded. The phone's claim is not used.
+  if (!early && structure === "image/webp" && !(await webpPixelsDecode(bounded.bytes))) {
+    return rejectObject(deps, row, "UNSUPPORTED_TYPE", SUBMISSION_FILE_INVALID, true);
+  }
   const verdict = assessStoredObject({
     expectedByteSize: row.byteSize,
     expectedMime: row.mimeType,
     expectedChecksum: row.checksumSha256,
     actualByteSize: finger.byteSize,
     headContentType: head.contentType,
-    sniffed: sniffSubmissionMime(finger.prefix),
+    sniffed: structure ?? sniffSubmissionMime(finger.prefix),
     actualChecksum: finger.checksumSha256,
-    streamEndedEarly: !finger.complete || finger.byteSize !== head.byteSize,
+    streamEndedEarly: early || !finger.complete || finger.byteSize !== head.byteSize,
   });
   if (!verdict.ok) return rejectObject(deps, row, verdict.code, verdict.error, true);
 

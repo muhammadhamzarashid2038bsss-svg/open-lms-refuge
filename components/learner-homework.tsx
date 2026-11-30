@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { LearnerHomeworkItem } from "@/lib/data/learner-homework";
 import { codecOrUnavailable } from "@/lib/device/browser-image";
 import { browserStorageProbe } from "@/lib/device/storage-readiness";
 import { sha256Hex } from "@/lib/device/sha256";
-import { listQueuedFiles, queueHomeworkFile, type FileQueueRecord } from "@/lib/device/file-queue";
+import { listQueuedFiles, queueHomeworkFile, removeQueuedHomeworkFile, type FileQueueRecord } from "@/lib/device/file-queue";
 import { browserFileUploader, sendPendingSubmissions, type UploadProgress } from "@/lib/device/file-upload";
 import { HOMEWORK_QUEUE_EVENT } from "@/lib/device/homework-pending";
 import { fileStatusLabel } from "@/lib/lms/gradebook";
@@ -14,9 +14,17 @@ import { buttonClass } from "./ui";
 
 type Notice = { tone: "ok" | "error"; text: string };
 
-function localFile(files: readonly FileQueueRecord[], assignmentId: string): FileQueueRecord | undefined {
+function assignmentFiles(files: readonly FileQueueRecord[], assignmentId: string): { pending?: FileQueueRecord; submitted?: FileQueueRecord } {
   const matches = files.filter((file) => file.assignmentId === assignmentId);
-  return matches.find((file) => file.status !== "submitted") ?? matches.find((file) => file.status === "submitted");
+  return {
+    pending: matches.find((file) => file.status !== "submitted"),
+    submitted: matches.find((file) => file.status === "submitted"),
+  };
+}
+
+function localFile(files: readonly FileQueueRecord[], assignmentId: string): FileQueueRecord | undefined {
+  const found = assignmentFiles(files, assignmentId);
+  return found.pending ?? found.submitted;
 }
 
 /// The batch reply is one sentence. A task is confirmed only when its own
@@ -45,6 +53,14 @@ function activeUploadAssignment(queue: readonly FileQueueRecord[]): string | nul
   return [...assignments][0] ?? null;
 }
 
+function isSending(file: FileQueueRecord): boolean {
+  return file.status === "uploading" || file.status === "awaiting_confirmation";
+}
+
+function isRemovable(file: FileQueueRecord): boolean {
+  return file.status === "queued" || file.status === "failed";
+}
+
 function localStatus(file: FileQueueRecord | undefined, server: LearnerHomeworkItem["serverStatus"]): string {
   if (file && file.status !== "submitted") {
     if (file.status === "queued") return fileStatusLabel("waiting");
@@ -53,6 +69,90 @@ function localStatus(file: FileQueueRecord | undefined, server: LearnerHomeworkI
   }
   if (file?.status === "submitted" || server === "submitted") return fileStatusLabel("submitted");
   return fileStatusLabel(server);
+}
+
+function fileSummary(file: FileQueueRecord): string {
+  return `${file.displayFilename} · ${formatFileSize(file.byteSize)} · ${file.mimeType}`;
+}
+
+// The file chooser's own button is min-h-12, rounded-lg, and text-lg.
+// Remove matches that size, but stays outlined and only as wide as its label
+// so it does not look like a second form field on a narrow phone.
+const compactRemoveClass =
+  "inline-flex min-h-12 shrink-0 items-center justify-center rounded-lg border-2 border-zinc-950 bg-white px-4 text-lg font-medium text-zinc-950 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-zinc-950 disabled:opacity-60";
+
+function PendingFileRow({ file, busy, onRemove }: { file: FileQueueRecord; busy: boolean; onRemove: (file: FileQueueRecord) => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const questionRef = useRef<HTMLParagraphElement>(null);
+  const openerRef = useRef<HTMLButtonElement>(null);
+  const returnFocusToOpener = useRef(false);
+  const questionId = `remove-${file.clientSubmissionId}`;
+
+  useEffect(() => {
+    if (confirming) questionRef.current?.focus();
+  }, [confirming]);
+
+  useEffect(() => {
+    if (confirming || !returnFocusToOpener.current) return;
+    returnFocusToOpener.current = false;
+    if (!openerRef.current?.isConnected) return;
+    openerRef.current.focus();
+  }, [confirming]);
+
+  function cancel() {
+    if (busy) return;
+    returnFocusToOpener.current = true;
+    setConfirming(false);
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <div className="flex max-w-full flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <p className="min-w-0 flex-1 break-words text-base text-zinc-700">{fileSummary(file)}</p>
+        {isRemovable(file) && !confirming ? (
+          <button
+            ref={openerRef}
+            className={compactRemoveClass}
+            type="button"
+            disabled={busy}
+            aria-label={`Remove ${file.displayFilename}`}
+            onClick={() => setConfirming(true)}
+          >
+            Remove file
+          </button>
+        ) : null}
+      </div>
+      {confirming ? (
+        <div
+          role="group"
+          aria-labelledby={questionId}
+          className="flex flex-col gap-2 rounded-lg border-2 border-zinc-950 p-3"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            event.stopPropagation();
+            cancel();
+          }}
+        >
+          <p
+            id={questionId}
+            ref={questionRef}
+            tabIndex={-1}
+            className="text-lg font-medium focus:outline focus:outline-[3px] focus:outline-offset-[3px] focus:outline-zinc-950"
+          >
+            Remove this file from this phone? It will not be sent.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button className={compactRemoveClass} type="button" disabled={busy} onClick={cancel}>
+              Cancel
+            </button>
+            <button className={compactRemoveClass} type="button" disabled={busy} aria-label={`Remove ${file.displayFilename}`} onClick={() => onRemove(file)}>
+              Remove file
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 export function LearnerHomework({
@@ -109,19 +209,47 @@ export function LearnerHomework({
     };
   }, [centerId, initialFiles, userId, learnerId]);
 
+  function dropLocalFile(clientSubmissionId: string, assignmentId: string) {
+    setFiles((previous) => previous.filter((item) => item.clientSubmissionId !== clientSubmissionId));
+    setTaskNotice((previous) => {
+      const next = { ...previous };
+      delete next[assignmentId];
+      return next;
+    });
+    window.dispatchEvent(new Event(HOMEWORK_QUEUE_EVENT));
+  }
+
   async function choose(assignment: LearnerHomeworkItem, list: FileList | null) {
     const selected = list?.[0];
+    // Cancelling the picker leaves the current file on the card.
+    if (!selected) return;
     const factory = globalThis.indexedDB;
-    if (!selected || !factory) {
+    if (!factory) {
       remember(assignment.id, "error", "This phone cannot keep that file.");
+      return;
+    }
+    const current = localFile(files, assignment.id);
+    if (current && isSending(current)) {
+      remember(assignment.id, "error", "This file is already being sent.");
       return;
     }
     setBusy(true);
     try {
+      // A newly chosen file replaces the unsent one before it is checked.
+      // An invalid replacement must not leave the old file queued.
+      if (current && isRemovable(current)) {
+        const removed = await removeQueuedHomeworkFile(factory, owner, current.clientSubmissionId);
+        if (!removed.ok) {
+          remember(assignment.id, "error", removed.message);
+          return;
+        }
+        dropLocalFile(current.clientSubmissionId, assignment.id);
+      }
       const bytes = new Uint8Array(await selected.arrayBuffer());
       const prepared = await prepareStoredFile({ filename: selected.name, bytes }, codecOrUnavailable());
       if (!prepared.ok) {
         remember(assignment.id, "error", prepared.message);
+        await refresh();
         return;
       }
       const checksumSha256 = await sha256Hex(prepared.bytes);
@@ -142,6 +270,24 @@ export function LearnerHomework({
       await refresh();
     } catch {
       remember(assignment.id, "error", "This file could not be read. It was not saved.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeFile(file: FileQueueRecord) {
+    if (!isRemovable(file)) return;
+    const factory = globalThis.indexedDB;
+    if (!factory) return;
+    setBusy(true);
+    try {
+      const removed = await removeQueuedHomeworkFile(factory, owner, file.clientSubmissionId);
+      if (!removed.ok) {
+        remember(file.assignmentId, "error", removed.message);
+        return;
+      }
+      dropLocalFile(file.clientSubmissionId, file.assignmentId);
+      await refresh();
     } finally {
       setBusy(false);
     }
@@ -203,49 +349,59 @@ export function LearnerHomework({
       {assignments.length === 0 ? <p className="text-lg">No file homework yet.</p> : null}
       <ul className="flex flex-col gap-6">
         {assignments.map((assignment) => {
-          const local = localFile(files, assignment.id);
+          const { pending, submitted } = assignmentFiles(files, assignment.id);
+          const hasPrevious = Boolean(submitted) || assignment.serverStatus === "submitted";
           const result = taskNotice[assignment.id];
           const activeUpload = activeUploadAssignment(files);
           const sendingThis = Boolean(progress && progress.total > 0 && activeUpload === assignment.id);
+          const notice = result ? (
+            <p role={result.tone === "error" ? "alert" : "status"} className="text-lg font-medium">
+              {result.text}
+            </p>
+          ) : pending?.lastError ? (
+            <p className="text-lg font-medium">{pending.lastError}</p>
+          ) : null;
           return (
-            <li key={assignment.id} className="flex flex-col gap-2 border-t-2 border-zinc-950 pt-4">
+            <li key={assignment.id} className="flex flex-col gap-4 border-t-2 border-zinc-950 pt-4">
               <h2 className="text-xl font-semibold">{assignment.title}</h2>
               <p className="text-lg">
                 {assignment.sectionName} · {assignment.courseTitle}
               </p>
               <p className="text-lg">{assignment.kind === "BOTH" ? "Both" : "Digital"} · Maximum {assignment.maxPoints}</p>
               {assignment.dueAt ? <p className="text-lg">Due {assignment.dueAt.slice(0, 10)}</p> : null}
-              <p className="text-lg">{localStatus(local, assignment.serverStatus)}</p>
-              {local ? (
-                <p className="text-base text-zinc-700">
-                  {local.displayFilename} · {formatFileSize(local.byteSize)} · {local.mimeType}
-                </p>
-              ) : null}
-              <label className="flex min-h-12 w-full flex-col justify-center gap-2 rounded-lg border-2 border-zinc-950 px-3 py-2 text-lg font-medium focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-[3px] focus-within:outline-zinc-950">
-                Choose a photo or file
-                <input
-                  className="block min-h-12 w-full cursor-pointer text-lg file:mr-3 file:min-h-12 file:rounded-lg file:border-0 file:bg-zinc-950 file:px-4 file:text-lg file:font-medium file:text-white focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-zinc-950"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,application/pdf"
-                  disabled={busy}
-                  onChange={(event) => {
-                    void choose(assignment, event.currentTarget.files);
-                    event.currentTarget.value = "";
-                  }}
-                />
-              </label>
-              {sendingThis && progress ? (
-                <p className="text-lg">
-                  <progress value={progress.loaded} max={progress.total} /> {Math.round((progress.loaded / progress.total) * 100)}%
-                </p>
-              ) : null}
-              {result ? (
-                <p role={result.tone === "error" ? "alert" : "status"} className="text-lg font-medium">
-                  {result.text}
-                </p>
-              ) : local?.lastError ? (
-                <p className="text-lg font-medium">{local.lastError}</p>
-              ) : null}
+              {hasPrevious ? (
+                <section aria-label="Previously submitted" className="flex flex-col gap-1 rounded-lg border-2 border-zinc-300 bg-zinc-50 p-3">
+                  <h3 className="text-base font-semibold">Previously submitted</h3>
+                  <p className="text-lg">Submitted</p>
+                  {submitted ? <p className="break-words text-base text-zinc-700">{fileSummary(submitted)}</p> : null}
+                </section>
+              ) : (
+                <p className="text-lg">{localStatus(pending, assignment.serverStatus)}</p>
+              )}
+              <section aria-label={hasPrevious ? "Submit another file" : undefined} className="flex flex-col gap-2">
+                {hasPrevious ? <h3 className="text-base font-semibold">Submit another file</h3> : null}
+                {hasPrevious && pending ? <p className="text-lg">{localStatus(pending, assignment.serverStatus)}</p> : null}
+                {pending ? <PendingFileRow file={pending} busy={busy} onRemove={(file) => void removeFile(file)} /> : null}
+                <label className="flex min-h-12 w-full flex-col justify-center gap-2 rounded-lg border-2 border-zinc-950 px-3 py-2 text-lg font-medium focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-[3px] focus-within:outline-zinc-950">
+                  Choose a photo or file
+                  <input
+                    className="block min-h-12 w-full cursor-pointer text-lg file:mr-3 file:min-h-12 file:rounded-lg file:border-0 file:bg-zinc-950 file:px-4 file:text-lg file:font-medium file:text-white focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-zinc-950"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    disabled={busy}
+                    onChange={(event) => {
+                      void choose(assignment, event.currentTarget.files);
+                      event.currentTarget.value = "";
+                    }}
+                  />
+                </label>
+                {sendingThis && progress ? (
+                  <p className="text-lg">
+                    <progress value={progress.loaded} max={progress.total} /> {Math.round((progress.loaded / progress.total) * 100)}%
+                  </p>
+                ) : null}
+                {notice}
+              </section>
             </li>
           );
         })}

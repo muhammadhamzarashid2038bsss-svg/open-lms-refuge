@@ -3,6 +3,7 @@
 // a file that is over the limit.
 
 import type { ImageCodec } from "@/lib/lms/photo-prepare";
+import { MAX_DECODED_PIXELS } from "@/lib/storage/file-rules";
 
 function blobFrom(bytes: Uint8Array, mime: string): Blob {
   const copy = new Uint8Array(new ArrayBuffer(bytes.byteLength));
@@ -31,13 +32,15 @@ export function browserImageCodec(): ImageCodec | null {
     async decode(bytes, mime) {
       const bitmap = await createImageBitmap(blobFrom(bytes, mime));
       try {
+        const pixels = bitmap.width * bitmap.height;
+        if (bitmap.width < 1 || bitmap.height < 1 || pixels > MAX_DECODED_PIXELS) return null;
         const canvas = document.createElement("canvas");
         canvas.width = Math.max(1, bitmap.width);
         canvas.height = Math.max(1, bitmap.height);
         const context = canvas.getContext("2d");
         if (!context) return null;
         context.drawImage(bitmap, 0, 0);
-        return { hasAlpha: mime !== "image/jpeg" && hasAlpha(canvas) };
+        return { hasAlpha: mime !== "image/jpeg" && hasAlpha(canvas), width: bitmap.width, height: bitmap.height };
       } finally {
         bitmap.close();
       }
