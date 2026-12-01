@@ -44,12 +44,13 @@ function message(check: () => void): string {
 }
 
 describe("attendance acceptance provisioning safeguards", () => {
+  const env = process.env as Record<string, string | undefined>;
   const previousNodeEnv = process.env.NODE_ENV;
   const previousVercel = process.env.VERCEL;
 
   afterEach(() => {
-    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = previousNodeEnv;
+    if (previousNodeEnv === undefined) delete env.NODE_ENV;
+    else env.NODE_ENV = previousNodeEnv;
     if (previousVercel === undefined) delete process.env.VERCEL;
     else process.env.VERCEL = previousVercel;
   });
@@ -87,11 +88,11 @@ describe("attendance acceptance provisioning safeguards", () => {
   });
 
   it("stops when the process is marked as production", () => {
-    process.env.NODE_ENV = "production";
+    env.NODE_ENV = "production";
     delete process.env.VERCEL;
     expect(() => assertNotProduction()).toThrow("Stopped: this script does not run in production.");
 
-    process.env.NODE_ENV = "development";
+    env.NODE_ENV = "development";
     process.env.VERCEL = "1";
     expect(() => assertNotProduction()).toThrow("Stopped: this script does not run in production.");
   });
