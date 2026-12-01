@@ -31,7 +31,7 @@ describe("course list", () => {
     expect(html).toContain("Literacy · LIT-1 · 2026 · Semester 1 · 1 section");
     expect(html).toContain("Numeracy · NUM-1 · 2026 · Semester 2 · 2 sections");
     const links = html.match(/<a\b[^>]*>/g) ?? [];
-    expect(links).toHaveLength(2);
+    expect(links).toHaveLength(4);
     for (const link of links) {
       expect(link).toContain("min-h-12");
       expect(link).toContain("w-full");

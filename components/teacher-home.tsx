@@ -35,10 +35,10 @@ export function TeacherHome({ pin, phone }: { pin: ReactNode; phone: ReactNode }
         <h2 id="work-heading" className="text-xl font-semibold">
           Your work
         </h2>
-        <ul className="flex flex-col gap-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {tasks.map((task) => (
-            <li key={task.href} className="flex flex-col gap-2 rounded-lg border-2 border-zinc-950 bg-white p-4">
-              <h3 className="text-xl font-semibold">{task.title}</h3>
+            <li key={task.href} className="flex min-w-0 flex-col gap-2 rounded-lg border-2 border-ink bg-page p-4">
+              <h3 className="min-w-0 break-words text-xl font-semibold">{task.title}</h3>
               <p className="text-lg leading-7">{task.explanation}</p>
               <Link className={secondaryButtonClass} href={task.href}>
                 {task.action}

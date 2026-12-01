@@ -45,7 +45,7 @@ export function LearnerHome({
       <section id="sections" data-nav-target="" className="flex flex-col gap-3">
         <h2 className="text-xl font-semibold">Your sections</h2>
         {sections.length === 0 ? <p className="text-lg">No section yet.</p> : null}
-        <ul className="flex flex-col gap-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {sections.map((section) => {
             const hasFiles = section.downloadableCount > 0;
             return (
@@ -55,8 +55,8 @@ export function LearnerHome({
                   hasFiles ? "border-sky-900 bg-sky-50" : "border-zinc-950 bg-white"
                 }`}
               >
-                <h3 className="text-xl font-semibold">{section.name}</h3>
-                <p className="text-lg">{section.courseTitle}</p>
+                <h3 className="min-w-0 break-words text-xl font-semibold">{section.name}</h3>
+                <p className="min-w-0 break-words text-lg">{section.courseTitle}</p>
                 <p className="text-lg">
                   {section.academicYear} · {semesterLabel(section.semester)}
                 </p>

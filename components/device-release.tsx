@@ -8,7 +8,9 @@ import { readDeviceBackup } from "@/lib/device/browser";
 import { addVerifiedRelease, waitingForAccount } from "@/lib/device/phone-access";
 import { UNREADABLE_RECORDS } from "@/lib/device/offline-decisions";
 import type { DeviceLock } from "@/lib/device/shared-device";
-import { Shell, buttonClass, inputClass, labelClass } from "./ui";
+import { Alert } from "@/src/components/ui/alert";
+import { GuestFrame } from "@/src/components/ui/guest-frame";
+import { buttonClass, inputClass, labelClass } from "./ui";
 
 const initial: ReleaseState = {};
 
@@ -69,22 +71,22 @@ export function DeviceReleaseScreen() {
 
   if (problem) {
     return (
-      <Shell title="Checking this phone">
-        <p className="text-lg">{problem}</p>
-      </Shell>
+      <GuestFrame title="Checking this phone">
+        <Alert variant="error" title="This phone">{problem}</Alert>
+      </GuestFrame>
     );
   }
 
   if (lock === undefined) {
     return (
-      <Shell title="Checking this phone">
-        <p className="text-lg">One moment.</p>
-      </Shell>
+      <GuestFrame title="Checking this phone">
+        <p className="text-lg text-ink">One moment.</p>
+      </GuestFrame>
     );
   }
 
   return (
-    <Shell
+    <GuestFrame
       title="This phone is locked"
       lede="Records waiting to send were kept. They are not deleted, and the next person cannot open them."
     >
@@ -130,22 +132,18 @@ export function DeviceReleaseScreen() {
             Reason
             <textarea className={inputClass} name="reason" minLength={10} maxLength={200} required rows={3} />
           </label>
-          {state.error ? (
-            <p role="alert" className="text-lg font-medium">
-              {state.error}
-            </p>
-          ) : null}
+          {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
           {storedRelease ? (
-            <p className="text-lg font-medium">
+            <Alert variant="success" title="Saved">
               The note is saved. The unsent records stay on this phone for the previous account. The next person can
               sign in.
-            </p>
+            </Alert>
           ) : null}
           <button className={buttonClass} type="submit" disabled={pending || storedRelease}>
             {pending ? "Saving…" : "Save the handover note"}
           </button>
         </form>
       ) : null}
-    </Shell>
+    </GuestFrame>
   );
 }

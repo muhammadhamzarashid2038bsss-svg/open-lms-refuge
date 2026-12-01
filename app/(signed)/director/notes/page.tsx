@@ -29,20 +29,46 @@ async function DirectorNotes() {
           Back to the center home
         </Link>
       </p>
-      <ul className="flex flex-col gap-3">
+      {notes.length === 0 ? <p className="text-lg">No progress notes yet.</p> : null}
+      <table className="hidden w-full table-fixed border-collapse text-left text-lg md:table">
+        <thead>
+          <tr className="border-b border-ink/20">
+            <th className="px-2 py-3">Learner</th>
+            <th className="px-2 py-3">Section</th>
+            <th className="px-2 py-3">Tags</th>
+          </tr>
+        </thead>
+        <tbody>
+          {notes.map((note) => (
+            <tr key={note.id} className="border-b border-ink/10">
+              <td className="min-w-0 break-words px-2 py-3">
+                <Link className="underline" href={`/director/notes/${note.id}`}>
+                  {note.learnerCode} · {note.learnerName}
+                </Link>
+              </td>
+              <td className="break-words px-2 py-3">{note.sectionName}</td>
+              <td className="break-words px-2 py-3">
+                {note.skillGaps.length > 0 ? note.skillGaps.join(", ") : "No skill tags"}
+                {note.customTagName ? ` · ${note.customTagName}${note.customTagActive ? "" : " (no longer used)"}` : ""}
+                {note.hasLegacyLabel ? " · earlier custom label on the note" : ""}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <ul className="flex flex-col gap-3 md:hidden">
         {notes.map((note) => (
-          <li key={note.id}>
-            <Link className="text-lg underline" href={`/director/notes/${note.id}`}>
+          <li key={note.id} className="min-w-0 rounded-xl border border-ink/15 p-3">
+            <Link className="break-words text-lg underline" href={`/director/notes/${note.id}`}>
               {note.learnerCode} · {note.learnerName} · {note.sectionName}
             </Link>
-            <p className="text-base">
+            <p className="break-words text-base">
               {note.skillGaps.length > 0 ? note.skillGaps.join(", ") : "No skill tags"}
               {note.customTagName ? ` · ${note.customTagName}${note.customTagActive ? "" : " (no longer used)"}` : ""}
               {note.hasLegacyLabel ? " · earlier custom label on the note" : ""}
             </p>
           </li>
         ))}
-        {notes.length === 0 ? <li className="text-lg">No progress notes yet.</li> : null}
       </ul>
     </Shell>
   );

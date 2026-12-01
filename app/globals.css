@@ -72,12 +72,67 @@
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
   background: var(--page);
   color: var(--ink);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.app-foundation h1 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.app-foundation h2,
+.app-foundation h3 {
+  font-size: 1.25rem;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+@media (min-width: 1024px) {
+  .app-foundation h1 {
+    font-size: 1.875rem;
+  }
+
+  .app-foundation p {
+    max-width: 65ch;
+  }
+}
+
+.app-foundation p {
+  text-wrap: pretty;
+}
+
+/* Leftover pages still say border-2 and border-zinc-950. One rule softens
+   those boxes without editing each screen. Pastel controls use a 1px border
+   of their own and are not listed here. */
+.app-foundation :is(.border-2, .border-zinc-950, .border-black) {
+  border-width: 1px;
+  border-color: #e2e8f0;
+}
+
+.app-foundation form {
+  max-width: 42rem;
+  gap: 0.75rem;
+}
+
+@media (min-width: 768px) {
+  .app-foundation form.flex-col,
+  .app-foundation form.flex {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .app-foundation form :is(button, [role="alert"], [role="status"], h2, p) {
+    grid-column: 1 / -1;
+  }
 }
 
 /* The shared skip target uses a tall offset for the old fixed header.
    This shell's header is in the page flow, so that offset would leave a gap. */
-.app-foundation #main-content {
-  scroll-margin-top: 0.75rem;
+.app-foundation #main-content,
+.app-foundation [data-nav-target] {
+  scroll-margin-top: 5.5rem;
 }
 
 /* Shared phones are often set to a dark system theme. Keep this page white

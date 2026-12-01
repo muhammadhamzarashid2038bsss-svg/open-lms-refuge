@@ -73,3 +73,25 @@ export function navOwnsPath(items: readonly ShellNavItem[], pathname: string): b
     return path === href || path.startsWith(`${href}/`);
   });
 }
+
+/// A hash item such as "This phone" is active only when that hash is in the
+/// address. Sharing the home path is not enough, or the home page lights up
+/// the phone item.
+export function activeNavId(items: readonly ShellNavItem[], pathname: string, hash: string): string | null {
+  const path = normPath(pathname);
+  const mark = hash.startsWith("#") ? hash : hash ? `#${hash}` : "";
+  const hashHit = items.find((item) => {
+    if (!item.href.includes("#")) return false;
+    const itemHash = item.href.slice(item.href.indexOf("#"));
+    return hrefPath(item.href) === path && itemHash === mark;
+  });
+  if (hashHit) return hashHit.id;
+  const pages = items
+    .filter((item) => !item.href.includes("#"))
+    .filter((item) => {
+      const itemPath = hrefPath(item.href);
+      return path === itemPath || path.startsWith(`${itemPath}/`);
+    })
+    .sort((a, b) => hrefPath(b.href).length - hrefPath(a.href).length);
+  return pages[0]?.id ?? null;
+}

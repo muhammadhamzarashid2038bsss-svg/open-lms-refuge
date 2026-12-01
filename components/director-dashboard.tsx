@@ -62,11 +62,11 @@ export function DirectorDashboard({
         </h2>
         <p className="text-lg leading-7">Choose Take attendance on a class to mark who came.</p>
         {sections.length === 0 ? <p className="text-lg">No sections yet.</p> : null}
-        <ul className="flex flex-col gap-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {sections.map((section) => (
-            <li key={section.id} className="flex flex-col gap-2 rounded-lg border-2 border-zinc-950 bg-white p-4">
-              <h3 className="text-xl font-semibold">{section.name}</h3>
-              <p className="text-lg">{section.courseTitle}</p>
+            <li key={section.id} className="flex min-w-0 flex-col gap-2 rounded-lg border border-ink/15 bg-page p-4">
+              <h3 className="min-w-0 break-words text-xl font-semibold">{section.name}</h3>
+              <p className="min-w-0 break-words text-lg">{section.courseTitle}</p>
               <Link className={secondaryButtonClass} href={`/sections/${section.id}/timetable`}>
                 Open timetable
               </Link>

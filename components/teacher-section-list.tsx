@@ -25,36 +25,49 @@ export function TeacherSectionList({
     return <p className="text-lg">{NO_ASSIGNED_SECTIONS}</p>;
   }
   return (
-    <ul className="flex flex-col gap-4">
-      {sections.map((section) => (
-        <li key={section.id} className="flex flex-col gap-3 rounded-lg border-2 border-zinc-950 p-4">
-          <h2 className="text-xl font-semibold">{section.name}</h2>
-          <p className="text-lg">{section.course.title}</p>
-          {mode === "attendance" ? (
-            <Link className={secondaryButtonClass} href={`/sections/${section.id}/timetable`}>
-              Open timetable
-            </Link>
-          ) : null}
-          {mode === "gradebook" ? (
-            <Link className={secondaryButtonClass} href={`/teacher/sections/${section.id}/gradebook`}>
-              Open gradebook
-            </Link>
-          ) : null}
-          {mode === "sections" ? (
-            <div className="flex flex-col gap-2">
-              <Link className={secondaryButtonClass} href={`/sections/${section.id}/timetable`}>
-                Timetable
-              </Link>
-              <Link className={secondaryButtonClass} href={`/teacher/sections/${section.id}/gradebook`}>
-                Gradebook
-              </Link>
-              <Link className={secondaryButtonClass} href={`/teacher/sections/${section.id}/performance`}>
-                Performance
-              </Link>
-            </div>
-          ) : null}
-        </li>
-      ))}
-    </ul>
+    <table className="w-full min-w-0 border-collapse text-left">
+      <thead className="hidden md:table-header-group">
+        <tr>
+          <th className="px-3 py-2 text-lg">Section</th>
+          <th className="px-3 py-2 text-lg">Course</th>
+          <th className="px-3 py-2 text-lg">Open</th>
+        </tr>
+      </thead>
+      <tbody>
+        {sections.map((section) => (
+          <tr key={section.id} className="flex flex-col gap-2 border-b border-ink/15 py-3 md:table-row">
+            <td className="block min-w-0 px-1 md:table-cell md:px-3 md:py-3">
+              <h2 className="break-words text-xl font-semibold">{section.name}</h2>
+            </td>
+            <td className="block min-w-0 break-words px-1 text-lg md:table-cell md:px-3 md:py-3">{section.course.title}</td>
+            <td className="block min-w-0 px-1 md:table-cell md:px-3 md:py-3">
+              {mode === "attendance" ? (
+                <Link className={secondaryButtonClass} href={`/sections/${section.id}/timetable`}>
+                  Open timetable
+                </Link>
+              ) : null}
+              {mode === "gradebook" ? (
+                <Link className={secondaryButtonClass} href={`/teacher/sections/${section.id}/gradebook`}>
+                  Open gradebook
+                </Link>
+              ) : null}
+              {mode === "sections" ? (
+                <div className="flex flex-col gap-2">
+                  <Link className={secondaryButtonClass} href={`/sections/${section.id}/timetable`}>
+                    Timetable
+                  </Link>
+                  <Link className={secondaryButtonClass} href={`/teacher/sections/${section.id}/gradebook`}>
+                    Gradebook
+                  </Link>
+                  <Link className={secondaryButtonClass} href={`/teacher/sections/${section.id}/performance`}>
+                    Performance
+                  </Link>
+                </div>
+              ) : null}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

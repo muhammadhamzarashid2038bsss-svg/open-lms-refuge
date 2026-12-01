@@ -31,7 +31,7 @@ export function PageHeader({ title, breadcrumbs = [] }: { title: string; breadcr
           </ol>
         </nav>
       ) : null}
-      <h1 className="break-words text-3xl font-semibold leading-tight text-ink">{title}</h1>
+      <h1 className="min-w-0 break-words text-2xl font-semibold leading-tight text-balance text-ink lg:text-3xl">{title}</h1>
     </header>
   );
 }

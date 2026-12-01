@@ -31,16 +31,16 @@ export function AccountList({
         off from a class today cannot be given that same class again until the next UTC day. {fallbackText} To give different
         classes to different teachers, use Manage section assignments first.
       </p>
-      <ul className="flex flex-col gap-3">
+      <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">
         {accounts.map((account) => {
           const takingOver =
             account.role === "TEACHER" && account.active
               ? incomingTeachers.filter((teacher) => teacher.centerId === account.centerId && teacher.id !== account.id)
               : [];
           return (
-            <li key={account.id} className="rounded-lg border-2 border-zinc-950 p-3">
-              <p className="text-lg font-medium">{account.displayName}</p>
-              <p className="text-base">
+            <li key={account.id} className="min-w-0 rounded-xl border border-ink/15 p-3">
+              <p className="break-words text-lg font-medium">{account.displayName}</p>
+              <p className="break-all text-base">
                 {account.role}
                 {account.email ? ` · ${account.email}` : ""}
                 {account.learnerCode ? ` · ${account.learnerCode}` : ""}

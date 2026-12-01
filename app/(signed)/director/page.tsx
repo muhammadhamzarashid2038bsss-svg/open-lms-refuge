@@ -8,6 +8,9 @@ import { PhoneTools } from "@/components/phone-tools";
 import { PinResetForm } from "@/components/pin-reset-form";
 import { Notice } from "@/components/notice";
 import { Shell } from "@/components/ui";
+import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
+import { WidgetCard } from "@/src/components/ui/widget-card";
+import Link from "next/link";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
 import { listTimetableSections } from "@/lib/data/timetable";
@@ -37,6 +40,33 @@ async function DirectorHome({ searchParams }: { searchParams: Promise<{ notice?:
   const sections = actor ? await listTimetableSections(actor) : [];
   return (
     <Shell title={summary?.name ?? "Center home"} lede="You see this center only.">
+      <WelcomeBanner
+        role="CENTER_DIRECTOR"
+        name={actor?.displayName ?? "Director"}
+        lede={summary ? summary.name : "You see this center only."}
+      />
+      {summary ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <WidgetCard tone="peach" title="Learners">
+            {summary.learnerCount} learner{summary.learnerCount === 1 ? "" : "s"} at this centre.
+          </WidgetCard>
+          <WidgetCard tone="sky" title="Sections">
+            {summary.sectionCount} section{summary.sectionCount === 1 ? "" : "s"}.
+            <Link className="mt-2 flex min-h-12 items-center underline" href="#timetables">
+              Open timetables
+            </Link>
+          </WidgetCard>
+          <WidgetCard tone="butter" title="Centre code">
+            <span className="break-all">{summary.code}</span>
+          </WidgetCard>
+          <WidgetCard tone="mint" title="Check-ins">
+            A person decides what to do with a suggestion.
+            <Link className="mt-2 flex min-h-12 items-center underline" href="/director/check-ins">
+              Open check-ins
+            </Link>
+          </WidgetCard>
+        </div>
+      ) : null}
       <DirectorDashboard
         summary={
           summary

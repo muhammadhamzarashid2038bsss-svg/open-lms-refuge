@@ -3,11 +3,11 @@ import type { ReactNode } from "react";
 export type NoticeTone = "error" | "success" | "warning" | "info" | "waiting";
 
 const toneStyle: Record<NoticeTone, string> = {
-  error: "border-red-900 bg-red-50 text-red-950",
-  success: "border-green-900 bg-green-50 text-green-950",
-  warning: "border-amber-900 bg-amber-50 text-amber-950",
-  info: "border-sky-900 bg-sky-50 text-sky-950",
-  waiting: "border-amber-900 bg-amber-50 text-amber-950",
+  error: "border-rose-accent bg-rose-fill text-rose-ink",
+  success: "border-mint-accent bg-mint-fill text-mint-ink",
+  warning: "border-butter-accent bg-butter-fill text-butter-ink",
+  info: "border-sky-accent bg-sky-fill text-sky-ink",
+  waiting: "border-butter-accent bg-butter-fill text-butter-ink",
 };
 
 const toneLabel: Record<NoticeTone, string> = {
@@ -58,7 +58,7 @@ export function Notice({ tone, children }: { tone: NoticeTone; children: ReactNo
   return (
     <p
       role={tone === "error" ? "alert" : "status"}
-      className={`flex items-start gap-3 rounded-lg border-2 px-3 py-3 text-lg font-medium leading-7 ${toneStyle[tone]}`}
+      className={`flex min-w-0 items-start gap-3 rounded-2xl border px-4 py-2.5 text-base font-medium leading-normal ${toneStyle[tone]}`}
     >
       <span className="mt-0.5 shrink-0">
         <NoticeIcon tone={tone} />

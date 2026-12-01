@@ -8,6 +8,9 @@ import { PinResetForm } from "@/components/pin-reset-form";
 import { ManageSectionAssignments } from "@/components/manage-section-assignments";
 import { Notice } from "@/components/notice";
 import { Shell } from "@/components/ui";
+import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
+import { WidgetCard } from "@/src/components/ui/widget-card";
+import Link from "next/link";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
 import { listReassignmentChoices, listUnstaffedSections } from "@/lib/data/handoff";
@@ -37,6 +40,37 @@ async function AdminHome({ searchParams }: { searchParams: Promise<{ notice?: st
       title="Account management"
       lede="Admins manage accounts. Grades, notes, and handoff packs stay with teachers and the director."
     >
+      <WelcomeBanner
+        role="ADMIN"
+        name={actor?.displayName ?? "Administrator"}
+        lede="Accounts and sections. Grades and notes stay with teachers and the director."
+      />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <WidgetCard tone="teal" title="Accounts">
+          {accounts ? `${accounts.length} account${accounts.length === 1 ? "" : "s"} you can see.` : "Accounts are loading."}
+          <Link className="mt-2 flex min-h-12 items-center underline" href="#accounts">
+            Open accounts
+          </Link>
+        </WidgetCard>
+        <WidgetCard tone="peach" title="Sections">
+          Reassign a section when a teacher leaves.
+          <Link className="mt-2 flex min-h-12 items-center underline" href="#sections">
+            Open sections
+          </Link>
+        </WidgetCard>
+        <WidgetCard tone="sky" title="Audit">
+          Who viewed or changed a record.
+          <Link className="mt-2 flex min-h-12 items-center underline" href="/audit">
+            Open the audit log
+          </Link>
+        </WidgetCard>
+        <WidgetCard tone="mint" title="Export">
+          An aggregate report for a chosen centre.
+          <Link className="mt-2 flex min-h-12 items-center underline" href="/export">
+            Open grant export
+          </Link>
+        </WidgetCard>
+      </div>
       <AdminDashboard
         notice={notice ? <Notice tone="info">{notice}</Notice> : null}
         sections={
