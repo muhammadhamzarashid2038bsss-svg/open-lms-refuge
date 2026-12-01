@@ -9,8 +9,7 @@ import { PinResetForm } from "@/components/pin-reset-form";
 import { Notice } from "@/components/notice";
 import { Shell } from "@/components/ui";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
-import { WidgetCard } from "@/src/components/ui/widget-card";
-import Link from "next/link";
+import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
 import { listTimetableSections } from "@/lib/data/timetable";
@@ -52,18 +51,18 @@ async function DirectorHome({ searchParams }: { searchParams: Promise<{ notice?:
           </WidgetCard>
           <WidgetCard tone="sky" title="Sections">
             {summary.sectionCount} section{summary.sectionCount === 1 ? "" : "s"}.
-            <Link className="mt-2 flex min-h-12 items-center underline" href="#timetables">
+            <WidgetLink tone="sky" href="#timetables">
               Open timetables
-            </Link>
+            </WidgetLink>
           </WidgetCard>
           <WidgetCard tone="butter" title="Centre code">
             <span className="break-all">{summary.code}</span>
           </WidgetCard>
           <WidgetCard tone="mint" title="Check-ins">
             A person decides what to do with a suggestion.
-            <Link className="mt-2 flex min-h-12 items-center underline" href="/director/check-ins">
+            <WidgetLink tone="mint" href="/director/check-ins">
               Open check-ins
-            </Link>
+            </WidgetLink>
           </WidgetCard>
         </div>
       ) : null}

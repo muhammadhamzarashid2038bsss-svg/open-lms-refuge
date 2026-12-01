@@ -32,10 +32,9 @@ describe("course list", () => {
     expect(html).toContain("Numeracy · NUM-1 · 2026 · Semester 2 · 2 sections");
     const links = html.match(/<a\b[^>]*>/g) ?? [];
     expect(links).toHaveLength(4);
-    for (const link of links) {
-      expect(link).toContain("min-h-12");
-      expect(link).toContain("w-full");
-      expect(link).toContain("focus-visible:outline");
-    }
+    const cards = links.filter((link) => link.includes("min-h-11") && link.includes("w-full"));
+    expect(cards).toHaveLength(2);
+    for (const link of cards) expect(link).toContain("focus-visible:outline");
+    expect(links.filter((link) => link.includes("text-sky-700"))).toHaveLength(2);
   });
 });

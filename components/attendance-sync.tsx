@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
 import {
   explainSyncCode,
   readAttendanceSyncSnapshot,
@@ -10,13 +11,38 @@ import {
   type SyncReport,
 } from "@/lib/sync/run";
 import { ATTENDANCE_SAVED_EVENT, ATTENDANCE_SYNC_EVENT, bindAttendanceSync } from "@/lib/sync/trigger";
-import { buttonClass } from "./ui";
 
 function formatWhen(value: string | null): string | null {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function countSentence(waiting: number | null): string {
+  return waiting === null ? "Attendance waiting to send: checking." : `Attendance waiting to send: ${waiting}.`;
+}
+
+/// A quiet queue used to print the count twice. Those two cases are one short line.
+/// A refusal, a retry, or a lost server keeps the longer sentence.
+function syncHeadline(report: SyncReport | null, syncing: boolean, waiting: number | null, rejected: number): string {
+  const lead = syncing
+    ? "Checking the server and sending attendance."
+    : (report?.message ?? "Checking attendance saved on this phone.");
+  const calm =
+    !syncing &&
+    report !== null &&
+    rejected === 0 &&
+    report.retrying === 0 &&
+    (report.status === "waiting" || report.status === "sent");
+  if (calm && waiting === 0) return "All attendance sent · 0 waiting";
+  if (calm && waiting !== null && waiting > 0) return `${waiting} waiting to send`;
+  const text = lead.toLowerCase();
+  const repeats =
+    (waiting === 0 && text.includes("no attendance is waiting to send")) ||
+    (waiting !== null && waiting > 0 && text.includes("waiting to send"));
+  if (repeats) return lead;
+  return `${lead} ${countSentence(waiting)}`;
 }
 
 export function AttendanceSyncPanel({
@@ -35,20 +61,41 @@ export function AttendanceSyncPanel({
   }
   const waiting = report?.waiting ?? null;
   const rejected = report?.rejected ?? 0;
+  const problem = rejected > 0;
+  const waitingSome = Boolean(waiting && waiting > 0);
+  const tone = problem
+    ? "border-rose-accent bg-rose-fill text-rose-ink"
+    : waitingSome
+      ? "border-butter-accent bg-butter-fill text-butter-ink"
+      : "border-mint-accent bg-mint-fill text-mint-ink";
+  const StatusIcon = problem ? CircleAlert : waitingSome ? TriangleAlert : CircleCheck;
+  const headline = syncHeadline(report, syncing, waiting, rejected);
   return (
-    <section aria-busy={syncing} className="flex flex-col gap-3 rounded-lg border-2 border-zinc-950 p-4">
-      <h2 className="text-xl font-semibold">Attendance sync</h2>
-      <p aria-live="polite" className="text-lg leading-7">
-        {syncing ? "Checking the server and sending attendance." : (report?.message ?? "Checking attendance saved on this phone.")}
-      </p>
-      <p className="text-lg leading-7">
-        {waiting === null ? "Attendance waiting to send: checking." : `Attendance waiting to send: ${waiting}.`}
-      </p>
-      {rejected > 0 ? <p className="text-lg leading-7">Attendance refused by the server: {rejected}.</p> : null}
-      {report && report.retrying > 0 ? <p className="text-lg leading-7">Attendance waiting to try again: {report.retrying}.</p> : null}
-      {lastSent ? <p className="text-lg leading-7">Last attendance confirmed by the server: {lastSent}.</p> : null}
+    <section aria-busy={syncing} className={`flex min-w-0 flex-col gap-2 rounded-2xl border px-4 py-2.5 shadow-sm ${tone}`}>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <StatusIcon aria-hidden="true" className="size-5 shrink-0" />
+        <h2 className="sr-only">Attendance sync</h2>
+        <div className="min-w-0 flex-1">
+          <p aria-live="polite" className="max-w-none text-base leading-normal">
+            {headline}
+          </p>
+          {lastSent ? (
+            <p className="max-w-none text-sm leading-normal text-slate-600">Last attendance confirmed by the server: {lastSent}.</p>
+          ) : null}
+        </div>
+        <button
+          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-ink bg-ink px-4 py-2.5 text-base font-medium text-balance text-page focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ink disabled:opacity-60"
+          type="button"
+          onClick={onSync}
+          disabled={syncing}
+        >
+          Sync now
+        </button>
+      </div>
+      {rejected > 0 ? <p className="text-sm leading-normal">Attendance refused by the server: {rejected}.</p> : null}
+      {report && report.retrying > 0 ? <p className="text-sm leading-normal">Attendance waiting to try again: {report.retrying}.</p> : null}
       {codes.size > 0 ? (
-        <ul className="flex flex-col gap-2 text-lg leading-7">
+        <ul className="flex flex-col gap-1 text-sm leading-normal">
           {[...codes.entries()].map(([code, count]) => (
             <li key={code}>
               {count} refused ({code}). {explainSyncCode(code)}
@@ -56,9 +103,6 @@ export function AttendanceSyncPanel({
           ))}
         </ul>
       ) : null}
-      <button className={buttonClass} type="button" onClick={onSync} disabled={syncing}>
-        Sync now
-      </button>
     </section>
   );
 }

@@ -9,8 +9,7 @@ import { ManageSectionAssignments } from "@/components/manage-section-assignment
 import { Notice } from "@/components/notice";
 import { Shell } from "@/components/ui";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
-import { WidgetCard } from "@/src/components/ui/widget-card";
-import Link from "next/link";
+import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
 import { listReassignmentChoices, listUnstaffedSections } from "@/lib/data/handoff";
@@ -48,27 +47,27 @@ async function AdminHome({ searchParams }: { searchParams: Promise<{ notice?: st
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <WidgetCard tone="teal" title="Accounts">
           {accounts ? `${accounts.length} account${accounts.length === 1 ? "" : "s"} you can see.` : "Accounts are loading."}
-          <Link className="mt-2 flex min-h-12 items-center underline" href="#accounts">
+          <WidgetLink tone="teal" href="#accounts">
             Open accounts
-          </Link>
+          </WidgetLink>
         </WidgetCard>
         <WidgetCard tone="peach" title="Sections">
           Reassign a section when a teacher leaves.
-          <Link className="mt-2 flex min-h-12 items-center underline" href="#sections">
+          <WidgetLink tone="peach" href="#sections">
             Open sections
-          </Link>
+          </WidgetLink>
         </WidgetCard>
         <WidgetCard tone="sky" title="Audit">
           Who viewed or changed a record.
-          <Link className="mt-2 flex min-h-12 items-center underline" href="/audit">
+          <WidgetLink tone="sky" href="/audit">
             Open the audit log
-          </Link>
+          </WidgetLink>
         </WidgetCard>
         <WidgetCard tone="mint" title="Export">
           An aggregate report for a chosen centre.
-          <Link className="mt-2 flex min-h-12 items-center underline" href="/export">
+          <WidgetLink tone="mint" href="/export">
             Open grant export
-          </Link>
+          </WidgetLink>
         </WidgetCard>
       </div>
       <AdminDashboard

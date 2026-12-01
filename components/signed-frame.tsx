@@ -29,8 +29,8 @@ export function SignedFrame({
   const pathname = usePathname() ?? "";
   if (/^\/handoff\/[^/]+\/print\/?$/.test(pathname)) return children;
   return (
-    <AppShell role={role} userName={userName} timeZone={timeZone} signOut={<SignOutButton />}>
-      <div className="mb-6 min-w-0">
+    <AppShell role={role} userName={userName} signOut={<SignOutButton />} timeZone={timeZone}>
+      <div className="mb-3 min-w-0">
         <RoleStatus role={role} userId={userId} centerId={centerId} learnerId={learnerId} />
       </div>
       {children}

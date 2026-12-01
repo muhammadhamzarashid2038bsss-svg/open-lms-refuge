@@ -79,7 +79,7 @@ describe("attendance history refresh", () => {
     await flush();
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(runAttendanceSync).toHaveBeenCalledTimes(1);
-    expect(container.textContent).toContain("Attendance waiting to send: 0");
+    expect(container.textContent).toContain("All attendance sent · 0 waiting");
 
     await act(async () => {
       root.render(<AttendanceSync userId="user-1" centerId="center-1" />);
@@ -98,7 +98,7 @@ describe("attendance history refresh", () => {
       window.dispatchEvent(new Event(ATTENDANCE_SAVED_EVENT));
     });
     await flush();
-    expect(container.textContent).toContain("Attendance waiting to send: 1");
+    expect(container.textContent).toContain("1 waiting to send");
     expect(refresh).not.toHaveBeenCalled();
     expect(runAttendanceSync).toHaveBeenCalledTimes(1);
 

@@ -4,8 +4,8 @@ import { PhoneTools } from "@/components/phone-tools";
 import { PinResetForm } from "@/components/pin-reset-form";
 import { TeacherHome } from "@/components/teacher-home";
 import { Shell } from "@/components/ui";
-import { CardAction, WidgetCard } from "@/src/components/ui/widget-card";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
+import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
 
@@ -33,27 +33,27 @@ async function TeacherPageContent() {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <WidgetCard tone="lavender" title="Attendance">
           Mark who came, even when the phone is offline.
-          <CardAction tone="lavender" href="/teacher/attendance">
+          <WidgetLink tone="lavender" href="/teacher/attendance">
             Take attendance
-          </CardAction>
+          </WidgetLink>
         </WidgetCard>
         <WidgetCard tone="sky" title="Gradebook">
           Open a section to record paper marks.
-          <CardAction tone="sky" href="/teacher/gradebook">
+          <WidgetLink tone="sky" href="/teacher/gradebook">
             Open the gradebook
-          </CardAction>
+          </WidgetLink>
         </WidgetCard>
         <WidgetCard tone="peach" title="Conflicts">
           Two phones saved different copies. Both are kept.
-          <CardAction tone="peach" href="/teacher/conflicts">
+          <WidgetLink tone="peach" href="/teacher/conflicts">
             Review conflicts
-          </CardAction>
+          </WidgetLink>
         </WidgetCard>
         <WidgetCard tone="mint" title="Handoff">
           A report is ready when a teacher leaves a section.
-          <CardAction tone="mint" href="/handoff">
+          <WidgetLink tone="mint" href="/handoff">
             Handoff reports
-          </CardAction>
+          </WidgetLink>
         </WidgetCard>
       </div>
       <TeacherHome

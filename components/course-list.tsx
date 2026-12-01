@@ -31,7 +31,7 @@ export function CourseList({ courses }: { courses: CourseLinkItem[] }) {
           {courses.map((course) => (
             <tr key={course.id} className="border-b border-ink/10">
               <td className="min-w-0 break-words px-2 py-3">
-                <Link className={secondaryButtonClass} href={`/courses/${course.id}`}>
+                <Link className="font-medium text-sky-700 underline" href={`/courses/${course.id}`}>
                   {course.title}
                 </Link>
               </td>

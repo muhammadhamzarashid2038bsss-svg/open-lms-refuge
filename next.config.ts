@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // The round "N" sits on top of the page in development. This version allows turning it off.
+  // The round "N" sits on top of the page in development. This version allows
+  // turning that indicator off.
   devIndicators: false,
   // PDFKit loads its standard-font files from disk. Bundling those files has
   // picked the wrong copy, so the Node server requires the package directly.

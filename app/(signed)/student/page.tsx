@@ -1,11 +1,10 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { LearnerHome } from "@/components/learner-home";
 import { PhoneTools } from "@/components/phone-tools";
 import { Shell } from "@/components/ui";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
-import { WidgetCard } from "@/src/components/ui/widget-card";
+import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
 import { listLearnerSections } from "@/lib/data/courses";
@@ -39,15 +38,15 @@ async function StudentHome() {
               {today.ok
                 ? `${today.classes.length} class${today.classes.length === 1 ? "" : "es"} on the timetable.`
                 : today.message}
-              <Link className="mt-2 flex min-h-12 items-center underline" href="#today">
+              <WidgetLink tone="sky" href="#today">
                 Open today&apos;s classes
-              </Link>
+              </WidgetLink>
             </WidgetCard>
             <WidgetCard tone="mint" title="Sections">
               {sections.length} section{sections.length === 1 ? "" : "s"}.
-              <Link className="mt-2 flex min-h-12 items-center underline" href="#sections">
+              <WidgetLink tone="mint" href="#sections">
                 Open your sections
-              </Link>
+              </WidgetLink>
             </WidgetCard>
             <WidgetCard tone="butter" title="Your record">
               {record.attendanceCount} attendance mark{record.attendanceCount === 1 ? "" : "s"}. {record.gradeCount}{" "}
@@ -55,9 +54,9 @@ async function StudentHome() {
             </WidgetCard>
             <WidgetCard tone="lavender" title="Homework">
               Files you can send from this phone.
-              <Link className="mt-2 flex min-h-12 items-center underline" href="/student/homework">
+              <WidgetLink tone="lavender" href="/student/homework">
                 Homework files
-              </Link>
+              </WidgetLink>
             </WidgetCard>
           </div>
           <LearnerHome

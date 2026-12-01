@@ -33,7 +33,11 @@ export function LearnerSignInForm() {
           required
         />
       </label>
-      {state.error ? <Alert variant="error" title="Not signed in">{state.error}</Alert> : null}
+      {state.error ? (
+        <p role="alert" className="text-lg font-medium">
+          {state.error}
+        </p>
+      ) : null}
       <button className={buttonClass} type="submit" disabled={pending}>
         {pending ? "Checking…" : "Sign in"}
       </button>

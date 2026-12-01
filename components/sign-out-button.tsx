@@ -40,7 +40,7 @@ export function SignOutButton() {
         })();
       }}
     >
-      <LogOut aria-hidden="true" className="size-5" />
+      <LogOut aria-hidden="true" className="size-4" />
       Sign out
     </Button>
   );

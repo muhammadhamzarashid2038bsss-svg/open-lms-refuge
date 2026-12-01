@@ -19,7 +19,6 @@ export default async function SignedInLayout({ children }: { children: ReactNode
   // stays httpOnly, and the service worker is not given this value.
   const clock = await readSessionClock();
   if (!clock) redirect("/session/clear");
-  // The sidebar clock uses the centre timetable zone so it matches class times.
   const center = await prisma.center.findUnique({
     where: { id: actor.centerId },
     select: { timezone: true },
