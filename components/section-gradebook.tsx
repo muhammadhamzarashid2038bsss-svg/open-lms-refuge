@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Alert } from "@/src/components/ui/alert";
+import { EmptyState } from "@/src/components/ui/empty-state";
 import Link from "next/link";
 import type { GradebookView } from "@/lib/data/assignments";
 import { listLocalRecords, type LocalRecordMutation } from "@/lib/device/local-records";
@@ -244,7 +245,9 @@ export function SectionGradebook({
       {book.assignments.length === 0 ? (
         <p className="text-lg">This section has no assignment yet. Add one below.</p>
       ) : null}
-      {book.learners.length === 0 ? <p className="text-lg">No learner is enrolled in this section.</p> : null}
+      {book.learners.length === 0 ? (
+        <EmptyState title="No learners">No learner is enrolled in this section.</EmptyState>
+      ) : null}
       {book.assignments.length > 0 && book.learners.length > 0 ? (
         <>
           <p className="text-base leading-6 text-zinc-700">

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { RoleName } from "@/lib/auth/permissions";
 import { roleLabel } from "@/lib/navigation";
+import { Palette } from "lucide-react";
 import {
   Alert,
   AppShell,
@@ -14,6 +15,7 @@ import {
   FormField,
   PageHeader,
   ROLE_TONE,
+  WelcomeBanner,
   WidgetCard,
   type StatusVariant,
   type Tone,
@@ -110,10 +112,17 @@ export function UiKitScreen() {
         </section>
 
         <section className="flex flex-col gap-3">
+          <h2 className="text-xl font-semibold text-ink">Banners</h2>
+          {ROLES.map((item) => (
+            <WelcomeBanner key={item} role={item} name={NAMES[item]} lede="A preview of this role's greeting." />
+          ))}
+        </section>
+
+        <section className="flex flex-col gap-3">
           <h2 className="text-xl font-semibold text-ink">Cards</h2>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {TONES.map((tone) => (
-              <WidgetCard key={tone} tone={tone} title={tone}>
+              <WidgetCard key={tone} tone={tone} title={tone} icon={Palette}>
                 Light fill, a stronger bar, and dark text that stays readable on a bright phone.
               </WidgetCard>
             ))}

@@ -8,4 +8,5 @@ export { fieldClass, FormField } from "./form-field";
 export { PageHeader, type Crumb } from "./page-header";
 export { shellNavigation } from "./nav-config";
 export { ROLE_TONE, STATUS_TONE, toneClasses, type StatusVariant, type Tone } from "./tones";
+export { WelcomeBanner } from "./welcome-banner";
 export { WidgetCard } from "./widget-card";

@@ -8,6 +8,7 @@ import { PhoneTools } from "@/components/phone-tools";
 import { PinResetForm } from "@/components/pin-reset-form";
 import { Notice } from "@/components/notice";
 import { Shell } from "@/components/ui";
+import { BookOpen, HeartHandshake, KeyRound, Users } from "lucide-react";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
 import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
 import { getActor } from "@/lib/auth/actor";
@@ -46,19 +47,19 @@ async function DirectorHome({ searchParams }: { searchParams: Promise<{ notice?:
       />
       {summary ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <WidgetCard tone="peach" title="Learners">
+          <WidgetCard tone="peach" title="Learners" icon={Users}>
             {summary.learnerCount} learner{summary.learnerCount === 1 ? "" : "s"} at this centre.
           </WidgetCard>
-          <WidgetCard tone="sky" title="Sections">
+          <WidgetCard tone="sky" title="Sections" icon={BookOpen}>
             {summary.sectionCount} section{summary.sectionCount === 1 ? "" : "s"}.
             <WidgetLink tone="sky" href="#timetables">
               Open timetables
             </WidgetLink>
           </WidgetCard>
-          <WidgetCard tone="butter" title="Centre code">
+          <WidgetCard tone="butter" title="Centre code" icon={KeyRound}>
             <span className="break-all">{summary.code}</span>
           </WidgetCard>
-          <WidgetCard tone="mint" title="Check-ins">
+          <WidgetCard tone="mint" title="Check-ins" icon={HeartHandshake}>
             A person decides what to do with a suggestion.
             <WidgetLink tone="mint" href="/director/check-ins">
               Open check-ins

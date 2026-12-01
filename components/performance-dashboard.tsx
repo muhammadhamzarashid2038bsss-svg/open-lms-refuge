@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyState } from "@/src/components/ui/empty-state";
 import type { ReactNode } from "react";
 import { TRAJECTORY_RULE, type LearnerPerformance, type SectionPerformance } from "@/lib/lms/dashboard-metrics";
 
@@ -141,7 +142,11 @@ export function SectionPerformanceView({
         ) : null}
       </ReceiptSection>
       <p className={`${readingClass} text-base leading-6`}>{ATTENDANCE_NOTE}</p>
-      {model.learners.length === 0 ? <p className={`${readingClass} text-lg`}>No learner is enrolled in this section.</p> : null}
+      {model.learners.length === 0 ? (
+        <EmptyState className={readingClass} title="No learners">
+          No learner is enrolled in this section.
+        </EmptyState>
+      ) : null}
       {model.learners.length > 0 ? (
         <PerformanceTable
           name="section-learners"

@@ -8,6 +8,7 @@ import { PinResetForm } from "@/components/pin-reset-form";
 import { ManageSectionAssignments } from "@/components/manage-section-assignments";
 import { Notice } from "@/components/notice";
 import { Shell } from "@/components/ui";
+import { BookOpen, Download, ScrollText, Users } from "lucide-react";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
 import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
 import { getActor } from "@/lib/auth/actor";
@@ -45,25 +46,25 @@ async function AdminHome({ searchParams }: { searchParams: Promise<{ notice?: st
         lede="Accounts and sections. Grades and notes stay with teachers and the director."
       />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <WidgetCard tone="teal" title="Accounts">
+        <WidgetCard tone="teal" title="Accounts" icon={Users}>
           {accounts ? `${accounts.length} account${accounts.length === 1 ? "" : "s"} you can see.` : "Accounts are loading."}
           <WidgetLink tone="teal" href="#accounts">
             Open accounts
           </WidgetLink>
         </WidgetCard>
-        <WidgetCard tone="peach" title="Sections">
+        <WidgetCard tone="peach" title="Sections" icon={BookOpen}>
           Reassign a section when a teacher leaves.
           <WidgetLink tone="peach" href="#sections">
             Open sections
           </WidgetLink>
         </WidgetCard>
-        <WidgetCard tone="sky" title="Audit">
+        <WidgetCard tone="sky" title="Audit" icon={ScrollText}>
           Who viewed or changed a record.
           <WidgetLink tone="sky" href="/audit">
             Open the audit log
           </WidgetLink>
         </WidgetCard>
-        <WidgetCard tone="mint" title="Export">
+        <WidgetCard tone="mint" title="Export" icon={Download}>
           An aggregate report for a chosen centre.
           <WidgetLink tone="mint" href="/export">
             Open grant export

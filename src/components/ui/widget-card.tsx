@@ -1,6 +1,6 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, type LucideIcon } from "lucide-react";
 import { toneClasses, type Tone, cx } from "./tones";
 
 /// White text needs a darker fill than the pastel accent. These are the
@@ -33,10 +33,12 @@ export function WidgetLink({ href, tone, children }: { href: string; tone: Tone;
 export function WidgetCard({
   tone,
   title,
+  icon: Icon,
   children,
 }: {
   tone: Tone;
   title?: string;
+  icon?: LucideIcon;
   children: ReactNode;
 }) {
   const colors = toneClasses[tone];
@@ -46,7 +48,12 @@ export function WidgetCard({
   return (
     <section className={cx("min-w-0 overflow-hidden rounded-2xl border border-slate-200 p-4 shadow-sm md:p-5", colors.fill)}>
       <div className="flex min-w-0 flex-col gap-2">
-        {title ? <h2 className={cx("min-w-0 break-words text-xl font-semibold leading-tight text-balance", colors.ink)}>{title}</h2> : null}
+        {title ? (
+          <h2 className={cx("flex min-w-0 items-start gap-2 text-xl font-semibold leading-tight text-balance", colors.ink)}>
+            {Icon ? <Icon aria-hidden="true" className={cx("mt-0.5 size-5 shrink-0", colors.accentText)} /> : null}
+            <span className="min-w-0 break-words">{title}</span>
+          </h2>
+        ) : null}
         <div className={cx("min-w-0 break-words text-base leading-normal text-pretty", colors.ink)}>{text}</div>
       </div>
       {actions.length > 0 ? <div className="flex flex-col items-start">{actions}</div> : null}

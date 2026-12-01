@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyState } from "@/src/components/ui/empty-state";
 import { semesterLabel } from "@/lib/lms/resources";
 import { secondaryButtonClass } from "./ui";
 
@@ -14,7 +15,13 @@ export type CourseLinkItem = {
 /// Each course is one full-width control. A small text link is hard to tap
 /// on a shared phone. The destination and the words stay the ones already loaded.
 export function CourseList({ courses }: { courses: CourseLinkItem[] }) {
-  if (courses.length === 0) return <p className="text-lg">No course is visible to you yet. Create one below.</p>;
+  if (courses.length === 0) {
+    return (
+      <EmptyState title="No courses">
+        No course is visible to you yet. Create one below.
+      </EmptyState>
+    );
+  }
   return (
     <>
       <table className="hidden w-full table-fixed border-collapse text-left text-lg md:table">

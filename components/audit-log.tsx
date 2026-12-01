@@ -1,4 +1,5 @@
 import type { AuditListRow } from "@/lib/data/handoff";
+import { EmptyState } from "@/src/components/ui/empty-state";
 import { buttonClass, labelClass } from "./ui";
 
 const ACTIONS = ["VIEW", "CREATE", "UPDATE", "DEACTIVATE", "EXPORT", "RESOLVE_CONFLICT", "GENERATE_HANDOFF", "UPDATE_RISK_FLAG"];
@@ -94,7 +95,7 @@ export function AuditLogView({
         </button>
       </form>
       {truncated ? <p className="text-lg">Showing the latest 100 matching events.</p> : null}
-      {rows.length === 0 ? <p className="text-lg">No matching events.</p> : null}
+      {rows.length === 0 ? <EmptyState title="No results">No matching events.</EmptyState> : null}
       <table className="hidden w-full table-fixed border-collapse text-left text-base md:table">
         <thead>
           <tr className="border-b border-ink/20">

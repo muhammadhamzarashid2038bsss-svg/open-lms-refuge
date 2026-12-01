@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { LearnerHome } from "@/components/learner-home";
 import { PhoneTools } from "@/components/phone-tools";
 import { Shell } from "@/components/ui";
+import { BookOpen, CalendarDays, FileText, NotebookPen } from "lucide-react";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
 import { Alert } from "@/src/components/ui/alert";
 import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
@@ -35,7 +36,7 @@ async function StudentHome() {
         <>
           <WelcomeBanner role="STUDENT" name={record.displayName} lede="Your classes and files for this centre." />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <WidgetCard tone="sky" title="Today">
+            <WidgetCard tone="sky" title="Today" icon={CalendarDays}>
               {today.ok
                 ? `${today.classes.length} class${today.classes.length === 1 ? "" : "es"} on the timetable.`
                 : today.message}
@@ -43,17 +44,17 @@ async function StudentHome() {
                 Open today&apos;s classes
               </WidgetLink>
             </WidgetCard>
-            <WidgetCard tone="mint" title="Sections">
+            <WidgetCard tone="mint" title="Sections" icon={BookOpen}>
               {sections.length} section{sections.length === 1 ? "" : "s"}.
               <WidgetLink tone="mint" href="#sections">
                 Open your sections
               </WidgetLink>
             </WidgetCard>
-            <WidgetCard tone="butter" title="Your record">
+            <WidgetCard tone="butter" title="Your record" icon={NotebookPen}>
               {record.attendanceCount} attendance mark{record.attendanceCount === 1 ? "" : "s"}. {record.gradeCount}{" "}
               grade{record.gradeCount === 1 ? "" : "s"}. These numbers are not a score.
             </WidgetCard>
-            <WidgetCard tone="lavender" title="Homework">
+            <WidgetCard tone="lavender" title="Homework" icon={FileText}>
               Files you can send from this phone.
               <WidgetLink tone="lavender" href="/student/homework">
                 Homework files
