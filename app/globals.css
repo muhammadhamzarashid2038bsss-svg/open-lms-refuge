@@ -3,6 +3,35 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* Soft off-white. Pure white glares on a cheap phone in the sun.
+     Existing pages still paint their own white until they move into AppShell. */
+  --page: #f5f6fa;
+  --ink: #1e293b;
+  --muted: #64748b;
+  /* Each tone is a light fill, a stronger accent for bars and icons, and a
+     dark text color. The accent alone is too faint for a sentence on the fill,
+     especially butter. */
+  --lavender-fill: #ede9fe;
+  --lavender-accent: #7c3aed;
+  --lavender-ink: #4c1d95;
+  --sky-fill: #e0f2fe;
+  --sky-accent: #0284c7;
+  --sky-ink: #0c4a6e;
+  --mint-fill: #dcfce7;
+  --mint-accent: #16a34a;
+  --mint-ink: #14532d;
+  --peach-fill: #ffedd5;
+  --peach-accent: #ea580c;
+  --peach-ink: #9a3412;
+  --butter-fill: #fef9c3;
+  --butter-accent: #ca8a04;
+  --butter-ink: #713f12;
+  --rose-fill: #ffe4e6;
+  --rose-accent: #e11d48;
+  --rose-ink: #9f1239;
+  --teal-fill: #ccfbf1;
+  --teal-accent: #0d9488;
+  --teal-ink: #115e59;
 }
 
 @theme inline {
@@ -10,6 +39,45 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --color-page: var(--page);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-lavender-fill: var(--lavender-fill);
+  --color-lavender-accent: var(--lavender-accent);
+  --color-lavender-ink: var(--lavender-ink);
+  --color-sky-fill: var(--sky-fill);
+  --color-sky-accent: var(--sky-accent);
+  --color-sky-ink: var(--sky-ink);
+  --color-mint-fill: var(--mint-fill);
+  --color-mint-accent: var(--mint-accent);
+  --color-mint-ink: var(--mint-ink);
+  --color-peach-fill: var(--peach-fill);
+  --color-peach-accent: var(--peach-accent);
+  --color-peach-ink: var(--peach-ink);
+  --color-butter-fill: var(--butter-fill);
+  --color-butter-accent: var(--butter-accent);
+  --color-butter-ink: var(--butter-ink);
+  --color-rose-fill: var(--rose-fill);
+  --color-rose-accent: var(--rose-accent);
+  --color-rose-ink: var(--rose-ink);
+  --color-teal-fill: var(--teal-fill);
+  --color-teal-accent: var(--teal-accent);
+  --color-teal-ink: var(--teal-ink);
+}
+
+/* System fonts only. A web font is another download on prepaid data.
+   This class is for the new shell. The root layout still loads its own font
+   for the pages that have not moved yet. */
+.app-foundation {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  background: var(--page);
+  color: var(--ink);
+}
+
+/* The shared skip target uses a tall offset for the old fixed header.
+   This shell's header is in the page flow, so that offset would leave a gap. */
+.app-foundation #main-content {
+  scroll-margin-top: 0.75rem;
 }
 
 /* Shared phones are often set to a dark system theme. Keep this page white
