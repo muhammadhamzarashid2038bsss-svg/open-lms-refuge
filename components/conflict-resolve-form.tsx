@@ -5,6 +5,7 @@ import { resolveConflictAction, type ConflictFormState } from "@/app/actions/con
 import { readOrCreateLocalDeviceId } from "@/lib/device/local-records";
 import { SKILL_TAG_GUIDANCE } from "@/lib/lms/skill-tags";
 import { SKILL_GAPS } from "@/lib/sync/record-batch";
+import { Alert } from "@/src/components/ui/alert";
 import { buttonClass, inputClass, labelClass } from "./ui";
 
 const initial: ConflictFormState = {};
@@ -122,13 +123,9 @@ export function ConflictResolveForm({
           <p className="text-base">{SKILL_TAG_GUIDANCE}</p>
         </>
       ) : null}
-      {deviceNote ? <p className="text-lg">{deviceNote}</p> : null}
-      {state.error ? (
-        <p role="alert" className="text-lg font-medium">
-          {state.error}
-        </p>
-      ) : null}
-      {state.message ? <p className="text-lg font-medium">{state.message}</p> : null}
+      {deviceNote ? <Alert variant="warning" title="Check this">{deviceNote}</Alert> : null}
+      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.message ? <Alert variant="success" title="Saved">{state.message}</Alert> : null}
       <button className={buttonClass} type="submit" disabled={pending}>
         {pending ? "Saving…" : "Confirm resolution"}
       </button>

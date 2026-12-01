@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { TodayClasses } from "@/components/today-classes";
 import { secondaryButtonClass } from "@/components/ui";
+import { Alert } from "@/src/components/ui/alert";
 import type { TodayResult } from "@/lib/data/timetable";
 import { semesterLabel } from "@/lib/lms/resources";
 
@@ -39,7 +40,7 @@ export function LearnerHome({
           <h2 id="today-heading" className="text-xl font-semibold">
             Today&apos;s classes
           </h2>
-          <p className="text-lg">{today.message}</p>
+          <Alert variant="error" title="Not opened">{today.message}</Alert>
         </section>
       )}
       <section id="sections" data-nav-target="" className="flex flex-col gap-3">

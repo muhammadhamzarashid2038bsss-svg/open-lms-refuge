@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { readDeviceBackup } from "@/lib/device/browser";
 import { addVerifiedPractice, waitingForAccount } from "@/lib/device/phone-access";
 import { decideSignOut } from "@/lib/device/offline-decisions";
+import { Alert } from "@/src/components/ui/alert";
 import { usePhoneSession } from "./phone-session";
 import { ATTENDANCE_SYNC_EVENT } from "@/lib/sync/trigger";
 import { secondaryButtonClass } from "./ui";
@@ -107,11 +108,7 @@ export function PhoneTools({ userId, centerId }: { userId: string; centerId: str
       >
         Save a practice record on this phone
       </button>
-      {problem ? (
-        <p role="alert" className="text-lg font-medium">
-          {problem}
-        </p>
-      ) : null}
+      {problem ? <Alert variant="error" title="This phone">{problem}</Alert> : null}
     </section>
   );
 }

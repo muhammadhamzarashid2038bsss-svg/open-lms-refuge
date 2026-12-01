@@ -20,6 +20,7 @@ export function ConfirmDialog({
   pending = false,
   onConfirm,
   onCancel,
+  form,
 }: {
   open: boolean;
   title: string;
@@ -30,6 +31,9 @@ export function ConfirmDialog({
   pending?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  // When set, the confirm button belongs to that form and sends it.
+  // The dialog itself is drawn outside the form, on top of the page.
+  form?: string;
 }) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -97,14 +101,22 @@ export function ConfirmDialog({
         </h2>
         <div className="break-words text-lg leading-7 text-ink">{children}</div>
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button ref={cancelRef} variant="secondary" className="w-full sm:w-auto" disabled={pending} onClick={onCancel}>
+          <Button
+            ref={cancelRef}
+            variant="ghost"
+            className="w-full focus:outline focus:outline-[3px] focus:outline-offset-[3px] focus:outline-ink sm:w-auto"
+            disabled={pending}
+            onClick={onCancel}
+          >
             {cancelLabel}
           </Button>
           <Button
             variant={danger ? "danger" : "primary"}
             className="w-full sm:w-auto"
             disabled={pending}
-            onClick={onConfirm}
+            type={form ? "submit" : "button"}
+            form={form}
+            onClick={form ? undefined : onConfirm}
           >
             {confirmLabel}
           </Button>

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ExportDownloadForm } from "@/components/export-download-form";
 import { FunderRequirements } from "@/components/funder-requirements";
 import { Shell, buttonClass, inputClass, labelClass } from "@/components/ui";
+import { Alert } from "@/src/components/ui/alert";
 import { getActor } from "@/lib/auth/actor";
 import { homeForRole } from "@/lib/auth/permissions";
 import { resolveExportCenter } from "@/lib/export/center";
@@ -73,7 +74,7 @@ async function ExportScreen({ searchParams }: { searchParams: Promise<ExportQuer
           Back
         </Link>
       </p>
-      {notice ? <p className="text-lg" role="status">{notice}</p> : null}
+      {notice ? <Alert variant="info" title="Note">{notice}</Alert> : null}
       {decision.role === "ADMIN" ? <CenterPicker centers={centers} selectedId={decision.centerId} /> : null}
       <ExportDownloadForm
         centerId={decision.role === "ADMIN" ? decision.centerId : null}

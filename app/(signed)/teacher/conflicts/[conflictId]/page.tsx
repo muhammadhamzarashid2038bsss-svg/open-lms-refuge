@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { ConflictResolveForm } from "@/components/conflict-resolve-form";
 import { Shell } from "@/components/ui";
+import { Alert } from "@/src/components/ui/alert";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
 import { readConflict, type ConflictCopy } from "@/lib/data/conflicts";
@@ -67,7 +68,7 @@ async function ConflictDetail({ params }: { params: Promise<{ conflictId: string
     if (error instanceof Error && error.message === NOTE_VIEW_FAILED) {
       return (
         <Shell title="Conflict" lede="The note was not opened because the view could not be recorded.">
-          <p className="text-lg">{NOTE_VIEW_FAILED}</p>
+          <Alert variant="error" title="Not opened">{NOTE_VIEW_FAILED}</Alert>
         </Shell>
       );
     }

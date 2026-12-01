@@ -9,6 +9,7 @@ import { applyOnlineAccess, childrenVisible } from "@/lib/device/phone-online";
 import { settlePhoneCheck } from "@/lib/device/phone-check";
 import { revokeServerSession } from "@/lib/device/revoke-session";
 import type { RoleName } from "@/lib/auth/permissions";
+import { Alert } from "@/src/components/ui/alert";
 import { PhoneSessionProvider } from "./phone-session";
 
 export type { PhoneSession } from "./phone-session";
@@ -109,15 +110,21 @@ export function DeviceGate({
   }, [authSessionId, centerId, home, mode, userId]);
 
   const session = { userId, centerId, authSessionId };
-  if (problem) return <PhoneMessage>{problem}</PhoneMessage>;
+  if (problem) return <PhoneMessage problem>{problem}</PhoneMessage>;
   if (!ready) return <PhoneMessage>Checking this phone…</PhoneMessage>;
   return <PhoneSessionProvider value={session}>{children}</PhoneSessionProvider>;
 }
 
-function PhoneMessage({ children }: { children: ReactNode }) {
+function PhoneMessage({ children, problem = false }: { children: ReactNode; problem?: boolean }) {
   return (
     <div className="app-foundation flex min-h-dvh items-center justify-center px-4">
-      <p className="max-w-lg break-words text-center text-lg text-ink">{children}</p>
+      {problem ? (
+        <div className="w-full max-w-lg">
+          <Alert variant="error" title="This phone">{children}</Alert>
+        </div>
+      ) : (
+        <p className="max-w-lg break-words text-center text-lg text-ink">{children}</p>
+      )}
     </div>
   );
 }

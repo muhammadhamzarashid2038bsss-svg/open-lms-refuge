@@ -143,27 +143,31 @@ describe("manage section assignments", () => {
       open().click();
     });
     expect(reassignSectionAction).not.toHaveBeenCalled();
-    expect(container.textContent).toContain("Reassign Morning Group (Demo English and Number Sense) from Ada?");
-    expect(document.activeElement).toBe(container.querySelector("[role='group'] p"));
+    const dialog = () => document.querySelector("[role='dialog']");
+    const dialogButton = (label: string) => {
+      const button = [...(dialog()?.querySelectorAll("button") ?? [])].find((item) => item.textContent === label);
+      if (!(button instanceof HTMLButtonElement)) throw new Error(`missing ${label}`);
+      return button;
+    };
+    expect(dialog()?.textContent).toContain("Reassign Morning Group (Demo English and Number Sense) from Ada?");
+    expect(dialog()?.textContent).toContain("This prepares a handoff. The teachers you chose stay selected.");
+    expect(document.activeElement).toBe(dialogButton("Cancel"));
     expect(incoming.value).toBe("cy");
 
-    const cancel = [...container.querySelectorAll("button")].find((item) => item.textContent === "Cancel");
-    if (!(cancel instanceof HTMLButtonElement)) throw new Error("missing Cancel");
     await act(async () => {
-      cancel.click();
+      dialogButton("Cancel").click();
     });
     expect(reassignSectionAction).not.toHaveBeenCalled();
-    expect(container.textContent).not.toContain("prepares a handoff");
+    expect(document.body.textContent).not.toContain("prepares a handoff");
     expect(document.activeElement).toBe(open());
     expect(container.querySelector("select[name='incomingTeacherId']")).toHaveProperty("value", "cy");
 
     await act(async () => {
       open().click();
     });
-    const group = container.querySelector("[role='group']");
-    if (!(group instanceof HTMLElement)) throw new Error("missing confirmation");
+    if (!(dialog() instanceof HTMLElement)) throw new Error("missing confirmation");
     await act(async () => {
-      group.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
     expect(reassignSectionAction).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(open());
@@ -172,8 +176,7 @@ describe("manage section assignments", () => {
     await act(async () => {
       open().click();
     });
-    const confirm = container.querySelector("button[type='submit']");
-    if (!(confirm instanceof HTMLButtonElement)) throw new Error("missing confirm");
+    const confirm = dialogButton("Reassign section");
     await act(async () => {
       confirm.click();
       confirm.click();

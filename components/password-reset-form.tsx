@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { resetPasswordAction, type FormState } from "@/app/actions/accounts";
+import { Alert } from "@/src/components/ui/alert";
 import { buttonClass, inputClass, labelClass } from "./ui";
 
 const initial: FormState = {};
@@ -27,12 +28,8 @@ export function PasswordResetForm() {
         New password again
         <input className={inputClass} name="confirm" type="password" minLength={8} required />
       </label>
-      {state.error ? (
-        <p role="alert" className="text-lg font-medium">
-          {state.error}
-        </p>
-      ) : null}
-      {state.message ? <p className="text-lg font-medium">{state.message}</p> : null}
+      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.message ? <Alert variant="success" title="Saved">{state.message}</Alert> : null}
       <button className={buttonClass} type="submit" disabled={pending}>
         {pending ? "Saving…" : "Save the new password"}
       </button>

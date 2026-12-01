@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AttendanceSheetView } from "@/components/attendance-sheet";
+import { Alert } from "@/src/components/ui/alert";
 import {
   applyLocalEvents,
   newLocalEventId,
@@ -205,7 +206,7 @@ export function AttendanceKiosk({
           }}
         />
       ) : (
-        <p className="text-lg">Checking marks saved on this phone…</p>
+        <Alert variant="info" title="Checking">Checking marks saved on this phone…</Alert>
       )}
       {lines.length > 0 ? (
         <section aria-labelledby="phone-attendance-heading" className="flex flex-col gap-3">

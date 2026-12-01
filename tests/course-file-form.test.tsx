@@ -126,8 +126,9 @@ describe("course material form", () => {
     });
     expect(deleteResourceAction).not.toHaveBeenCalled();
     expect(container.textContent).toContain("Duplicate alphabet PDF");
-    expect(container.textContent).toContain("no longer be able to open this material");
-    const confirm = container.querySelector("button[type='submit']");
+    const opened = document.querySelector("[role='dialog']");
+    expect(opened?.textContent).toContain("no longer be able to open this material");
+    const confirm = [...(opened?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Remove");
     if (!(confirm instanceof HTMLButtonElement)) throw new Error("missing confirm button");
     await act(async () => {
       confirm.click();
@@ -137,7 +138,7 @@ describe("course material form", () => {
     expect(container.textContent).toContain(linkedMessage);
     expect(container.textContent).toContain("Duplicate alphabet PDF");
     expect(container.querySelector("[role='alert']")).not.toBeNull();
-    const group = container.querySelector("[role='group']");
+    const group = document.querySelector("[role='dialog']");
     expect(group).not.toBeNull();
     expect(group?.contains(document.activeElement)).toBe(true);
   });
@@ -171,14 +172,14 @@ describe("course material form", () => {
     await act(async () => {
       open.click();
     });
-    const cancel = Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Cancel");
+    const cancel = Array.from(document.querySelectorAll("[role='dialog'] button")).find((item) => item.textContent === "Cancel");
     if (!(cancel instanceof HTMLButtonElement)) throw new Error("missing Cancel button");
     await act(async () => {
       cancel.click();
     });
     expect(deleteResourceAction).not.toHaveBeenCalled();
     expect(container.textContent).toContain("Duplicate alphabet PDF");
-    expect(container.textContent).not.toContain("no longer be able to open this material");
+    expect(document.body.textContent).not.toContain("no longer be able to open this material");
     expect(container.querySelector("button[type='submit']")).toBeNull();
   });
 
@@ -209,19 +210,19 @@ describe("course material form", () => {
     return open;
   }
 
-  function question() {
-    const node = container.querySelector("[role='group'] p");
-    if (!(node instanceof HTMLParagraphElement)) throw new Error("missing confirmation question");
+  function cancelButton() {
+    const node = Array.from(document.querySelectorAll("[role='dialog'] button")).find((item) => item.textContent === "Cancel");
+    if (!(node instanceof HTMLButtonElement)) throw new Error("missing Cancel");
     return node;
   }
 
-  it("moves focus to the confirmation question", async () => {
+  it("moves focus to Cancel first", async () => {
     await renderRemoval();
     const open = openerButton();
     await act(async () => {
       open.click();
     });
-    expect(document.activeElement).toBe(question());
+    expect(document.activeElement).toBe(cancelButton());
     expect(deleteResourceAction).not.toHaveBeenCalled();
   });
 
@@ -230,12 +231,11 @@ describe("course material form", () => {
     await act(async () => {
       openerButton().click();
     });
-    const cancel = Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Cancel");
-    if (!(cancel instanceof HTMLButtonElement)) throw new Error("missing Cancel button");
+    const cancel = cancelButton();
     await act(async () => {
       cancel.click();
     });
-    expect(container.textContent).not.toContain("no longer be able to open this material");
+    expect(document.body.textContent).not.toContain("no longer be able to open this material");
     expect(document.activeElement).toBe(openerButton());
     expect(deleteResourceAction).not.toHaveBeenCalled();
   });
@@ -245,13 +245,13 @@ describe("course material form", () => {
     await act(async () => {
       openerButton().click();
     });
-    const group = container.querySelector("[role='group']");
+    const group = document.querySelector("[role='dialog']");
     if (!(group instanceof HTMLElement)) throw new Error("missing confirmation");
     await act(async () => {
-      group.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      group.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
-    expect(container.textContent).not.toContain("no longer be able to open this material");
+    expect(document.body.textContent).not.toContain("no longer be able to open this material");
     expect(document.activeElement).toBe(openerButton());
     expect(deleteResourceAction).not.toHaveBeenCalled();
   });
@@ -292,7 +292,7 @@ describe("course material form", () => {
     await act(async () => {
       open.click();
     });
-    const confirm = container.querySelector("button[type='submit']");
+    const confirm = Array.from(document.querySelectorAll("[role='dialog'] button")).find((item) => item.textContent === "Remove");
     if (!(confirm instanceof HTMLButtonElement)) throw new Error("missing confirm button");
     await act(async () => {
       confirm.click();

@@ -1,4 +1,5 @@
 import { Check } from "lucide-react";
+import { Alert } from "@/src/components/ui/alert";
 import { Badge } from "@/src/components/ui/badge";
 import {
   ABSENCE_REASONS,
@@ -160,11 +161,7 @@ export function AttendanceSheetView({
         >
           {saving ? "Saving…" : "Save attendance"}
         </button>
-        {message ? (
-          <p role="alert" className="text-sm font-medium">
-            {message}
-          </p>
-        ) : null}
+        {message ? <Alert variant="error" title="Not saved">{message}</Alert> : null}
       </div>
     </div>
   );

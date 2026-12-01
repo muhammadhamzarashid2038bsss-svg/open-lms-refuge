@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { createSkillTagAction, setSkillTagActiveAction, type SkillTagFormState } from "@/app/actions/skill-tags";
 import { SKILL_TAG_GUIDANCE } from "@/lib/lms/skill-tags";
+import { Alert } from "@/src/components/ui/alert";
 import { buttonClass, inputClass, labelClass, secondaryButtonClass } from "./ui";
 
 const initial: SkillTagFormState = {};
@@ -16,8 +17,8 @@ function TagSwitch({ tagId, active }: { tagId: string; active: boolean }) {
       <button className={secondaryButtonClass} type="submit" disabled={pending}>
         {pending ? "Saving…" : active ? "Turn off for new notes" : "Turn on for new notes"}
       </button>
-      {state.error ? <p role="alert" className="text-lg font-medium">{state.error}</p> : null}
-      {state.message ? <p className="text-lg font-medium">{state.message}</p> : null}
+      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.message ? <Alert variant="success" title="Saved">{state.message}</Alert> : null}
     </form>
   );
 }
@@ -35,8 +36,8 @@ export function SkillTagManager({ tags }: { tags: { id: string; name: string; ac
         <button className={buttonClass} type="submit" disabled={pending}>
           {pending ? "Saving…" : "Add skill tag"}
         </button>
-        {state.error ? <p role="alert" className="text-lg font-medium">{state.error}</p> : null}
-        {state.message ? <p className="text-lg font-medium">{state.message}</p> : null}
+        {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+        {state.message ? <Alert variant="success" title="Saved">{state.message}</Alert> : null}
       </form>
       <ul className="flex flex-col gap-4">
         {tags.map((tag) => (

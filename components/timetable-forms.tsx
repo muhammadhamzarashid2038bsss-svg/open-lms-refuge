@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { createTimetableAction, updateTimetableAction } from "@/app/actions/timetable";
 import type { FormState } from "@/app/actions/courses";
 import { DELIVERY_MODES, WEEKDAYS, deliveryLabel, weekdayLabel } from "@/lib/lms/timetable";
+import { Alert } from "@/src/components/ui/alert";
 import { buttonClass, inputClass, labelClass, secondaryButtonClass } from "./ui";
 
 const initial: FormState = {};
@@ -127,11 +128,7 @@ export function AddSessionForm({
       <input type="hidden" name="sectionId" value={sectionId} />
       <input type="hidden" name="weekOf" value={weekOf} />
       <SessionFields deliveryMode={deliveryMode} resources={resources} onMode={setDeliveryMode} />
-      {state.error ? (
-        <p role="alert" className="text-lg font-medium">
-          {state.error}
-        </p>
-      ) : null}
+      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
       <button className={buttonClass} type="submit" disabled={pending}>
         {pending ? "Saving…" : "Add class"}
       </button>
@@ -181,11 +178,7 @@ export function EditSessionForm({
           resources={resources}
           onMode={setDeliveryMode}
         />
-        {state.error ? (
-          <p role="alert" className="text-lg font-medium">
-            {state.error}
-          </p>
-        ) : null}
+        {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
         <button className={buttonClass} type="submit" name="intent" value="save" disabled={pending}>
           {pending ? "Saving…" : "Save changes"}
         </button>

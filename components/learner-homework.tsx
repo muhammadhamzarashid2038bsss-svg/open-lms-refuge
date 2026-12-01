@@ -10,6 +10,8 @@ import { browserFileUploader, sendPendingSubmissions, type UploadProgress } from
 import { HOMEWORK_QUEUE_EVENT } from "@/lib/device/homework-pending";
 import { fileStatusLabel } from "@/lib/lms/gradebook";
 import { formatFileSize, prepareStoredFile } from "@/lib/lms/photo-prepare";
+import { Alert } from "@/src/components/ui/alert";
+import { ConfirmDialog } from "@/src/components/ui/confirm-dialog";
 import { buttonClass } from "./ui";
 
 type Notice = { tone: "ok" | "error"; text: string };
@@ -83,14 +85,8 @@ const compactRemoveClass =
 
 function PendingFileRow({ file, busy, onRemove }: { file: FileQueueRecord; busy: boolean; onRemove: (file: FileQueueRecord) => void }) {
   const [confirming, setConfirming] = useState(false);
-  const questionRef = useRef<HTMLParagraphElement>(null);
   const openerRef = useRef<HTMLButtonElement>(null);
   const returnFocusToOpener = useRef(false);
-  const questionId = `remove-${file.clientSubmissionId}`;
-
-  useEffect(() => {
-    if (confirming) questionRef.current?.focus();
-  }, [confirming]);
 
   useEffect(() => {
     if (confirming || !returnFocusToOpener.current) return;
@@ -122,35 +118,17 @@ function PendingFileRow({ file, busy, onRemove }: { file: FileQueueRecord; busy:
           </button>
         ) : null}
       </div>
-      {confirming ? (
-        <div
-          role="group"
-          aria-labelledby={questionId}
-          className="flex flex-col gap-2 rounded-lg border-2 border-zinc-950 p-3"
-          onKeyDown={(event) => {
-            if (event.key !== "Escape") return;
-            event.stopPropagation();
-            cancel();
-          }}
-        >
-          <p
-            id={questionId}
-            ref={questionRef}
-            tabIndex={-1}
-            className="text-lg font-medium focus:outline focus:outline-[3px] focus:outline-offset-[3px] focus:outline-zinc-950"
-          >
-            Remove this file from this phone? It will not be sent.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button className={compactRemoveClass} type="button" disabled={busy} onClick={cancel}>
-              Cancel
-            </button>
-            <button className={compactRemoveClass} type="button" disabled={busy} aria-label={`Remove ${file.displayFilename}`} onClick={() => onRemove(file)}>
-              Remove file
-            </button>
-          </div>
-        </div>
-      ) : null}
+      <ConfirmDialog
+        open={confirming}
+        title="Remove this file from this phone?"
+        confirmLabel="Remove file"
+        danger
+        pending={busy}
+        onCancel={cancel}
+        onConfirm={() => onRemove(file)}
+      >
+        It will not be sent.
+      </ConfirmDialog>
     </div>
   );
 }
@@ -355,11 +333,11 @@ export function LearnerHomework({
           const activeUpload = activeUploadAssignment(files);
           const sendingThis = Boolean(progress && progress.total > 0 && activeUpload === assignment.id);
           const notice = result ? (
-            <p role={result.tone === "error" ? "alert" : "status"} className="text-lg font-medium">
+            <Alert variant={result.tone === "error" ? "error" : "success"} title={result.tone === "error" ? "Not saved" : "Saved"}>
               {result.text}
-            </p>
+            </Alert>
           ) : pending?.lastError ? (
-            <p className="text-lg font-medium">{pending.lastError}</p>
+            <Alert variant="error" title="Not saved">{pending.lastError}</Alert>
           ) : null;
           return (
             <li key={assignment.id} className="flex flex-col gap-4 border-t-2 border-zinc-950 pt-4">

@@ -158,7 +158,9 @@ export function UiKitScreen() {
           setNoted("The switch-off question closed. No account was changed.");
         }}
       >
-        They cannot sign in, and an open session is closed. Their records stay. This preview does not change an account.
+        They cannot sign in, and an open session is closed. Their records stay. That person receives one handoff report
+        for each class and is added to those classes so they can open it. Their old class assignments are closed and
+        are not opened again if the account is switched back on. This preview does not change an account.
       </ConfirmDialog>
       <ConfirmDialog
         open={askSignOut}

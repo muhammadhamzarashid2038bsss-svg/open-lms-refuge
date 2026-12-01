@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { createAssignmentAction, type FormState } from "@/app/actions/assignments";
 import { CREATABLE_ASSIGNMENT_KINDS, assignmentKindLabel, assignmentKindNote } from "@/lib/lms/gradebook";
+import { Alert } from "@/src/components/ui/alert";
 import { buttonClass, inputClass, labelClass } from "./ui";
 
 const initial: FormState = {};
@@ -39,11 +40,7 @@ export function CreateAssignmentForm({ sectionId }: { sectionId: string }) {
         Maximum mark
         <input className={inputClass} name="maxPoints" inputMode="decimal" required placeholder="20" />
       </label>
-      {state.error ? (
-        <p role="alert" className="text-lg font-medium">
-          {state.error}
-        </p>
-      ) : null}
+      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
       <button className={buttonClass} type="submit" disabled={pending}>
         {pending ? "Saving…" : "Add assignment"}
       </button>

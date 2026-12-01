@@ -4,6 +4,7 @@ import { LearnerHome } from "@/components/learner-home";
 import { PhoneTools } from "@/components/phone-tools";
 import { Shell } from "@/components/ui";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
+import { Alert } from "@/src/components/ui/alert";
 import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
@@ -68,7 +69,7 @@ async function StudentHome() {
           />
         </>
       ) : (
-        <p className="break-words text-lg">Your learner record could not be opened.</p>
+        <Alert variant="error" title="Not opened">Your learner record could not be opened.</Alert>
       )}
       {actor ? <PhoneTools userId={actor.id} centerId={actor.centerId} /> : null}
     </Shell>

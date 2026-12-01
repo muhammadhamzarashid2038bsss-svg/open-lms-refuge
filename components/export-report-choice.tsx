@@ -63,16 +63,7 @@ export function ExportReportChoice({
       </fieldset>
       {learnerLevel ? (
         <>
-          {confirmationError ? (
-            <p className="text-lg font-medium" id="learner-level-error" role="alert">
-              {confirmationError}
-            </p>
-          ) : null}
-          <LearnerLevelNotice
-            warning={warning}
-            confirmationLabel={confirmationLabel}
-            describedBy={confirmationError ? "learner-level-error" : undefined}
-          />
+          <LearnerLevelNotice warning={warning} confirmationLabel={confirmationLabel} error={confirmationError} />
           {requirements.length === 1 ? (
             <input type="hidden" name="requirementId" value={requirements[0]?.id ?? ""} />
           ) : (

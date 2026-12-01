@@ -72,7 +72,7 @@ export function DeviceReleaseScreen() {
   if (problem) {
     return (
       <GuestFrame title="Checking this phone">
-        <p className="text-lg">{problem}</p>
+        <Alert variant="error" title="This phone">{problem}</Alert>
       </GuestFrame>
     );
   }

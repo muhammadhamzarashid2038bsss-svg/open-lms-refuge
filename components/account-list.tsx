@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { setActiveAction } from "@/app/actions/accounts";
 import type { AccountView } from "@/lib/data/records";
+import { ConfirmDialog } from "@/src/components/ui/confirm-dialog";
 import { labelClass, secondaryButtonClass } from "./ui";
 
 export function AccountList({
@@ -74,19 +75,11 @@ function AccountSwitchForm({
   const switchingOff = account.active;
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
-  const cancelRef = useRef<HTMLButtonElement>(null);
   const openerRef = useRef<HTMLButtonElement | null>(null);
   const returnFocusToOpener = useRef(false);
   // A second tap can arrive before the button is disabled. This blocks that
   // extra submit without changing who may switch an account off.
   const submitLock = useRef(false);
-  const questionId = `switch-off-${account.id}`;
-
-  useEffect(() => {
-    // Focus lands on Cancel, not the question. The question stays ordinary
-    // text, and the button already shows the keyboard ring.
-    if (confirming) cancelRef.current?.focus();
-  }, [confirming]);
 
   useEffect(() => {
     if (confirming || !returnFocusToOpener.current) return;
@@ -113,7 +106,8 @@ function AccountSwitchForm({
   }
 
   return (
-    <form action={setActiveAction} className="mt-3 flex flex-col gap-3" onSubmit={onSubmit}>
+    <>
+    <form id={`account-active-${account.id}`} action={setActiveAction} className="mt-3 flex flex-col gap-3" onSubmit={onSubmit}>
       <input type="hidden" name="userId" value={account.id} />
       <input type="hidden" name="active" value={account.active ? "false" : "true"} />
       {account.role === "TEACHER" && account.active ? (
@@ -136,45 +130,32 @@ function AccountSwitchForm({
       {account.role === "TEACHER" && account.active && takingOver.length === 0 ? (
         <p className="text-base leading-6">{emptyTeacherText}</p>
       ) : null}
-      {switchingOff && confirming ? (
-        <div
-          role="group"
-          aria-labelledby={questionId}
-          className="flex flex-col gap-2 rounded-lg border-2 border-zinc-950 p-3"
-          onKeyDown={(event) => {
-            if (event.key !== "Escape") return;
-            // One Escape should only close this question. The page menu also
-            // listens for Escape, and a shared phone has one keyboard focus.
-            event.stopPropagation();
-            cancel();
-          }}
-        >
-          <p id={questionId} className="text-lg leading-7">
-            Switch off {account.displayName}? They cannot sign in, and an open session is closed. Their records stay.
-          </p>
-          <button
-            ref={cancelRef}
-            className={`${secondaryButtonClass} focus:outline focus:outline-[3px] focus:outline-offset-[3px] focus:outline-zinc-950`}
-            type="button"
-            disabled={pending}
-            onClick={cancel}
-          >
-            Cancel
-          </button>
-          <button className={secondaryButtonClass} type="submit" disabled={pending}>
-            {pending ? "Switching off…" : "Switch off"}
-          </button>
-        </div>
-      ) : (
-        <button
-          ref={switchingOff ? openerRef : undefined}
-          className={secondaryButtonClass}
-          type={switchingOff ? "button" : "submit"}
-          onClick={switchingOff ? () => setConfirming(true) : undefined}
-        >
-          {account.active ? "Switch off" : "Switch on"}
-        </button>
-      )}
+      <button
+        ref={switchingOff ? openerRef : undefined}
+        className={secondaryButtonClass}
+        type={switchingOff ? "button" : "submit"}
+        onClick={switchingOff ? () => setConfirming(true) : undefined}
+      >
+        {account.active ? "Switch off" : "Switch on"}
+      </button>
     </form>
+    {switchingOff ? (
+      <ConfirmDialog
+        open={confirming}
+        title={`Switch off ${account.displayName}?`}
+        confirmLabel={pending ? "Switching off…" : "Switch off"}
+        danger
+        pending={pending}
+        form={`account-active-${account.id}`}
+        onCancel={cancel}
+        onConfirm={() => undefined}
+      >
+        They cannot sign in, and an open session is closed. Their records stay.
+        {account.role === "TEACHER"
+          ? " That person receives one handoff report for each class and is added to those classes so they can open it. Their old class assignments are closed and are not opened again if the account is switched back on."
+          : null}
+      </ConfirmDialog>
+    ) : null}
+    </>
   );
 }
