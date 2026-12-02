@@ -293,6 +293,10 @@ model Center {
   learnerProfiles  LearnerProfile[]
   devices          Device[]
   courses          Course[]
+  /// Learner groups at this centre. A group is not a course.
+  /// centerId on Section is filled from the parent course during the expand
+  /// stage, while courseId is still present.
+  sections         Section[]
   riskFlags        RiskFlag[]
   riskScoringRuns  RiskScoringRun[]
   auditLogs        AuditLog[]
@@ -390,6 +394,7 @@ model User {
   learnerProfile          LearnerProfile?
   registeredDevices       Device[]                 @relation("DeviceRegisteredBy")
   sectionAssignments      SectionTeacher[]
+  offeringAssignments     OfferingTeacher[]
   resourcesCreated        Resource[]
   assignmentsCreated      Assignment[]
   attendanceRecorded      AttendanceRecord[]       @relation("AttendanceRecordedBy")
@@ -510,6 +515,7 @@ model Course {
   updatedAt      DateTime @updatedAt
 
   sections  Section[]
+  offerings CourseOffering[]
   resources Resource[]
 
   @@unique([centerId, code, academicYear, semester])
@@ -519,13 +525,22 @@ model Course {
 
 model Section {
   id        String   @id @default(uuid()) @db.Uuid
+  /// Still required in this expand stage. The current app creates a section
+  /// under one course. A later stage removes this once every screen reads
+  /// CourseOffering instead.
   courseId  String   @db.Uuid
   course    Course   @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  /// The centre that owns this learner group. The database trigger copies it
+  /// from the parent course when an older writer omits it, and rejects a
+  /// mismatch. There is no SQL default expression: another table supplies it.
+  centerId  String   @default(dbgenerated()) @db.Uuid
+  center    Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
   name      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   teachers        SectionTeacher[]
+  offerings       CourseOffering[]
   enrollments     Enrollment[]
   resources       Resource[]
   sessions        ClassSession[]
@@ -534,7 +549,66 @@ model Section {
   handoffReports  HandoffReport[]
 
   @@unique([courseId, name])
+  @@index([centerId])
   @@map("sections")
+}
+
+/// One course taught to one learner group. Teachers are assigned here, not to
+/// the whole group. Year and semester stay on Course. This expand stage creates
+/// one active offering per existing section, using that section's current course.
+/// It does not invent extra subjects.
+model CourseOffering {
+  id        String   @id @default(uuid()) @db.Uuid
+  sectionId String   @db.Uuid
+  section   Section  @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  courseId  String   @db.Uuid
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  /// A director or administrator can retire an offering without deleting its
+  /// meetings, marks, or notes. Backfilled rows are active.
+  active    Boolean  @default(true)
+  /// Compatibility key for this transition. For a backfilled row it is the
+  /// section UUID the phones and sync payloads already store. Empty when a
+  /// later offering is added for another course. It is not a second section.
+  legacySectionId String? @unique @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  teachers       OfferingTeacher[]
+  sessions       ClassSession[]
+  assignments    Assignment[]
+  progressNotes  ProgressNote[]
+  handoffReports HandoffReport[]
+  resources      Resource[]
+
+  @@unique([sectionId, courseId])
+  @@index([courseId])
+  @@index([sectionId, active])
+  @@map("course_offerings")
+}
+
+/// A teacher's time on one offering. The fields match SectionTeacher.
+/// Several teachers may be open at once. Nothing here picks a primary teacher.
+/// endsOn is empty while the assignment is still open. accessClosed is set
+/// only when that teacher's account is switched off.
+model OfferingTeacher {
+  id           String    @id @default(uuid()) @db.Uuid
+  offeringId   String    @db.Uuid
+  offering     CourseOffering @relation(fields: [offeringId], references: [id], onDelete: Restrict)
+  teacherId    String    @db.Uuid
+  teacher      User      @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  startsOn     DateTime  @db.Date
+  /// Last day included. Empty while the assignment is still open.
+  endsOn       DateTime? @db.Date
+  /// Set only when the teacher account is switched off. A normal end date
+  /// leaves this false. Switching the account back on does not clear it.
+  accessClosed Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([offeringId, teacherId, startsOn])
+  @@index([teacherId, endsOn])
+  @@index([offeringId, endsOn])
+  @@map("offering_teachers")
 }
 
 model Enrollment {
@@ -591,6 +665,10 @@ model Resource {
   /// Empty means the whole course. Set means one section only.
   sectionId    String?      @db.Uuid
   section      Section?     @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  /// Empty on a course-wide resource, so every offering of that course can
+  /// still use it. Set only when the resource was already limited to one section.
+  offeringId   String?      @db.Uuid
+  offering     CourseOffering? @relation(fields: [offeringId], references: [id], onDelete: Restrict)
   createdById  String       @db.Uuid
   createdBy    User         @relation(fields: [createdById], references: [id], onDelete: Restrict)
   title        String
@@ -610,6 +688,7 @@ model Resource {
 
   @@index([courseId])
   @@index([sectionId])
+  @@index([offeringId])
   @@map("resources")
 }
 
@@ -621,6 +700,11 @@ model ClassSession {
   id               String        @id @default(uuid()) @db.Uuid
   sectionId        String        @db.Uuid
   section          Section       @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  /// The subject this meeting belongs to. Nullable in this expand stage so the
+  /// current timetable writer still inserts a row. A trigger fills it when the
+  /// section has exactly one offering, and refuses the save when several match.
+  offeringId       String?       @db.Uuid
+  offering         CourseOffering? @relation(fields: [offeringId], references: [id], onDelete: Restrict)
   title            String
   startsAt         DateTime
   endsAt           DateTime
@@ -639,6 +723,7 @@ model ClassSession {
   lessonProgress    LessonProgress[]
 
   @@index([sectionId, startsAt])
+  @@index([offeringId])
   @@map("class_sessions")
 }
 
@@ -692,6 +777,9 @@ model Assignment {
   id          String         @id @default(uuid()) @db.Uuid
   sectionId   String         @db.Uuid
   section     Section        @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  /// Same expand rule as ClassSession.offeringId. Existing rows are backfilled.
+  offeringId  String?        @db.Uuid
+  offering    CourseOffering? @relation(fields: [offeringId], references: [id], onDelete: Restrict)
   title       String
   /// PAPER is a mark with no file. DIGITAL is a file graded later.
   /// BOTH is a paper mark plus a later file. IN_CLASS_EXAM is an existing
@@ -708,6 +796,7 @@ model Assignment {
   submissions  Submission[]
 
   @@index([sectionId, dueAt])
+  @@index([offeringId])
   @@map("assignments")
 }
 
@@ -854,6 +943,9 @@ model ProgressNote {
   learner          LearnerProfile @relation(fields: [learnerId], references: [id], onDelete: Restrict)
   sectionId        String         @db.Uuid
   section          Section        @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  /// Same expand rule as ClassSession.offeringId. Existing notes keep their text.
+  offeringId       String?        @db.Uuid
+  offering         CourseOffering? @relation(fields: [offeringId], references: [id], onDelete: Restrict)
   authorId         String         @db.Uuid
   author           User           @relation("ProgressNoteAuthor", fields: [authorId], references: [id], onDelete: Restrict)
   /// Academic progress only. Do not record legal status, addresses, or family circumstances.
@@ -883,6 +975,7 @@ model ProgressNote {
 
   @@index([learnerId, sectionId])
   @@index([sectionId])
+  @@index([offeringId])
   @@index([deviceId])
   @@index([customSkillTagId])
   @@map("progress_notes")
@@ -933,6 +1026,10 @@ model HandoffReport {
   id                 String        @id @default(uuid()) @db.Uuid
   sectionId          String        @db.Uuid
   section            Section       @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  /// The offering this pack belongs to. Snapshot text is not rewritten.
+  /// Nullable in this expand stage. Existing packs are backfilled.
+  offeringId         String?       @db.Uuid
+  offering           CourseOffering? @relation(fields: [offeringId], references: [id], onDelete: Restrict)
   outgoingTeacherId  String        @db.Uuid
   outgoingTeacher    User          @relation("HandoffOutgoing", fields: [outgoingTeacherId], references: [id], onDelete: Restrict)
   incomingTeacherId  String?       @db.Uuid
@@ -959,6 +1056,7 @@ model HandoffReport {
   @@unique([sectionId, reason, sourceKey])
   @@index([assignedToId, status])
   @@index([sectionId, generatedAt])
+  @@index([offeringId])
   @@map("handoff_reports")
 }
 
