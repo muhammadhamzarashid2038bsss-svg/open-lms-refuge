@@ -1,12 +1,14 @@
 import { Prisma, type ResourceType, type Semester } from "../../generated/prisma/client";
 import { prisma } from "../db";
 import {
+  canBrowseCourses,
   canManageCourse,
   canManageResource,
   canReadResource,
   canReadSection,
   type Actor,
 } from "../auth/permissions";
+import { OFFERING_INACTIVE, resolveSectionOffering, resourceReadFilter } from "../auth/offering-access";
 import { countDownloadableResources, validateResourcePayload, type ResourceTypeName } from "../lms/resources";
 import { formatShortDate, localDateOfInstant } from "../lms/timetable";
 import { isCourseResourceKey } from "../storage/course-file-rules";
@@ -82,39 +84,27 @@ const resourceSelect = {
   storageKey: true,
   bodyText: true,
   sectionId: true,
+  offeringId: true,
   section: { select: { name: true } },
 } as const;
 
-// A whole-course resource has no section. The section relation omits those rows,
-// so learners would never see a sheet meant for every group in the course.
-function resourcesForSection(sectionId: string) {
-  return {
-    where: { OR: [{ sectionId: null }, { sectionId }] },
-    select: resourceSelect,
-    orderBy: { title: "asc" as const },
-  };
-}
-
-function teacherCourseFilter(actor: Actor) {
+function catalogueFilter(actor: Actor) {
+  if (actor.role === "ADMIN") return {};
   if (actor.role === "CENTER_DIRECTOR") return { centerId: actor.centerId };
-  // A new course has no section, so nobody is assigned yet. The teacher must
-  // still open it to add the first section. Once any section exists, only
-  // teachers assigned to one of those sections can see the course.
   return {
     centerId: actor.centerId,
     OR: [
       { sections: { some: { id: { in: actor.assignedSectionIds } } } },
-      { sections: { none: {} } },
+      { offerings: { some: { id: { in: actor.assignedOfferingIds } } } },
     ],
   };
 }
 
 export async function listCourses(actor: Actor, db: Db = prisma): Promise<CourseListItem[] | null> {
-  if (!actor.active || actor.role === "ADMIN" || actor.role === "STUDENT") return null;
-  if (!canManageCourse(actor, actor.centerId)) return null;
+  if (!canBrowseCourses(actor)) return null;
 
   const rows = await db.course.findMany({
-    where: teacherCourseFilter(actor),
+    where: catalogueFilter(actor),
     select: {
       id: true,
       title: true,
@@ -137,10 +127,10 @@ export async function listCourses(actor: Actor, db: Db = prisma): Promise<Course
 }
 
 export async function readCourse(actor: Actor, courseId: string, db: Db = prisma): Promise<CourseDetail | null> {
-  if (!actor.active || actor.role === "ADMIN" || actor.role === "STUDENT") return null;
+  if (!canBrowseCourses(actor)) return null;
 
   const row = await db.course.findFirst({
-    where: { id: courseId, ...teacherCourseFilter(actor) },
+    where: { id: courseId, ...catalogueFilter(actor) },
     select: {
       id: true,
       title: true,
@@ -150,19 +140,25 @@ export async function readCourse(actor: Actor, courseId: string, db: Db = prisma
       summary: true,
       centerId: true,
       sections: { select: { id: true, name: true }, orderBy: { name: "asc" } },
+      offerings: { select: { id: true } },
       resources: { select: resourceSelect, orderBy: { title: "asc" } },
     },
   });
-  if (!row || !canManageCourse(actor, row.centerId)) return null;
+  if (!row) return null;
+  if (actor.role !== "TEACHER" && !canManageCourse(actor, row.centerId) && actor.role !== "ADMIN") return null;
+  if (actor.role === "TEACHER" && row.centerId !== actor.centerId) return null;
 
   const courseSectionIds = row.sections.map((section) => section.id);
+  const courseOfferingIds = row.offerings.map((offering) => offering.id);
   const resources = row.resources
     .filter((resource) =>
       canReadResource(actor, {
         id: resource.id,
         centerId: row.centerId,
         sectionId: resource.sectionId,
+        offeringId: resource.offeringId,
         courseSectionIds,
+        courseOfferingIds,
       }),
     )
     .map(toResourceRow);
@@ -224,19 +220,9 @@ export async function createCourse(
         },
       });
       if (sectionName) {
-        const section = await tx.section.create({
+        await tx.section.create({
           data: { courseId: created.id, name: sectionName },
         });
-        if (actor.role === "TEACHER") {
-          await tx.sectionTeacher.create({
-            data: {
-              sectionId: section.id,
-              teacherId: actor.id,
-              startsOn: new Date(),
-              endsOn: null,
-            },
-          });
-        }
       }
       return created;
     });
@@ -265,18 +251,7 @@ export async function createSection(
 
   try {
     const section = await db.$transaction(async (tx) => {
-      const created = await tx.section.create({ data: { courseId: course.id, name: trimmed } });
-      if (actor.role === "TEACHER") {
-        await tx.sectionTeacher.create({
-          data: {
-            sectionId: created.id,
-            teacherId: actor.id,
-            startsOn: new Date(),
-            endsOn: null,
-          },
-        });
-      }
-      return created;
+      return tx.section.create({ data: { courseId: course.id, name: trimmed } });
     });
     return { ok: true, sectionId: section.id };
   } catch {
@@ -309,7 +284,7 @@ export async function createResource(
   }
   const course = await db.course.findFirst({
     where: { id: input.courseId, centerId: actor.centerId },
-    select: { id: true, centerId: true, sections: { select: { id: true } } },
+    select: { id: true, centerId: true, sections: { select: { id: true } }, offerings: { select: { id: true } } },
   });
   if (!course) return { ok: false, message: "Course not found." };
 
@@ -319,11 +294,25 @@ export async function createResource(
     return { ok: false, message: "That section does not belong to this course." };
   }
 
+  // A section-only save can name a subject only when the group has exactly one.
+  // The id is stored here so the row does not depend on the database guessing later.
+  let offeringId: string | null = null;
+  if (sectionId) {
+    const resolved = await resolveSectionOffering(sectionId, db);
+    if (!resolved.ok) return { ok: false, message: resolved.message };
+    if (!resolved.offering.active) return { ok: false, message: OFFERING_INACTIVE };
+    offeringId = resolved.offering.id;
+    if (actor.role === "TEACHER" && !actor.assignedOfferingIds.includes(offeringId)) {
+      return { ok: false, message: "You cannot add materials for that section." };
+    }
+  }
+
   const scope = {
     id: "new",
     centerId: course.centerId,
     sectionId,
     courseSectionIds,
+    courseOfferingIds: course.offerings.map((offering) => offering.id),
   };
   if (!canManageResource(actor, scope)) {
     return { ok: false, message: "You cannot add materials for that section." };
@@ -350,6 +339,7 @@ export async function createResource(
       data: {
         courseId: course.id,
         sectionId,
+        offeringId,
         createdById: actor.id,
         title,
         resourceType: input.resourceType as ResourceType,
@@ -423,8 +413,9 @@ export async function deleteResource(
     select: {
       id: true,
       storageKey: true,
-      course: { select: { centerId: true, sections: { select: { id: true } } } },
+      course: { select: { centerId: true, sections: { select: { id: true } }, offerings: { select: { id: true } } } },
       sectionId: true,
+      offeringId: true,
     },
   });
   if (!row) return { ok: false, reason: "missing", message: "Resource not found." };
@@ -435,7 +426,9 @@ export async function deleteResource(
       id: row.id,
       centerId: row.course.centerId,
       sectionId: row.sectionId,
+      offeringId: row.offeringId,
       courseSectionIds,
+      courseOfferingIds: row.course.offerings.map((offering) => offering.id),
     })
   ) {
     return { ok: false, reason: "missing", message: "Resource not found." };
@@ -483,17 +476,11 @@ export async function deleteResource(
 export async function readResourceObject(actor: Actor, resourceId: string, db: Db = prisma) {
   if (!actor.active || actor.role === "ADMIN") return null;
 
-  const sectionIds = actor.role === "STUDENT" ? actor.enrolledSectionIds : actor.assignedSectionIds;
   const row = await db.resource.findFirst({
     where: {
       id: resourceId,
-      course: {
-        centerId: actor.centerId,
-        ...(actor.role === "CENTER_DIRECTOR" ? {} : { sections: { some: { id: { in: sectionIds } } } }),
-      },
-      ...(actor.role === "CENTER_DIRECTOR"
-        ? {}
-        : { OR: [{ sectionId: null }, { sectionId: { in: sectionIds } }] }),
+      course: { centerId: actor.centerId },
+      ...resourceReadFilter(actor),
       storageKey: { not: null },
     },
     select: {
@@ -505,7 +492,8 @@ export async function readResourceObject(actor: Actor, resourceId: string, db: D
       checksumSha256: true,
       storageKey: true,
       sectionId: true,
-      course: { select: { centerId: true, sections: { select: { id: true } } } },
+      offeringId: true,
+      course: { select: { centerId: true, sections: { select: { id: true } }, offerings: { select: { id: true } } } },
     },
   });
   if (!row?.storageKey) return null;
@@ -514,7 +502,9 @@ export async function readResourceObject(actor: Actor, resourceId: string, db: D
       id: row.id,
       centerId: row.course.centerId,
       sectionId: row.sectionId,
+      offeringId: row.offeringId,
       courseSectionIds: row.course.sections.map((section) => section.id),
+      courseOfferingIds: row.course.offerings.map((offering) => offering.id),
     })
   ) {
     return null;
@@ -557,10 +547,9 @@ export async function listLearnerSections(actor: Actor, db: Db = prisma) {
               academicYear: true,
               semester: true,
               sections: { select: { id: true } },
+              offerings: { select: { id: true } },
               resources: {
-                where: {
-                  OR: [{ sectionId: null }, { sectionId: { in: actor.enrolledSectionIds } }],
-                },
+                where: resourceReadFilter(actor),
                 select: resourceSelect,
               },
             },
@@ -573,6 +562,7 @@ export async function listLearnerSections(actor: Actor, db: Db = prisma) {
 
   return enrollments.map(({ section }) => {
     const courseSectionIds = section.course.sections.map((row) => row.id);
+    const courseOfferingIds = section.course.offerings.map((row) => row.id);
     const resources = section.course.resources
       .filter((resource) => resource.sectionId === null || resource.sectionId === section.id)
       .filter((resource) =>
@@ -580,7 +570,9 @@ export async function listLearnerSections(actor: Actor, db: Db = prisma) {
           id: resource.id,
           centerId: actor.centerId,
           sectionId: resource.sectionId,
+          offeringId: resource.offeringId,
           courseSectionIds,
+          courseOfferingIds,
         }),
       )
       .map(toResourceRow);
@@ -614,7 +606,12 @@ export async function readLearnerSection(actor: Actor, sectionId: string, db: Db
           semester: true,
           centerId: true,
           sections: { select: { id: true } },
-          resources: resourcesForSection(sectionId),
+          offerings: { select: { id: true } },
+          resources: {
+            where: resourceReadFilter(actor),
+            select: resourceSelect,
+            orderBy: { title: "asc" as const },
+          },
         },
       },
     },
@@ -622,13 +619,16 @@ export async function readLearnerSection(actor: Actor, sectionId: string, db: Db
   if (!section || !canReadSection(actor, { id: section.id, centerId: section.course.centerId })) return null;
 
   const courseSectionIds = section.course.sections.map((row) => row.id);
+  const courseOfferingIds = section.course.offerings.map((row) => row.id);
   const resources = section.course.resources
     .filter((resource) =>
       canReadResource(actor, {
         id: resource.id,
         centerId: section.course.centerId,
         sectionId: resource.sectionId,
+        offeringId: resource.offeringId,
         courseSectionIds,
+        courseOfferingIds,
       }),
     )
     .map(toResourceRow);

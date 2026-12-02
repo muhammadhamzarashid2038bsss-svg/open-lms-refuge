@@ -3,6 +3,7 @@ import "server-only";
 import type { ResourceType } from "../../generated/prisma/client";
 import { assertSessionSecret } from "../auth/session-secret";
 import { canManageResource, type Actor } from "../auth/permissions";
+import { resolveSectionOffering } from "../auth/offering-access";
 import { prisma } from "../db";
 import { isUuid } from "../lms/timetable";
 import { fingerprintStream } from "../storage/checksum";
@@ -35,6 +36,12 @@ type CourseScope = {
   id: string;
   centerId: string;
   sectionIds: string[];
+  offeringIds: string[];
+};
+
+type SectionOffering = {
+  id: string;
+  active: boolean;
 };
 
 export type VerifiedCourseFile = {
@@ -54,6 +61,9 @@ export type VerifiedCourseFile = {
 
 export type CourseFileDb = {
   course(id: string): Promise<CourseScope | null>;
+  // Every subject taught to this learner group. The upload names a section,
+  // so more than one subject cannot be guessed.
+  sectionOfferings(sectionId: string): Promise<SectionOffering[]>;
   resource(id: string): Promise<VerifiedCourseFile | null>;
   insertVerified(row: VerifiedCourseFile): Promise<"created" | "exists">;
 };
@@ -73,13 +83,34 @@ function hidden(): CourseFileResult {
   return fail(404, HIDDEN, "NOT_FOUND");
 }
 
-function scopeFor(course: CourseScope, sectionId: string | null) {
+function scopeFor(course: CourseScope, sectionId: string | null, offeringId?: string) {
   return {
     id: course.id,
     centerId: course.centerId,
     sectionId,
+    offeringId,
     courseSectionIds: course.sectionIds,
+    courseOfferingIds: course.offeringIds,
   };
+}
+
+async function authorizeUpload(
+  actor: Actor,
+  deps: CourseFileDeps,
+  course: CourseScope,
+  sectionId: string | null,
+): Promise<boolean> {
+  if (!sectionId) {
+    // A course-wide file is not tied to one offering. The teacher still needs
+    // an offering of this course. A director covers the centre.
+    return canManageResource(actor, scopeFor(course, null));
+  }
+  const offerings = await deps.db.sectionOfferings(sectionId);
+  const only = offerings.length === 1 ? offerings[0] : null;
+  // One active subject only. Another subject in the same group, or a retired
+  // subject, does not receive an upload URL.
+  if (!only?.active) return false;
+  return canManageResource(actor, scopeFor(course, sectionId, only.id));
 }
 
 function sameFile(row: VerifiedCourseFile, claim: CourseUploadClaim): boolean {
@@ -127,7 +158,7 @@ async function allowed(actor: Actor, deps: CourseFileDeps, claim: CourseUploadCl
   const course = await deps.db.course(claim.courseId);
   if (!course || course.centerId !== actor.centerId) return null;
   if (claim.sectionId && !course.sectionIds.includes(claim.sectionId)) return null;
-  if (!canManageResource(actor, scopeFor(course, claim.sectionId))) return null;
+  if (!(await authorizeUpload(actor, deps, course, claim.sectionId))) return null;
   return course;
 }
 
@@ -158,7 +189,7 @@ export async function beginCourseUpload(
   const course = await deps.db.course(courseId);
   if (!course || course.centerId !== actor.centerId) return hidden();
   if (sectionId && !course.sectionIds.includes(sectionId)) return hidden();
-  if (!canManageResource(actor, scopeFor(course, sectionId))) return hidden();
+  if (!(await authorizeUpload(actor, deps, course, sectionId))) return hidden();
 
   const minted = courseResourceObjectKey();
   const claim: CourseUploadClaim = {
@@ -329,10 +360,21 @@ export function prismaCourseFileDb(db: typeof prisma = prisma): CourseFileDb {
     async course(id) {
       const row = await db.course.findUnique({
         where: { id },
-        select: { id: true, centerId: true, sections: { select: { id: true } } },
+        select: { id: true, centerId: true, sections: { select: { id: true } }, offerings: { select: { id: true } } },
       });
       if (!row) return null;
-      return { id: row.id, centerId: row.centerId, sectionIds: row.sections.map((section) => section.id) };
+      return {
+        id: row.id,
+        centerId: row.centerId,
+        sectionIds: row.sections.map((section) => section.id),
+        offeringIds: row.offerings.map((offering) => offering.id),
+      };
+    },
+    async sectionOfferings(sectionId) {
+      return db.courseOffering.findMany({
+        where: { sectionId },
+        select: { id: true, active: true },
+      });
     },
     async resource(id) {
       const row = await db.resource.findUnique({
@@ -370,11 +412,18 @@ export function prismaCourseFileDb(db: typeof prisma = prisma): CourseFileDb {
     },
     async insertVerified(row) {
       try {
+        let offeringId: string | null = null;
+        if (row.sectionId) {
+          const resolved = await resolveSectionOffering(row.sectionId, db);
+          if (!resolved.ok || !resolved.offering.active) throw new Error(resolved.ok ? "inactive offering" : resolved.message);
+          offeringId = resolved.offering.id;
+        }
         await db.resource.create({
           data: {
             id: row.id,
             courseId: row.courseId,
             sectionId: row.sectionId,
+            offeringId,
             createdById: row.actorId,
             title: row.title,
             resourceType: row.resourceType as ResourceType,

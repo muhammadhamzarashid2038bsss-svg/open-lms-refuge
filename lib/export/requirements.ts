@@ -230,6 +230,8 @@ async function actorFromDatabase(tx: Prisma.TransactionClient, userId: string): 
     displayName: "",
     learnerId: null,
     assignedSectionIds: [],
+    assignedOfferingIds: [],
     enrolledSectionIds: [],
+    enrolledOfferingIds: [],
   };
 }

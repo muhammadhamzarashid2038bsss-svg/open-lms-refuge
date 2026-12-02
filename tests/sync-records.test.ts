@@ -36,7 +36,15 @@ const actorSelect = {
       enrollments: { where: { status: "ACTIVE" as const }, select: { sectionId: true } },
     },
   },
-  sectionAssignments: { select: { sectionId: true, startsOn: true, endsOn: true, accessClosed: true } },
+  offeringAssignments: {
+    select: {
+      offeringId: true,
+      startsOn: true,
+      endsOn: true,
+      accessClosed: true,
+      offering: { select: { sectionId: true, active: true } },
+    },
+  },
 };
 
 const holder = vi.hoisted(() => ({ userId: null as string | null }));
@@ -144,7 +152,13 @@ type ActorRow = {
     displayName: string;
     enrollments: { sectionId: string }[];
   } | null;
-  sectionAssignments: { sectionId: string; startsOn: Date; endsOn: Date | null; accessClosed: boolean }[];
+  offeringAssignments: {
+    offeringId: string;
+    startsOn: Date;
+    endsOn: Date | null;
+    accessClosed: boolean;
+    offering: { sectionId: string; active: boolean };
+  }[];
 };
 
 // A Prisma code such as P2028, or a plain error name. Never the message:
@@ -180,11 +194,11 @@ async function timed<T>(label: string, run: () => Promise<T>): Promise<T> {
 function toActor(user: ActorRow, label: string): Actor {
   if (!user.active) throw new Error(`missing actor ${label}`);
   const now = new Date();
-  const assignedSectionIds =
+  const currentOfferings =
     user.role === "TEACHER"
-      ? user.sectionAssignments
-          .filter((row) => isCurrentAssignment(row.startsOn, row.endsOn, now, row.accessClosed))
-          .map((row) => row.sectionId)
+      ? user.offeringAssignments.filter(
+          (row) => row.offering.active && isCurrentAssignment(row.startsOn, row.endsOn, now, row.accessClosed),
+        )
       : [];
   return {
     id: user.id,
@@ -193,8 +207,10 @@ function toActor(user: ActorRow, label: string): Actor {
     active: user.active,
     displayName: user.learnerProfile?.displayName ?? user.displayName ?? "Account",
     learnerId: user.learnerProfile?.id ?? null,
-    assignedSectionIds,
+    assignedSectionIds: [...new Set(currentOfferings.map((row) => row.offering.sectionId))],
+    assignedOfferingIds: currentOfferings.map((row) => row.offeringId),
     enrolledSectionIds: user.learnerProfile?.enrollments.map((row) => row.sectionId) ?? [],
+    enrolledOfferingIds: [],
   };
 }
 

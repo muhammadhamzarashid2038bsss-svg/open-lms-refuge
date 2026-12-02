@@ -29,6 +29,9 @@ export async function listLearnerHomework(actor: Actor): Promise<LearnerHomework
   const rows = await prisma.assignment.findMany({
     where: {
       kind: { in: ["DIGITAL", "BOTH"] },
+      // Homework follows the subject's offering. Sharing a learner group does
+      // not open another group's work, and a row with no subject stays hidden.
+      offeringId: { in: actor.enrolledOfferingIds },
       section: {
         course: { centerId: actor.centerId },
         enrollments: { some: { learnerId: actor.learnerId, status: "ACTIVE" } },

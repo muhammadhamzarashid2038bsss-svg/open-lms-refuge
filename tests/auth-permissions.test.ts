@@ -40,7 +40,9 @@ function actor(overrides: Partial<Actor> & Pick<Actor, "role">): Actor {
     displayName: "Test",
     learnerId: overrides.learnerId ?? null,
     assignedSectionIds: overrides.assignedSectionIds ?? [],
+    assignedOfferingIds: overrides.assignedOfferingIds ?? [],
     enrolledSectionIds: overrides.enrolledSectionIds ?? [],
+    enrolledOfferingIds: overrides.enrolledOfferingIds ?? [],
   };
 }
 
@@ -160,7 +162,10 @@ describe("role permission matrix", () => {
   });
 
   it("lets staff manage courses and section materials without opening admin back doors", () => {
-    expect(canManageCourse(morningTeacher, centerA)).toBe(true);
+    expect(canManageCourse(morningTeacher, centerA)).toBe(false);
+    expect(canManageCourse(director, centerA)).toBe(true);
+    expect(canManageCourse(otherDirector, centerA)).toBe(false);
+    expect(canManageCourse(admin, centerA)).toBe(true);
     expect(canManageCourse(student, centerA)).toBe(false);
     expect(canManageResource(morningTeacher, morningFile)).toBe(true);
     expect(canManageResource(morningTeacher, courseWide)).toBe(true);

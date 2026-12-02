@@ -193,9 +193,19 @@ describe("course creation without a first section", () => {
     return `${prefix}${crypto.randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase()}`;
   }
 
-  it("lets a teacher create, list, and read a course before any section exists", async () => {
+  it("lets a director create, list, and read a course before any section exists", async () => {
     const teacher = await actorByEmail("teacher.one@demo.invalid");
-    const created = await createCourse(teacher, {
+    const refused = await createCourse(teacher, {
+      title: "Teachers cannot add a course",
+      code: courseCode("NO"),
+      academicYear: 2026,
+      semester: "SEMESTER_1",
+      firstSectionName: null,
+    });
+    expect(refused.ok).toBe(false);
+
+    const director = await actorByEmail("director@demo.invalid");
+    const created = await createCourse(director, {
       title: "Sectionless demo course",
       code: courseCode("NS"),
       academicYear: 2026,
@@ -206,16 +216,16 @@ describe("course creation without a first section", () => {
     if (!created.ok) return;
     createdCourseIds.push(created.courseId);
 
-    const listed = await listCourses(teacher);
+    const listed = await listCourses(director);
     expect(listed?.some((course) => course.id === created.courseId)).toBe(true);
-    const course = await readCourse(teacher, created.courseId);
+    const course = await readCourse(director, created.courseId);
     expect(course?.sections).toEqual([]);
     expect(await prisma.section.count({ where: { courseId: created.courseId } })).toBe(0);
   });
 
-  it("still assigns the teacher when the first section is created with the course", async () => {
-    const teacher = await actorByEmail("teacher.one@demo.invalid");
-    const created = await createCourse(teacher, {
+  it("does not assign a teacher when a director creates the first section", async () => {
+    const director = await actorByEmail("director@demo.invalid");
+    const created = await createCourse(director, {
       title: "Sectioned demo course",
       code: courseCode("WS"),
       academicYear: 2026,
@@ -226,16 +236,14 @@ describe("course creation without a first section", () => {
     if (!created.ok) return;
     createdCourseIds.push(created.courseId);
 
-    const fresh = await loadActor(teacher.id, new Date());
-    if (!fresh) throw new Error("missing teacher after course create");
-    const course = await readCourse(fresh, created.courseId);
+    const course = await readCourse(director, created.courseId);
     expect(course?.sections.map((section) => section.name)).toEqual(["First Group"]);
     const sectionId = course?.sections[0]?.id;
     expect(sectionId).toBeTruthy();
     const assignment = await prisma.sectionTeacher.findFirst({
-      where: { sectionId: sectionId ?? "", teacherId: teacher.id, endsOn: null },
+      where: { sectionId: sectionId ?? "" },
     });
-    expect(assignment).not.toBeNull();
+    expect(assignment).toBeNull();
 
     const otherTeacher = await loadActor(
       (await actorByEmail("teacher.two@demo.invalid")).id,

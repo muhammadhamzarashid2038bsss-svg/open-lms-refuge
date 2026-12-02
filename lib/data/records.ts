@@ -1,4 +1,5 @@
 import { prisma } from "../db";
+import { resourceReadFilter } from "../auth/offering-access";
 import {
   canReadContact,
   canReadLearner,
@@ -103,6 +104,7 @@ const resourceSelect = {
   storageKey: true,
   bodyText: true,
   sectionId: true,
+  offeringId: true,
   courseId: true,
   section: { select: { name: true } },
 } as const;
@@ -214,8 +216,9 @@ export async function readSectionRecord(
           title: true,
           centerId: true,
           sections: { select: { id: true } },
+          offerings: { select: { id: true } },
           resources: {
-            where: { OR: [{ sectionId: null }, { sectionId }] },
+            where: resourceReadFilter(actor),
             select: resourceSelect,
             orderBy: { title: "asc" },
           },
@@ -239,7 +242,9 @@ export async function readSectionRecord(
         id: resource.id,
         centerId: row.course.centerId,
         sectionId: resource.sectionId,
+        offeringId: resource.offeringId,
         courseSectionIds: row.course.sections.map((section) => section.id),
+        courseOfferingIds: row.course.offerings.map((offering) => offering.id),
       }),
     )
     .map(toResourceView);
@@ -290,21 +295,15 @@ export async function readPrivateFile(
 
 async function loadResource(actor: Actor, resourceId: string, db: Db) {
   if (!actor.active || actor.role === "ADMIN") return null;
-  const sectionIds = actor.role === "STUDENT" ? actor.enrolledSectionIds : actor.assignedSectionIds;
   const row = await db.resource.findFirst({
     where: {
       id: resourceId,
-      course: {
-        centerId: actor.centerId,
-        ...(actor.role === "CENTER_DIRECTOR" ? {} : { sections: { some: { id: { in: sectionIds } } } }),
-      },
-      ...(actor.role === "CENTER_DIRECTOR"
-        ? {}
-        : { OR: [{ sectionId: null }, { sectionId: { in: sectionIds } }] }),
+      course: { centerId: actor.centerId },
+      ...resourceReadFilter(actor),
     },
     select: {
       ...resourceSelect,
-      course: { select: { centerId: true, sections: { select: { id: true } } } },
+      course: { select: { centerId: true, sections: { select: { id: true } }, offerings: { select: { id: true } } } },
     },
   });
   if (!row) return null;
@@ -313,7 +312,9 @@ async function loadResource(actor: Actor, resourceId: string, db: Db) {
       id: row.id,
       centerId: row.course.centerId,
       sectionId: row.sectionId,
+      offeringId: row.offeringId,
       courseSectionIds: row.course.sections.map((section) => section.id),
+      courseOfferingIds: row.course.offerings.map((offering) => offering.id),
     })
   ) {
     return null;

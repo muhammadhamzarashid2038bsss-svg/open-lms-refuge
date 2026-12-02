@@ -82,7 +82,9 @@ function actor(id: string, role: RoleName, centerId: string, active = true): Act
     displayName: "Day 16",
     learnerId: null,
     assignedSectionIds: [],
+    assignedOfferingIds: [],
     enrolledSectionIds: [],
+    enrolledOfferingIds: [],
   };
 }
 

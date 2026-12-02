@@ -27,6 +27,11 @@ export type SubmissionRecord = {
   deviceId: string;
   createdOffline: boolean;
   sectionId: string;
+  // Taken from the assignment row, never from the caller. Null when the
+  // assignment was never linked to a subject.
+  offeringId: string | null;
+  offeringActive: boolean;
+  offeringSectionId: string | null;
   centerId: string;
   attemptCount: number;
   lastErrorCode: FileErrorName;
@@ -79,7 +84,14 @@ const submissionSelect = {
   storageKey: true,
   deviceId: true,
   createdOffline: true,
-  assignment: { select: { sectionId: true, section: { select: { course: { select: { centerId: true } } } } } },
+  assignment: {
+    select: {
+      sectionId: true,
+      offeringId: true,
+      offering: { select: { sectionId: true, active: true } },
+      section: { select: { course: { select: { centerId: true } } } },
+    },
+  },
   fileQueueItem: { select: { attemptCount: true, lastErrorCode: true } },
 } satisfies Prisma.SubmissionSelect;
 
@@ -100,6 +112,9 @@ function toRecord(row: SubmissionRow): SubmissionRecord {
     deviceId: row.deviceId,
     createdOffline: row.createdOffline,
     sectionId: row.assignment.sectionId,
+    offeringId: row.assignment.offeringId,
+    offeringActive: row.assignment.offering?.active ?? false,
+    offeringSectionId: row.assignment.offering?.sectionId ?? null,
     centerId: row.assignment.section.course.centerId,
     attemptCount: row.fileQueueItem?.attemptCount ?? 0,
     lastErrorCode: row.fileQueueItem?.lastErrorCode ?? null,

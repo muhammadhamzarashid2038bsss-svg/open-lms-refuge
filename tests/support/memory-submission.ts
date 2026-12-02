@@ -17,6 +17,7 @@ export const ids = {
   otherCenter: "00000000-0000-4000-8000-0000000000c2",
   section: SECTION,
   otherSection: "00000000-0000-4000-8000-0000000000b2",
+  offering: "00000000-0000-4000-8000-0000000000aa",
   learner: "00000000-0000-4000-8000-0000000000a1",
   otherLearner: "00000000-0000-4000-8000-0000000000a2",
   user: "00000000-0000-4000-8000-0000000000d1",
@@ -38,7 +39,9 @@ export function learnerActor(overrides: Partial<Actor> = {}): Actor {
     displayName: "Demo Learner",
     learnerId: ids.learner,
     assignedSectionIds: [],
+    assignedOfferingIds: [],
     enrolledSectionIds: [ids.section],
+    enrolledOfferingIds: [ids.offering],
     ...overrides,
   };
 }
@@ -52,7 +55,10 @@ export function teacherActor(sectionIds: string[]): Actor {
     displayName: "Demo Teacher",
     learnerId: null,
     assignedSectionIds: sectionIds,
+    // The memory section has one subject. Teaching that group means that subject.
+    assignedOfferingIds: sectionIds.includes(ids.section) ? [ids.offering] : [],
     enrolledSectionIds: [],
+    enrolledOfferingIds: [],
   };
 }
 
@@ -61,14 +67,23 @@ type AssignmentSeed = {
   kind: "PAPER" | "DIGITAL" | "IN_CLASS_EXAM" | "BOTH";
   sectionId: string;
   centerId: string;
+  offeringId: string | null;
+  offeringActive: boolean;
+  offeringSectionId: string | null;
+};
+
+const openOffering = {
+  offeringId: ids.offering,
+  offeringActive: true,
+  offeringSectionId: ids.section,
 };
 
 export class MemorySubmissionDb implements SubmissionDb {
   assignments: AssignmentSeed[] = [
-    { id: ids.digital, kind: "DIGITAL", sectionId: ids.section, centerId: ids.center },
-    { id: ids.both, kind: "BOTH", sectionId: ids.section, centerId: ids.center },
-    { id: ids.paper, kind: "PAPER", sectionId: ids.section, centerId: ids.center },
-    { id: ids.exam, kind: "IN_CLASS_EXAM", sectionId: ids.section, centerId: ids.center },
+    { id: ids.digital, kind: "DIGITAL", sectionId: ids.section, centerId: ids.center, ...openOffering },
+    { id: ids.both, kind: "BOTH", sectionId: ids.section, centerId: ids.center, ...openOffering },
+    { id: ids.paper, kind: "PAPER", sectionId: ids.section, centerId: ids.center, ...openOffering },
+    { id: ids.exam, kind: "IN_CLASS_EXAM", sectionId: ids.section, centerId: ids.center, ...openOffering },
   ];
   learners = [
     { id: ids.learner, userId: ids.user, centerId: ids.center },
@@ -115,6 +130,9 @@ export class MemorySubmissionDb implements SubmissionDb {
       ...input,
       uploadState: "QUEUED",
       sectionId: assignment.sectionId,
+      offeringId: assignment.offeringId,
+      offeringActive: assignment.offeringActive,
+      offeringSectionId: assignment.offeringSectionId,
       centerId: assignment.centerId,
       attemptCount: 0,
       lastErrorCode: null,

@@ -338,8 +338,18 @@ export async function downloadSubmission(actor: Actor | null, submissionId: stri
   const row = await deps.db.byId(submissionId.toLowerCase());
   if (!row || row.centerId !== actor.centerId) return HIDDEN;
 
-  const teacher = canEditAssignedRecords(actor, { id: row.sectionId, centerId: row.centerId });
-  const learner = (await learnerOwns(actor, deps.db, row.learnerId)) && row.submittedById === actor.id;
+  // The offering id comes from the assignment row. A mismatched section, or a
+  // retired subject, does not open the file.
+  if (row.offeringSectionId && row.offeringSectionId !== row.sectionId) return HIDDEN;
+  const teacher =
+    row.offeringActive &&
+    canEditAssignedRecords(actor, { id: row.sectionId, centerId: row.centerId }, row.offeringId);
+  const ownsFile = (await learnerOwns(actor, deps.db, row.learnerId)) && row.submittedById === actor.id;
+  const learner =
+    ownsFile &&
+    row.offeringActive &&
+    row.offeringId !== null &&
+    actor.enrolledOfferingIds.includes(row.offeringId);
   if (learner && !(await deps.db.activeEnrollment(row.learnerId, row.sectionId))) return HIDDEN;
   if (!teacher && !learner) return HIDDEN;
   if (row.uploadState !== "STORED") return fail(409, "NOT_READY", "This file is not ready to open.", { submissionId: row.id });

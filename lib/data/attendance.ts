@@ -9,7 +9,8 @@
 // The offline queue is Day 7 and is not started here.
 
 import { Prisma } from "../../generated/prisma/client";
-import { canRecordAttendance, type Actor } from "../auth/permissions";
+import type { Actor } from "../auth/permissions";
+import { offeringForStoredRow } from "../auth/offering-access";
 import { prisma } from "../db";
 import {
   buildSessionHistory,
@@ -76,6 +77,7 @@ function conflict(): AttendanceFailure {
 
 const sessionSelect = {
   id: true,
+  offeringId: true,
   title: true,
   startsAt: true,
   endsAt: true,
@@ -186,8 +188,13 @@ export async function readAttendanceSheet(
   if (!actor.active) return { kind: "hidden" };
   const session = await loadSession(sectionId, sessionId, db);
   if (!session) return { kind: "hidden" };
-  const scope = { id: session.section.id, centerId: session.section.course.centerId };
-  if (!canRecordAttendance(actor, scope)) return { kind: "hidden" };
+  const allowed = await offeringForStoredRow(
+    actor,
+    { offeringId: session.offeringId, sectionId: session.section.id },
+    "attend",
+    db,
+  );
+  if (!allowed.ok) return { kind: "hidden" };
 
   const timeZone = session.section.course.center.timezone;
   const [enrollments, facts] = await Promise.all([
@@ -368,8 +375,13 @@ export async function recordAttendance(
   if (!actor.active) return denied();
   const session = await loadSession(sectionId, sessionId, db);
   if (!session) return denied();
-  const scope = { id: session.section.id, centerId: session.section.course.centerId };
-  if (!canRecordAttendance(actor, scope)) return denied();
+  const allowed = await offeringForStoredRow(
+    actor,
+    { offeringId: session.offeringId, sectionId: session.section.id },
+    "attend",
+    db,
+  );
+  if (!allowed.ok) return denied();
 
   const normalized = normalizeAttendanceBatch(marks);
   if (!normalized.ok) return invalid(normalized.message);

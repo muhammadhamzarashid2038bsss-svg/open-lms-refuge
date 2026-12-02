@@ -1,5 +1,6 @@
 // The lists a teacher needs to save a grade or a note on the phone.
-// Only sections assigned to that teacher are included.
+// A learner group can study more than one subject. The phone receives marks
+// and notes only for subjects this teacher is assigned to now.
 
 import { Prisma } from "../../generated/prisma/client";
 import type { Actor } from "../auth/permissions";
@@ -51,7 +52,8 @@ function pointsText(value: Prisma.Decimal | string | number): string {
 export async function loadRecordCatalog(actor: Actor): Promise<RecordCatalog | null> {
   if (!actor.active || actor.role !== "TEACHER") return null;
   const sectionIds = actor.assignedSectionIds;
-  if (sectionIds.length === 0) return { sections: [], grades: [], notes: [], skillTags: [] };
+  const offeringIds = actor.assignedOfferingIds;
+  if (sectionIds.length === 0 || offeringIds.length === 0) return { sections: [], grades: [], notes: [], skillTags: [] };
   const [sections, grades, notes, openConflicts, skillTags] = await Promise.all([
     prisma.section.findMany({
       where: { id: { in: sectionIds } },
@@ -59,7 +61,11 @@ export async function loadRecordCatalog(actor: Actor): Promise<RecordCatalog | n
       select: {
         id: true,
         name: true,
-        assignments: { orderBy: { title: "asc" }, select: { id: true, title: true, maxPoints: true } },
+        assignments: {
+          where: { offeringId: { in: offeringIds } },
+          orderBy: { title: "asc" },
+          select: { id: true, title: true, maxPoints: true },
+        },
         enrollments: {
           where: { status: "ACTIVE" },
           orderBy: { learner: { learnerCode: "asc" } },
@@ -68,7 +74,7 @@ export async function loadRecordCatalog(actor: Actor): Promise<RecordCatalog | n
       },
     }),
     prisma.gradeEntry.findMany({
-      where: { assignment: { sectionId: { in: sectionIds } } },
+      where: { assignment: { sectionId: { in: sectionIds }, offeringId: { in: offeringIds } } },
       select: {
         id: true,
         assignmentId: true,
@@ -79,7 +85,7 @@ export async function loadRecordCatalog(actor: Actor): Promise<RecordCatalog | n
       },
     }),
     prisma.progressNote.findMany({
-      where: { sectionId: { in: sectionIds } },
+      where: { sectionId: { in: sectionIds }, offeringId: { in: offeringIds } },
       select: {
         id: true,
         sectionId: true,
@@ -94,8 +100,8 @@ export async function loadRecordCatalog(actor: Actor): Promise<RecordCatalog | n
       where: {
         state: "OPEN",
         OR: [
-          { gradeEntry: { assignment: { sectionId: { in: sectionIds } } } },
-          { progressNote: { sectionId: { in: sectionIds } } },
+          { gradeEntry: { assignment: { sectionId: { in: sectionIds }, offeringId: { in: offeringIds } } } },
+          { progressNote: { sectionId: { in: sectionIds }, offeringId: { in: offeringIds } } },
         ],
       },
       select: { gradeEntryId: true, progressNoteId: true },

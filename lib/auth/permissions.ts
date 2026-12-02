@@ -1,9 +1,10 @@
 // Least privilege for a learning center (SYS-1).
-// Learners see their own records and the materials for sections they attend.
-// Teachers see the sections they are assigned to now, including learners there.
-// Directors see their own center, including the optional phone number.
-// Admins manage accounts. They do not get a back door into grades or notes.
-// A switched-off account cannot do any of this, even if an old cookie remains.
+// Learners see their own records and the materials for offerings they attend.
+// Teachers see the course offerings assigned to them now, not every subject
+// taught to the same learner group. Directors see their own center, including
+// the optional phone number. Admins manage accounts and the catalogue. They
+// do not get a back door into grades or notes. A switched-off account cannot
+// do any of this, even if an old cookie remains.
 
 export const ROLES = ["STUDENT", "TEACHER", "CENTER_DIRECTOR", "ADMIN"] as const;
 export type RoleName = (typeof ROLES)[number];
@@ -15,8 +16,14 @@ export type Actor = {
   active: boolean;
   displayName: string;
   learnerId: string | null;
+  /// Sections of the offerings this teacher is assigned to now. Not a second
+  /// permission to every subject in that group.
   assignedSectionIds: string[];
+  /// Offerings this teacher may teach now. Dates and accessClosed are already applied.
+  assignedOfferingIds: string[];
   enrolledSectionIds: string[];
+  /// Active offerings of the sections this learner attends.
+  enrolledOfferingIds: string[];
 };
 
 export type LearnerScope = {
@@ -36,6 +43,11 @@ export type ResourceScope = {
   centerId: string;
   sectionId: string | null;
   courseSectionIds: string[];
+  /// Set when the material belongs to one offering. Empty means the whole course.
+  offeringId?: string | null;
+  /// Offerings of the resource's course. When present, a course-wide file is
+  /// visible only to people assigned to one of those offerings.
+  courseOfferingIds?: string[];
 };
 
 export type AccountScope = {
@@ -101,20 +113,43 @@ export function canViewPerformance(actor: Actor, section: SectionScope): boolean
   return false;
 }
 
+function sharesOffering(ids: string[], offeringIds: string[] | undefined): boolean {
+  if (!offeringIds || offeringIds.length === 0) return false;
+  return offeringIds.some((offeringId) => ids.includes(offeringId));
+}
+
 export function canReadResource(actor: Actor, resource: ResourceScope): boolean {
   if (!activeActor(actor) || !sharesCenter(actor, resource.centerId)) return false;
   if (actor.role === "CENTER_DIRECTOR") return true;
   if (actor.role === "ADMIN") return false;
+  if (resource.offeringId) {
+    if (actor.role === "STUDENT") return actor.enrolledOfferingIds.includes(resource.offeringId);
+    if (actor.role === "TEACHER") return actor.assignedOfferingIds.includes(resource.offeringId);
+    return false;
+  }
+  if (resource.courseOfferingIds) {
+    if (actor.role === "STUDENT") return sharesOffering(actor.enrolledOfferingIds, resource.courseOfferingIds);
+    if (actor.role === "TEACHER") return sharesOffering(actor.assignedOfferingIds, resource.courseOfferingIds);
+    return false;
+  }
   const sectionIds = resource.sectionId ? [resource.sectionId] : resource.courseSectionIds;
   if (actor.role === "STUDENT") return sectionIds.some((sectionId) => learnerHasSection(actor, sectionId));
   if (actor.role === "TEACHER") return sectionIds.some((sectionId) => teacherHasSection(actor, sectionId));
   return false;
 }
 
-// LMS-1: teachers change materials only for sections they staff; directors cover the center.
+/// Creating a course, a learner group, or an offering is catalogue work.
+/// Directors do it for their own centre. Administrators do it for the centres
+/// they already administer. Teachers do not.
 export function canManageCourse(actor: Actor, centerId: string): boolean {
-  if (!activeActor(actor) || !sharesCenter(actor, centerId)) return false;
-  return actor.role === "TEACHER" || actor.role === "CENTER_DIRECTOR";
+  if (!activeActor(actor) || centerId.length === 0) return false;
+  if (actor.role === "ADMIN") return true;
+  return actor.role === "CENTER_DIRECTOR" && sharesCenter(actor, centerId);
+}
+
+export function canBrowseCourses(actor: Actor): boolean {
+  if (!activeActor(actor)) return false;
+  return actor.role === "ADMIN" || actor.role === "CENTER_DIRECTOR" || actor.role === "TEACHER";
 }
 
 // Teachers edit the timetable only for sections they are assigned to now.
@@ -134,19 +169,32 @@ export function canRecordAttendance(actor: Actor, section: SectionScope): boolea
 // Grades and progress notes belong to the teacher assigned to that section now.
 // A director, an admin, or a learner is not given this job only because they
 // can sign in. Conflict review uses the same rule.
-export function canEditAssignedRecords(actor: Actor, section: SectionScope): boolean {
+export function canEditAssignedRecords(
+  actor: Actor,
+  section: SectionScope,
+  offeringId?: string | null,
+): boolean {
   if (!activeActor(actor) || actor.role !== "TEACHER") return false;
   if (!sharesCenter(actor, section.centerId)) return false;
+  if (offeringId) return actor.assignedOfferingIds.includes(offeringId);
+  if (offeringId === null) return false;
   return teacherHasSection(actor, section.id);
 }
 
 // Reading a progress note is separate from editing one. The assigned teacher
 // and the center director can read. A director does not gain the edit or
 // conflict-resolution job through this check. Admins and learners do not.
-export function canViewProgressNote(actor: Actor, note: { centerId: string; sectionId: string }): boolean {
+export function canViewProgressNote(
+  actor: Actor,
+  note: { centerId: string; sectionId: string; offeringId?: string | null },
+): boolean {
   if (!activeActor(actor) || !sharesCenter(actor, note.centerId)) return false;
   if (actor.role === "CENTER_DIRECTOR") return true;
-  if (actor.role === "TEACHER") return teacherHasSection(actor, note.sectionId);
+  if (actor.role === "TEACHER") {
+    if (note.offeringId) return actor.assignedOfferingIds.includes(note.offeringId);
+    if (note.offeringId === null) return false;
+    return teacherHasSection(actor, note.sectionId);
+  }
   return false;
 }
 
@@ -155,11 +203,13 @@ export function canViewProgressNote(actor: Actor, note: { centerId: string; sect
 /// receive progress-note text through a handoff.
 export function canViewHandoff(
   actor: Actor,
-  report: { centerId: string; sectionId: string; assignedToId: string },
+  report: { centerId: string; sectionId: string; assignedToId: string; offeringId?: string | null },
 ): boolean {
   if (!activeActor(actor) || !sharesCenter(actor, report.centerId)) return false;
   if (actor.role === "CENTER_DIRECTOR") return true;
   if (actor.role === "TEACHER") {
+    if (report.offeringId === null) return false;
+    if (report.offeringId && !actor.assignedOfferingIds.includes(report.offeringId)) return false;
     return actor.id === report.assignedToId && teacherHasSection(actor, report.sectionId);
   }
   return false;
@@ -211,6 +261,10 @@ export function canManageResource(actor: Actor, resource: ResourceScope): boolea
   if (!activeActor(actor) || !sharesCenter(actor, resource.centerId)) return false;
   if (actor.role === "CENTER_DIRECTOR") return true;
   if (actor.role !== "TEACHER") return false;
+  if (resource.offeringId) return actor.assignedOfferingIds.includes(resource.offeringId);
+  if (!resource.sectionId && resource.courseOfferingIds) {
+    return sharesOffering(actor.assignedOfferingIds, resource.courseOfferingIds);
+  }
   const sectionIds = resource.sectionId ? [resource.sectionId] : resource.courseSectionIds;
   return sectionIds.some((sectionId) => teacherHasSection(actor, sectionId));
 }

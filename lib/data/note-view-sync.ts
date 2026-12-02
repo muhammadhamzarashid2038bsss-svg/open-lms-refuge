@@ -97,14 +97,23 @@ async function applyEvent(tx: Tx, actor: Actor, deviceId: string, event: NoteVie
 
   const note = await tx.progressNote.findUnique({
     where: { id: event.noteId },
-    select: { id: true, sectionId: true, section: { select: { course: { select: { centerId: true } } } } },
+    select: {
+      id: true,
+      sectionId: true,
+      offeringId: true,
+      section: { select: { course: { select: { centerId: true } } } },
+    },
   });
   // The note edit may still be waiting on this phone. Keep the view pending
   // instead of closing it, so a later retry can be audited.
   if (!note) return retryable(event.clientEventId, "not_ready");
+  // The stored offering is the subject. Sharing the learner group is not enough,
+  // and a note with no offering fails closed for a teacher. The receipt does not
+  // include the note text.
   const allowed = canViewProgressNote(actor, {
     centerId: note.section.course.centerId,
     sectionId: note.sectionId,
+    offeringId: note.offeringId,
   });
   // A shared center phone uses one device id for every teacher who signs in.
   // Saving this refusal would occupy the event id, and the assigned teacher

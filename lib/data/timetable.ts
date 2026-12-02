@@ -1,6 +1,7 @@
 import { Prisma, type DeliveryMode, type SessionStatus } from "../../generated/prisma/client";
 import { prisma } from "../db";
-import { canManageResource, canManageTimetable, canReadResource, canReadSection, type Actor } from "../auth/permissions";
+import { canManageResource, canReadResource, canReadSection, type Actor } from "../auth/permissions";
+import { OFFERING_INACTIVE, offeringForStoredRow, resolveSectionOffering, resourceReadFilter, storedOfferingFilter } from "../auth/offering-access";
 import type { WeekBoardSession } from "../lms/week-board";
 import {
   addCalendarDays,
@@ -334,10 +335,14 @@ export async function readWeeklyTimetable(
   const bounds = weekBounds(monday, timeZone);
   if (!bounds) return { kind: "invalid-timezone" };
 
-  const canManage = canManageTimetable(actor, sectionScope(section));
+  const canManage = actor.role === "TEACHER" || actor.role === "CENTER_DIRECTOR";
   const courseSectionIds = section.course.sections.map((row) => row.id);
   const rows = await db.classSession.findMany({
-    where: { sectionId: section.id, startsAt: { gte: bounds.start, lt: bounds.end } },
+    where: {
+      sectionId: section.id,
+      startsAt: { gte: bounds.start, lt: bounds.end },
+      ...storedOfferingFilter(actor),
+    },
     select: {
       id: true,
       title: true,
@@ -382,7 +387,7 @@ export async function readWeeklyTimetable(
     ? await db.resource.findMany({
         where: {
           courseId: section.courseId,
-          OR: [{ sectionId: null }, { sectionId: section.id }],
+          ...resourceReadFilter(actor),
         },
         select: { id: true, title: true, resourceType: true },
         orderBy: { title: "asc" },
@@ -431,19 +436,29 @@ async function prepareWrite(
       value: Extract<ReturnType<typeof validateTimetableInput>, { ok: true }>["value"];
       startsAt: Date;
       endsAt: Date;
+      offeringId: string;
     }
   | TimetableFailure
 > {
   if (!actor.active) return denied();
   const section = await loadSection(sectionId, db);
-  if (!section || !canManageTimetable(actor, sectionScope(section))) return denied();
+  if (!section) return denied();
+  const resolved = await resolveSectionOffering(section.id, db);
+  if (!resolved.ok) return invalid(resolved.message);
+  // A retired subject keeps its old meetings. It does not receive a new one,
+  // even when it is the only subject on the group.
+  if (!resolved.offering.active) return invalid(OFFERING_INACTIVE);
+  if (resolved.offering.centerId !== section.course.centerId) return denied();
+  if (actor.role === "TEACHER" && !actor.assignedOfferingIds.includes(resolved.offering.id)) return denied();
+  if (actor.role === "CENTER_DIRECTOR" && actor.centerId !== resolved.offering.centerId) return denied();
+  if (actor.role !== "TEACHER" && actor.role !== "CENTER_DIRECTOR") return denied();
   const parsed = validateTimetableInput(input);
   if (!parsed.ok) return invalid(parsed.message);
   const linked = await assertLinkableResource(actor, section, parsed.value.linkedResourceId, db);
   if (!linked.ok) return linked;
   const instants = sessionInstants(parsed.value, section.course.center.timezone);
   if (!instants) return invalid("End time must be after the start time.");
-  return { ok: true, section, value: parsed.value, ...instants };
+  return { ok: true, section, value: parsed.value, offeringId: resolved.offering.id, ...instants };
 }
 
 export async function createTimetableSession(
@@ -461,6 +476,7 @@ export async function createTimetableSession(
     const created = await tx.classSession.create({
       data: {
         sectionId: prepared.section.id,
+        offeringId: prepared.offeringId,
         title: prepared.value.title,
         startsAt: prepared.startsAt,
         endsAt: prepared.endsAt,
@@ -524,16 +540,24 @@ export async function deleteTimetableSession(
 ): Promise<{ ok: true } | TimetableFailure> {
   if (!actor.active || !isUuid(sessionId)) return denied();
   const section = await loadSection(sectionId, db);
-  if (!section || !canManageTimetable(actor, sectionScope(section))) return denied();
+  if (!section) return denied();
   const existing = await db.classSession.findFirst({
     where: { id: sessionId, sectionId: section.id },
     select: {
       id: true,
+      offeringId: true,
       attendanceRecords: { select: { id: true }, take: 1 },
       lessonProgress: { select: { id: true }, take: 1 },
     },
   });
   if (!existing) return denied();
+  const allowed = await offeringForStoredRow(
+    actor,
+    { offeringId: existing.offeringId, sectionId: section.id },
+    "attend",
+    db,
+  );
+  if (!allowed.ok) return denied();
   if (existing.attendanceRecords.length > 0 || existing.lessonProgress.length > 0) {
     return invalid("This class already has attendance, so it stays on record. Cancel it instead of deleting it.");
   }
@@ -558,6 +582,7 @@ export async function listTodayClasses(actor: Actor, now = new Date(), db: Db = 
   const rows = await db.classSession.findMany({
     where: {
       sectionId: { in: actor.enrolledSectionIds },
+      ...storedOfferingFilter(actor),
       status: { not: "CANCELLED" },
       startsAt: { gte: bounds.start, lt: bounds.end },
       section: { course: { centerId: actor.centerId } },
@@ -679,6 +704,7 @@ export async function listLearnerWeek(
   const rows = await db.classSession.findMany({
     where: {
       sectionId: { in: actor.enrolledSectionIds },
+      ...storedOfferingFilter(actor),
       status: { not: "CANCELLED" },
       startsAt: { gte: bounds.start, lt: bounds.end },
       section: { course: { centerId: actor.centerId } },

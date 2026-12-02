@@ -53,7 +53,13 @@ export async function loadLearnerPerformance(
   const learner = section?.learners.find((item) => item.id === learnerId);
   if (!section || !learner) return null;
   const grades = await db.gradeEntry.findMany({
-    where: { learnerId, assignment: { sectionId } },
+    where: {
+      learnerId,
+      assignment: {
+        sectionId,
+        ...(actor.role === "TEACHER" ? { offeringId: { in: actor.assignedOfferingIds } } : {}),
+      },
+    },
     select: { id: true },
   });
   try {
@@ -107,6 +113,7 @@ async function readSections(actor: Actor, sectionIds: string[], now: Date, db: D
         },
         assignments: {
           select: {
+            offeringId: true,
             id: true,
             title: true,
             kind: true,
@@ -119,6 +126,7 @@ async function readSections(actor: Actor, sectionIds: string[], now: Date, db: D
         },
         sessions: {
           select: {
+            offeringId: true,
             id: true,
             title: true,
             startsAt: true,
@@ -148,7 +156,15 @@ async function readSections(actor: Actor, sectionIds: string[], now: Date, db: D
   return rows
     .filter((row) => canViewPerformance(actor, { id: row.id, centerId: row.course.centerId }))
     .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
-    .map((row) => buildSectionPerformance(toInput(row, openIds, now)));
+    .map((row) => {
+      const assignments = actor.role === "TEACHER"
+        ? row.assignments.filter((item) => item.offeringId !== null && actor.assignedOfferingIds.includes(item.offeringId))
+        : row.assignments;
+      const sessions = actor.role === "TEACHER"
+        ? row.sessions.filter((item) => item.offeringId !== null && actor.assignedOfferingIds.includes(item.offeringId))
+        : row.sessions;
+      return buildSectionPerformance(toInput({ ...row, assignments, sessions }, openIds, now));
+    });
 }
 
 function toInput(

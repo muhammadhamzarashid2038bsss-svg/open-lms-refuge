@@ -7,6 +7,7 @@ import { Prisma } from "../../generated/prisma/client";
 import { isCurrentAssignment, reassignmentEndDate, utcDay } from "../auth/assignments";
 import { teacherChoiceLabel, type TeacherLabelSource } from "../lms/teacher-label";
 import { canReassignSection, canViewAuditLog, canViewHandoff, type Actor } from "../auth/permissions";
+import { resolveSectionOffering } from "../auth/offering-access";
 import { prisma } from "../db";
 import { visibleAuditMetadata, writeAuditEvent, writeRecordViews } from "./audit";
 import { measureHandoffLearner, type PerformanceInput } from "../lms/dashboard-metrics";
@@ -367,6 +368,11 @@ async function writeReport(
     },
   });
   if (!section) throw new HandoffError("That section could not be prepared.");
+  // A retired offering can still receive a handoff. The pack is a historical
+  // snapshot for the next teacher, not a new class, mark, or material. A group
+  // with two subjects is still refused, because the pack cannot guess which one.
+  const resolved = await resolveSectionOffering(section.id, tx);
+  if (!resolved.ok) throw new HandoffError(resolved.message);
   const centerId = section.course.centerId;
   const explicit = input.explicitIncomingId
     ? await tx.user.findUnique({
@@ -396,6 +402,7 @@ async function writeReport(
   const report = await tx.handoffReport.create({
     data: {
       sectionId: section.id,
+      offeringId: resolved.offering.id,
       outgoingTeacherId: input.outgoingTeacherId,
       incomingTeacherId: choice.incomingTeacherId,
       assignedToId: choice.assignedToId,
@@ -840,7 +847,13 @@ export async function listHandoffReports(actor: Actor): Promise<HandoffListItem[
   const rows = await prisma.handoffReport.findMany({
     where: actor.role === "CENTER_DIRECTOR"
       ? { section: { course: { centerId: actor.centerId } } }
-      : { assignedToId: actor.id, sectionId: { in: actor.assignedSectionIds } },
+      : {
+          assignedToId: actor.id,
+          OR: [
+            { offeringId: { in: actor.assignedOfferingIds } },
+            { offeringId: null, sectionId: { in: actor.assignedSectionIds } },
+          ],
+        },
     orderBy: { generatedAt: "desc" },
     take: 50,
     select: {
@@ -1040,6 +1053,7 @@ export async function readHandoffReport(
       reason: true,
       generatedAt: true,
       assignedToId: true,
+      offeringId: true,
       sectionNameSnapshot: true,
       courseTitleSnapshot: true,
       outgoingTeacher: { select: { displayName: true } },
@@ -1090,7 +1104,7 @@ export async function readHandoffReport(
   });
   if (!row) return null;
   const centerId = row.section.course.centerId;
-  if (!canViewHandoff(actor, { centerId, sectionId: row.section.id, assignedToId: row.assignedToId })) return null;
+  if (!canViewHandoff(actor, { centerId, sectionId: row.section.id, assignedToId: row.assignedToId, offeringId: row.offeringId })) return null;
   const noteIds = [...new Set(row.profiles.flatMap((profile) => profile.notes.filter((note) => note.progressNoteVersion?.body).map((note) => note.progressNoteId)))];
   try {
     await prisma.$transaction(async (tx) => {

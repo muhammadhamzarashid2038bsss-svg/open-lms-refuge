@@ -11,7 +11,9 @@ function actor(role: Actor["role"], assignedSectionIds: string[] = []): Actor {
     displayName: "Test",
     learnerId: null,
     assignedSectionIds,
+    assignedOfferingIds: [],
     enrolledSectionIds: [],
+    enrolledOfferingIds: [],
   };
 }
 
