@@ -5,6 +5,7 @@ import { readResourceForDownload } from "../lib/data/courses";
 import {
   createTimetableSession,
   deleteTimetableSession,
+  listLearnerWeek,
   listTodayClasses,
   readWeeklyTimetable,
   updateTimetableSession,
@@ -545,6 +546,88 @@ describe("weekly timetable access", () => {
       expect(removed.status).toBe(200);
     } finally {
       holder.actor = null;
+      await removeTestSessions();
+    }
+  });
+
+  it("lists one learner's week and leaves another learner's classes out", async () => {
+    await removeTestSessions();
+    try {
+      const monday = await createTimetableSession(
+        teacherOne,
+        morningId,
+        input({ title: "Timetable test week morning", weekOf: "2027-06-07", weekday: "MONDAY", startTime: "09:00", endTime: "10:00" }),
+      );
+      const saturday = await createTimetableSession(
+        teacherOne,
+        morningId,
+        input({
+          title: "Timetable test week saturday",
+          weekOf: "2027-06-07",
+          weekday: "SATURDAY",
+          startTime: "10:00",
+          endTime: "11:00",
+        }),
+      );
+      const cancelled = await createTimetableSession(
+        teacherOne,
+        morningId,
+        input({
+          title: "Timetable test week cancelled",
+          weekOf: "2027-06-07",
+          weekday: "WEDNESDAY",
+          startTime: "11:00",
+          endTime: "12:00",
+        }),
+      );
+      const afternoon = await createTimetableSession(
+        director,
+        afternoonId,
+        input({
+          title: "Timetable test week afternoon",
+          weekOf: "2027-06-07",
+          weekday: "TUESDAY",
+          startTime: "09:00",
+          endTime: "10:00",
+        }),
+      );
+      expect(monday.ok && saturday.ok && cancelled.ok && afternoon.ok).toBe(true);
+      if (!monday.ok || !saturday.ok || !cancelled.ok || !afternoon.ok) return;
+      const cancelledUpdate = await updateTimetableSession(teacherOne, morningId, cancelled.sessionId, {
+        ...input({
+          title: "Timetable test week cancelled",
+          weekOf: "2027-06-07",
+          weekday: "WEDNESDAY",
+          startTime: "11:00",
+          endTime: "12:00",
+        }),
+        status: "CANCELLED",
+      });
+      expect(cancelledUpdate.ok).toBe(true);
+
+      const during = new Date("2027-06-07T12:00:00.000Z");
+      const week = await listLearnerWeek(morningLearner, "2027-06-09", during);
+      expect(week.ok).toBe(true);
+      if (!week.ok) return;
+      expect(week.weekOf).toBe("2027-06-07");
+      expect(week.previousWeek).toBe("2027-05-31");
+      expect(week.nextWeek).toBe("2027-06-14");
+      expect(week.sessions.map((row) => row.id).sort()).toEqual([monday.sessionId, saturday.sessionId].sort());
+      expect(week.sessions.every((row) => row.detail === "Morning Group")).toBe(true);
+      expect(week.sessions.find((row) => row.id === saturday.sessionId)?.weekday).toBe("SATURDAY");
+
+      const other = await listLearnerWeek(afternoonLearner, "2027-06-07", during);
+      expect(other.ok).toBe(true);
+      if (!other.ok) return;
+      expect(other.sessions.map((row) => row.id)).toEqual([afternoon.sessionId]);
+      expect(other.sessions[0]?.detail).toBe("Afternoon Group");
+
+      const staff = await listLearnerWeek(teacherOne, "not-a-week", during);
+      expect(staff.ok).toBe(true);
+      if (!staff.ok) return;
+      expect(staff.sessions).toEqual([]);
+      expect(staff.weekOf).toBe("2027-06-07");
+    } finally {
       await removeTestSessions();
     }
   });

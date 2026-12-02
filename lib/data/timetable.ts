@@ -1,6 +1,7 @@
 import { Prisma, type DeliveryMode, type SessionStatus } from "../../generated/prisma/client";
 import { prisma } from "../db";
 import { canManageResource, canManageTimetable, canReadResource, canReadSection, type Actor } from "../auth/permissions";
+import type { WeekBoardSession } from "../lms/week-board";
 import {
   addCalendarDays,
   clockOfInstant,
@@ -628,4 +629,81 @@ export async function listTodayClasses(actor: Actor, now = new Date(), db: Db = 
     });
   }
   return { ok: true, classes };
+}
+
+export type LearnerWeekResult =
+  | {
+      ok: true;
+      timeZone: string;
+      weekOf: string;
+      previousWeek: string;
+      nextWeek: string;
+      sessions: WeekBoardSession[];
+    }
+  | { ok: false; message: string };
+
+const WEEK_CLOCK = "The center clock setting needs a fix before this week's classes can be shown.";
+
+/// Classes for one learner across every section they are enrolled in.
+/// This reads the same ClassSession rows as the section timetable. There is
+/// no second weekly table. Cancelled classes are left out, matching today's
+/// list, because the learner does not need to attend them. A staff account
+/// gets the centre week and no classes, so this query cannot open someone
+/// else's sections.
+export async function listLearnerWeek(
+  actor: Actor,
+  weekOf: string | null,
+  now = new Date(),
+  db: Db = prisma,
+): Promise<LearnerWeekResult> {
+  if (!actor.active) return { ok: false, message: WEEK_CLOCK };
+  const center = await db.center.findUnique({
+    where: { id: actor.centerId },
+    select: { timezone: true },
+  });
+  if (!center || !localDateOfInstant(now, center.timezone)) return { ok: false, message: WEEK_CLOCK };
+  const today = localDateOfInstant(now, center.timezone);
+  if (!today) return { ok: false, message: WEEK_CLOCK };
+  const requested = weekOf ? parseIsoDate(weekOf) : null;
+  const monday = mondayOnOrBefore(requested ?? today);
+  const bounds = weekBounds(monday, center.timezone);
+  if (!bounds) return { ok: false, message: WEEK_CLOCK };
+  const week = formatCivilDate(monday);
+  const previousWeek = formatCivilDate(addCalendarDays(monday, -7));
+  const nextWeek = formatCivilDate(addCalendarDays(monday, 7));
+
+  if (actor.role !== "STUDENT" || !actor.learnerId || actor.enrolledSectionIds.length === 0) {
+    return { ok: true, timeZone: center.timezone, weekOf: week, previousWeek, nextWeek, sessions: [] };
+  }
+
+  const rows = await db.classSession.findMany({
+    where: {
+      sectionId: { in: actor.enrolledSectionIds },
+      status: { not: "CANCELLED" },
+      startsAt: { gte: bounds.start, lt: bounds.end },
+      section: { course: { centerId: actor.centerId } },
+    },
+    select: {
+      id: true,
+      startsAt: true,
+      section: { select: { name: true, course: { select: { id: true, title: true } } } },
+    },
+    orderBy: { startsAt: "asc" },
+  });
+
+  const sessions: WeekBoardSession[] = [];
+  for (const row of rows) {
+    const startTime = clockOfInstant(row.startsAt, center.timezone);
+    const weekday = weekdayOfInstant(row.startsAt, center.timezone);
+    if (!startTime || !weekday) continue;
+    sessions.push({
+      id: row.id,
+      courseKey: row.section.course.id,
+      courseName: row.section.course.title,
+      startTime,
+      weekday,
+      detail: row.section.name,
+    });
+  }
+  return { ok: true, timeZone: center.timezone, weekOf: week, previousWeek, nextWeek, sessions };
 }

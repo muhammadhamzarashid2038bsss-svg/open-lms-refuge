@@ -17,10 +17,10 @@ const tapClass =
   "inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-lg border px-3 py-2 text-center text-sm font-semibold leading-5 text-balance focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink sm:w-auto";
 
 const statusTone: Record<AttendanceStatusName, { selected: string; idle: string; badge: "mint" | "rose" | "butter" | "sky" }> = {
-  PRESENT: { selected: "border-green-700 bg-green-700 text-white", idle: "border-green-700/40 bg-mint-fill text-mint-ink", badge: "mint" },
-  ABSENT: { selected: "border-rose-700 bg-rose-700 text-white", idle: "border-rose-700/40 bg-rose-fill text-rose-ink", badge: "rose" },
-  LATE: { selected: "border-amber-700 bg-amber-700 text-white", idle: "border-amber-700/40 bg-butter-fill text-butter-ink", badge: "butter" },
-  EXCUSED: { selected: "border-sky-700 bg-sky-700 text-white", idle: "border-sky-700/40 bg-sky-fill text-sky-ink", badge: "sky" },
+  PRESENT: { selected: "border-mint-solid bg-mint-solid text-on-accent", idle: "border-mint-solid/40 bg-mint-fill text-mint-ink", badge: "mint" },
+  ABSENT: { selected: "border-rose-solid bg-rose-solid text-on-accent", idle: "border-rose-solid/40 bg-rose-fill text-rose-ink", badge: "rose" },
+  LATE: { selected: "border-butter-solid bg-butter-solid text-on-accent", idle: "border-butter-solid/40 bg-butter-fill text-butter-ink", badge: "butter" },
+  EXCUSED: { selected: "border-sky-solid bg-sky-solid text-on-accent", idle: "border-sky-solid/40 bg-sky-fill text-sky-ink", badge: "sky" },
 };
 
 function statusLine(learner: LearnerDraft): string {
@@ -69,7 +69,7 @@ export function AttendanceSheetView({
               key={learner.learnerId}
               id={`learner-${learner.learnerId}`}
               aria-labelledby={`learner-name-${learner.learnerId}`}
-              className="min-w-0 rounded-2xl border border-slate-200 bg-page p-4 shadow-sm"
+              className="min-w-0 rounded-2xl border border-line bg-card p-4 shadow-sm"
             >
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <h2 id={`learner-name-${learner.learnerId}`} className="sr-only">
@@ -107,7 +107,7 @@ export function AttendanceSheetView({
                         <button
                           key={reason}
                           className={`inline-flex min-h-11 items-center rounded-full border px-3 py-2 text-sm font-medium text-balance ${
-                            selected ? "border-violet-700 bg-violet-700 text-white" : "border-violet-300 bg-lavender-fill text-lavender-ink"
+                            selected ? "border-lavender-solid bg-lavender-solid text-on-accent" : "border-lavender-accent/40 bg-lavender-fill text-lavender-ink"
                           }`}
                           type="button"
                           aria-pressed={selected}
@@ -138,7 +138,7 @@ export function AttendanceSheetView({
       </div>
       <div
         data-attendance-actions=""
-        className="sticky bottom-0 z-20 flex shrink-0 flex-col gap-2 border-t border-slate-200 bg-page pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        className="sticky bottom-0 z-20 flex shrink-0 flex-col gap-2 border-t border-line bg-page pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
         <p aria-live="polite" className="text-base font-semibold">
           Marked {counts.marked}. Not marked yet {counts.unmarked}. Ready to save {counts.pending}.

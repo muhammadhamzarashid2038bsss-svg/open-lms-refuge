@@ -36,7 +36,7 @@ const NO_FACTORY = "This phone cannot safely keep an offline edit. This edit was
 const EDITING_LOADING = "Checking marks saved on this phone. Editing stays off until that check finishes.";
 const EDITING_UNSAFE = "Grade editing is unavailable because the marks saved on this phone could not be safely read.";
 const inputClass =
-  "min-h-12 w-full max-w-xs rounded-lg border-2 border-zinc-950 bg-white px-2 text-lg focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-zinc-950";
+  "min-h-12 w-full max-w-xs rounded-lg border-2 border-zinc-950 bg-card px-2 text-lg focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-zinc-950";
 
 function ResultLine({ notice }: { notice: Notice | null; noticeRef: RefObject<HTMLParagraphElement | null> }) {
   if (!notice) return null;
@@ -256,7 +256,7 @@ export function SectionGradebook({
           </p>
           <div className="flex flex-col gap-4" data-gradebook-layout="learners">
             {book.learners.map((learner) => (
-              <section key={learner.id} aria-labelledby={`learner-${learner.id}`} className="rounded-lg border-2 border-zinc-950 bg-white p-3">
+              <section key={learner.id} aria-labelledby={`learner-${learner.id}`} className="rounded-lg border-2 border-zinc-950 bg-card p-3">
                 <h2 id={`learner-${learner.id}`} className="text-2xl font-semibold leading-tight">
                   {learner.displayName}
                 </h2>

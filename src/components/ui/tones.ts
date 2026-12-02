@@ -50,6 +50,8 @@ type ToneClasses = {
   accentText: string;
   ink: string;
   border: string;
+  // Dark enough for white text in both themes.
+  solid: string;
 };
 
 export const toneClasses: Record<Tone, ToneClasses> = {
@@ -59,6 +61,7 @@ export const toneClasses: Record<Tone, ToneClasses> = {
     accentText: "text-lavender-accent",
     ink: "text-lavender-ink",
     border: "border-lavender-accent",
+    solid: "bg-lavender-solid",
   },
   sky: {
     fill: "bg-sky-fill",
@@ -66,6 +69,7 @@ export const toneClasses: Record<Tone, ToneClasses> = {
     accentText: "text-sky-accent",
     ink: "text-sky-ink",
     border: "border-sky-accent",
+    solid: "bg-sky-solid",
   },
   mint: {
     fill: "bg-mint-fill",
@@ -73,6 +77,7 @@ export const toneClasses: Record<Tone, ToneClasses> = {
     accentText: "text-mint-accent",
     ink: "text-mint-ink",
     border: "border-mint-accent",
+    solid: "bg-mint-solid",
   },
   peach: {
     fill: "bg-peach-fill",
@@ -80,6 +85,7 @@ export const toneClasses: Record<Tone, ToneClasses> = {
     accentText: "text-peach-accent",
     ink: "text-peach-ink",
     border: "border-peach-accent",
+    solid: "bg-peach-solid",
   },
   butter: {
     fill: "bg-butter-fill",
@@ -87,6 +93,7 @@ export const toneClasses: Record<Tone, ToneClasses> = {
     accentText: "text-butter-accent",
     ink: "text-butter-ink",
     border: "border-butter-accent",
+    solid: "bg-butter-solid",
   },
   rose: {
     fill: "bg-rose-fill",
@@ -94,6 +101,7 @@ export const toneClasses: Record<Tone, ToneClasses> = {
     accentText: "text-rose-accent",
     ink: "text-rose-ink",
     border: "border-rose-accent",
+    solid: "bg-rose-solid",
   },
   teal: {
     fill: "bg-teal-fill",
@@ -101,6 +109,7 @@ export const toneClasses: Record<Tone, ToneClasses> = {
     accentText: "text-teal-accent",
     ink: "text-teal-ink",
     border: "border-teal-accent",
+    solid: "bg-teal-solid",
   },
 };
 

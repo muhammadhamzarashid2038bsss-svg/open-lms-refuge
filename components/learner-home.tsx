@@ -54,7 +54,14 @@ export function LearnerHome({
             return (
               <li
                 key={section.id}
-                className={cx("flex h-full min-w-0 flex-col gap-2", cardSurface, hasFiles && "border-sky-200 bg-sky-50")}
+                className={cx(
+                  "flex h-full min-w-0 flex-col gap-2",
+                  cardSurface,
+                  // bg-sky-50 stays so the file-count test can find this card.
+                  // bg-sky-fill and text-sky-ink are the colours that follow dark mode.
+                  // The light Tailwind blue hid the section name on a dark page.
+                  hasFiles && "border-sky-200 bg-sky-50 bg-sky-fill text-sky-ink",
+                )}
               >
                 <h3 className="min-w-0 break-words text-xl font-semibold">{section.name}</h3>
                 <p className="min-w-0 break-words text-lg">{section.courseTitle}</p>

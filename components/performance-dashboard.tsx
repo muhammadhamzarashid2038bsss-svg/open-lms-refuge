@@ -35,9 +35,9 @@ function PerformanceTable({
   stickyFirst?: boolean;
   lead?: "th" | "td";
 }) {
-  const headerLead = stickyFirst ? `${headClass} sticky left-0 bg-white` : headClass;
+  const headerLead = stickyFirst ? `${headClass} sticky left-0 bg-card` : headClass;
   const bodyLead = stickyFirst
-    ? `${cellClass} sticky left-0 bg-white text-left font-medium`
+    ? `${cellClass} sticky left-0 bg-card text-left font-medium`
     : lead === "th"
       ? `${cellClass} text-left font-medium`
       : cellClass;

@@ -4,6 +4,10 @@ import { useState } from "react";
 import type { RoleName } from "@/lib/auth/permissions";
 import { roleLabel } from "@/lib/navigation";
 import { Palette } from "lucide-react";
+import { WeekBoard } from "@/components/week-board";
+import { WorkToDoCard } from "@/components/work-to-do";
+import type { WeekBoardSession } from "@/lib/lms/week-board";
+import type { WorkSource } from "@/lib/lms/work-to-do";
 import {
   Alert,
   AppShell,
@@ -33,6 +37,66 @@ const NAMES: Record<RoleName, string> = {
 const TONES: Tone[] = ["lavender", "sky", "mint", "peach", "butter", "rose", "teal"];
 
 const STATUSES: StatusVariant[] = ["error", "warning", "success", "info"];
+
+const SAMPLE_NOW = "2026-12-02T08:00:00.000Z";
+
+const SAMPLE_WORK: WorkSource[] = [
+  {
+    id: "work-map",
+    title: "Map sketch",
+    sectionName: "Afternoon Group",
+    courseTitle: "English",
+    dueAt: "2026-11-28T16:00:00.000Z",
+    submitted: false,
+  },
+  {
+    id: "work-story",
+    title: "Read the short story",
+    sectionName: "Morning Group",
+    courseTitle: "English",
+    dueAt: "2026-12-02T16:00:00.000Z",
+    submitted: false,
+  },
+  {
+    id: "work-tables",
+    title: "Times table sheet",
+    sectionName: "Morning Group",
+    courseTitle: "Number sense",
+    dueAt: "2026-12-03T16:00:00.000Z",
+    submitted: false,
+  },
+  {
+    id: "work-photo",
+    title: "Photo of the exercise",
+    sectionName: "Morning Group",
+    courseTitle: "Number sense",
+    dueAt: "2026-12-04T16:00:00.000Z",
+    submitted: false,
+  },
+  {
+    id: "work-notes",
+    title: "Listening notes",
+    sectionName: "Afternoon Group",
+    courseTitle: "English",
+    dueAt: null,
+    submitted: false,
+  },
+  {
+    id: "work-sent",
+    title: "Already sent practice",
+    sectionName: "Morning Group",
+    courseTitle: "English",
+    dueAt: "2026-12-01T16:00:00.000Z",
+    submitted: true,
+  },
+];
+
+const SAMPLE_WEEK: WeekBoardSession[] = [
+  { id: "class-mon", courseKey: "english", courseName: "English", startTime: "09:00", weekday: "MONDAY", detail: "Morning Group" },
+  { id: "class-wed", courseKey: "english", courseName: "English", startTime: "11:00", weekday: "WEDNESDAY", detail: "Morning Group" },
+  { id: "class-fri", courseKey: "numbers", courseName: "Number sense", startTime: "14:00", weekday: "FRIDAY", detail: "Afternoon Group" },
+  { id: "class-sat", courseKey: "english", courseName: "English", startTime: "10:00", weekday: "SATURDAY", detail: "Morning Group" },
+];
 
 export function UiKitScreen() {
   const [role, setRole] = useState<RoleName>("TEACHER");
@@ -129,6 +193,39 @@ export function UiKitScreen() {
           </div>
         </section>
 
+        <section id="learner-home" className="flex flex-col gap-3">
+          <h2 className="text-xl font-semibold text-ink">Learner home</h2>
+          <p className="text-lg leading-7 text-muted">
+            Sample classes and homework. On a wide screen the greeting and the work list share the first row. This week
+            is the full width. Nothing here is a real learner.
+          </p>
+          <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-3">
+            <div className="min-w-0 xl:col-span-2">
+              <WelcomeBanner role="STUDENT" name={NAMES.STUDENT} lede="Your classes and files for this centre." />
+            </div>
+            <div className="min-w-0 xl:col-span-1">
+              <WorkToDoCard
+                items={SAMPLE_WORK}
+                timeZone="UTC"
+                nowIso={SAMPLE_NOW}
+                tone="peach"
+                seeAllHref="#homework"
+                waitingAssignmentIds={["work-photo"]}
+              />
+            </div>
+          </div>
+          <WeekBoard
+            sessions={SAMPLE_WEEK}
+            weekOf="2026-11-30"
+            timeZone="UTC"
+            previousHref="#previous-week"
+            nextHref="#next-week"
+            nowIso={SAMPLE_NOW}
+            todayHref="#today"
+            roleTone="sky"
+          />
+        </section>
+
         <section className="flex max-w-xl flex-col gap-4">
           <h2 className="text-xl font-semibold text-ink">Fields</h2>
           <FormField id="centre-code" label="Centre code">
@@ -151,6 +248,41 @@ export function UiKitScreen() {
           >
             When a list has nothing in it, this block explains that in plain words.
           </EmptyState>
+        </section>
+
+        <section className="dark flex flex-col gap-4 rounded-2xl bg-page p-4 text-ink md:p-5">
+          <h2 className="text-xl font-semibold text-ink">Dark</h2>
+          <p className="text-lg leading-7 text-muted">
+            The same pieces on the dark page. System follows the phone. Light and Dark are saved on this device.
+          </p>
+          <WelcomeBanner role="STUDENT" name={NAMES.STUDENT} lede="Your classes and files for this centre." />
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {TONES.map((tone) => (
+              <WidgetCard key={tone} tone={tone} title={tone} icon={Palette}>
+                Deep fill, the same hue, and light text.
+              </WidgetCard>
+            ))}
+          </div>
+          {STATUSES.map((variant) => (
+            <Alert
+              key={variant}
+              variant={variant}
+              title={variant === "error" ? "Not saved" : variant === "warning" ? "Check this" : variant === "success" ? "Saved" : "Note"}
+            >
+              {variant === "error"
+                ? "The email or password is not right."
+                : variant === "warning"
+                  ? "Homework saved on this phone could not be counted."
+                  : variant === "success"
+                    ? "The new PIN is saved."
+                    : "A person decides what to do with a check-in suggestion."}
+            </Alert>
+          ))}
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <Button variant="primary">Save</Button>
+            <Button variant="secondary">Cancel</Button>
+            <Button variant="danger">Switch off</Button>
+          </div>
         </section>
 
         {noted ? <Alert variant="info" title="Preview only">{noted}</Alert> : null}

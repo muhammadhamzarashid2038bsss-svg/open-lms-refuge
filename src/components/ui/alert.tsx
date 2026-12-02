@@ -21,7 +21,8 @@ export function Alert({
   variant: StatusVariant;
   title: string;
   children: ReactNode;
-  // Only the phone sync strips pass this. A form error or warning stays large.
+  // The learner homework strip. It stays one line at every width.
+  // A form error or warning does not pass this, and stays large.
   compact?: boolean;
 }) {
   const colors = toneClasses[STATUS_TONE[variant]];
@@ -48,39 +49,37 @@ export function Alert({
         "flex overflow-hidden border outline-none",
         colors.fill,
         colors.border,
-        compact ? `${syncStripCompact.radius} md:rounded-lg` : "rounded-lg",
+        compact ? syncStripCompact.radius : "rounded-lg",
       )}
     >
       <span className={cx("w-1.5 shrink-0", colors.accentBg)} aria-hidden="true" />
       <div
         className={cx(
-          "flex min-w-0 px-3",
-          compact ? "items-center gap-2 py-2 md:items-start md:gap-3 md:py-3" : "items-start gap-3 py-3",
+          "flex min-w-0 flex-1 px-3",
+          compact ? "items-center gap-2 py-2" : "items-start gap-3 py-3",
         )}
       >
         <Icon
           aria-hidden="true"
-          className={cx(
-            "shrink-0",
-            colors.accentText,
-            compact ? `${syncStripCompact.icon} md:mt-0.5 md:size-6` : "mt-0.5 size-6",
-          )}
+          className={cx("shrink-0", colors.accentText, compact ? syncStripCompact.icon : "mt-0.5 size-6")}
         />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p
             className={cx(
               "font-semibold",
               colors.ink,
-              compact ? "inline text-sm leading-snug md:block md:text-lg md:leading-6" : "text-lg leading-6",
+              compact ? "text-sm leading-snug" : "text-lg leading-6",
             )}
           >
             {/* The dot is decoration. The title and the sentence are already read aloud.
-                nowrap keeps "Sent ·" on the first line when the sentence wraps on a narrow phone. */}
+                nowrap keeps "Sent ·" together when the sentence wraps on a narrow phone.
+                The learner strip stays this one line on a wide screen too, so it does
+                not grow taller than the attendance strip. */}
             {compact ? (
-              <span className="whitespace-nowrap md:whitespace-normal">
+              <span className="whitespace-nowrap">
                 {title}
                 {showJoin ? (
-                  <span className="md:hidden" aria-hidden="true">
+                  <span aria-hidden="true">
                     {" · "}
                   </span>
                 ) : null}
@@ -88,18 +87,13 @@ export function Alert({
             ) : (
               title
             )}
+            {compact ? (
+              <span className="font-semibold">{children}</span>
+            ) : null}
           </p>
-          <div
-            className={cx(
-              "break-words",
-              colors.ink,
-              compact
-                ? "inline text-sm font-semibold leading-snug md:block md:text-lg md:font-normal md:leading-7"
-                : "text-lg leading-7",
-            )}
-          >
-            {children}
-          </div>
+          {compact ? null : (
+            <div className={cx("break-words text-lg leading-7", colors.ink)}>{children}</div>
+          )}
         </div>
       </div>
     </div>

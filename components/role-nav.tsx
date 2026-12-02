@@ -7,12 +7,12 @@ import type { RoleName } from "@/lib/auth/permissions";
 import { currentDestinationId, linkKind, navigationFor, visibleHref, type NavDestination } from "@/lib/navigation";
 
 const focusClass =
-  "focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-zinc-950";
+  "focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ink";
 
 function itemClass(current: boolean, block: boolean): string {
-  const tone = current ? "bg-zinc-950 text-white" : "bg-white text-zinc-950";
+  const tone = current ? "bg-inverse text-on-inverse" : "bg-card text-ink";
   const shape = block ? "flex w-full" : "inline-flex";
-  return `${shape} min-h-12 items-center rounded-lg border-2 border-zinc-950 px-3 text-base font-medium ${tone} ${focusClass}`;
+  return `${shape} min-h-12 items-center rounded-lg border border-line px-3 text-base font-medium ${tone} ${focusClass}`;
 }
 
 function measureMenu(button: HTMLButtonElement) {
@@ -196,7 +196,7 @@ function DestinationMenu({
       <ul
         ref={menuRef}
         id={menuId}
-        className="z-40 flex min-w-48 max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-y-auto rounded-lg border-2 border-zinc-950 bg-white p-2"
+        className="z-40 flex min-w-48 max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-y-auto rounded-lg border border-line bg-card p-2"
         style={{ position: "fixed", top: box.top, left: box.left, right: box.right, maxHeight: box.maxHeight }}
       >
         {wide.map((item) => (

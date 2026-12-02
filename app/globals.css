@@ -1,37 +1,54 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
   --background: #ffffff;
   --foreground: #171717;
   /* Soft off-white. Pure white glares on a cheap phone in the sun.
-     Existing pages still paint their own white until they move into AppShell. */
+     Cards sit one step above the page so a form is easy to find. */
   --page: #f5f6fa;
+  --card: #ffffff;
   --ink: #1e293b;
   --muted: #64748b;
+  /* Quiet text stays as light as AA contrast allows on this page. */
+  --faint: #64748b;
+  --line: #e2e8f0;
+  --chip: #e2e8f0;
+  --inverse: #0f172a;
+  --on-inverse: #ffffff;
+  /* White on the solid hue. Coloured buttons keep this in both themes. */
+  --on-accent: #ffffff;
   /* Each tone is a light fill, a stronger accent for bars and icons, and a
      dark text color. The accent alone is too faint for a sentence on the fill,
-     especially butter. */
+     especially butter. Solid is the button colour: dark enough for white text. */
   --lavender-fill: #ede9fe;
   --lavender-accent: #7c3aed;
   --lavender-ink: #4c1d95;
+  --lavender-solid: #6d28d9;
   --sky-fill: #e0f2fe;
   --sky-accent: #0284c7;
   --sky-ink: #0c4a6e;
+  --sky-solid: #0369a1;
   --mint-fill: #dcfce7;
   --mint-accent: #16a34a;
   --mint-ink: #14532d;
+  --mint-solid: #15803d;
   --peach-fill: #ffedd5;
   --peach-accent: #ea580c;
   --peach-ink: #9a3412;
+  --peach-solid: #c2410c;
   --butter-fill: #fef9c3;
   --butter-accent: #ca8a04;
   --butter-ink: #713f12;
+  --butter-solid: #b45309;
   --rose-fill: #ffe4e6;
   --rose-accent: #e11d48;
   --rose-ink: #9f1239;
+  --rose-solid: #be123c;
   --teal-fill: #ccfbf1;
   --teal-accent: #0d9488;
   --teal-ink: #115e59;
+  --teal-solid: #0f766e;
 }
 
 @theme inline {
@@ -40,29 +57,136 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --color-page: var(--page);
+  --color-card: var(--card);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-chip: var(--chip);
+  --color-inverse: var(--inverse);
+  --color-on-inverse: var(--on-inverse);
+  --color-on-accent: var(--on-accent);
   --color-lavender-fill: var(--lavender-fill);
   --color-lavender-accent: var(--lavender-accent);
   --color-lavender-ink: var(--lavender-ink);
+  --color-lavender-solid: var(--lavender-solid);
   --color-sky-fill: var(--sky-fill);
   --color-sky-accent: var(--sky-accent);
   --color-sky-ink: var(--sky-ink);
+  --color-sky-solid: var(--sky-solid);
   --color-mint-fill: var(--mint-fill);
   --color-mint-accent: var(--mint-accent);
   --color-mint-ink: var(--mint-ink);
+  --color-mint-solid: var(--mint-solid);
   --color-peach-fill: var(--peach-fill);
   --color-peach-accent: var(--peach-accent);
   --color-peach-ink: var(--peach-ink);
+  --color-peach-solid: var(--peach-solid);
   --color-butter-fill: var(--butter-fill);
   --color-butter-accent: var(--butter-accent);
   --color-butter-ink: var(--butter-ink);
+  --color-butter-solid: var(--butter-solid);
   --color-rose-fill: var(--rose-fill);
   --color-rose-accent: var(--rose-accent);
   --color-rose-ink: var(--rose-ink);
+  --color-rose-solid: var(--rose-solid);
   --color-teal-fill: var(--teal-fill);
   --color-teal-accent: var(--teal-accent);
   --color-teal-ink: var(--teal-ink);
+  --color-teal-solid: var(--teal-solid);
+}
+
+/* Dark slate, not pure black. Cards are one step lighter than the page.
+   Text on these surfaces meets WCAG AA. Each pastel keeps its hue: a deep
+   fill, light text, a brighter accent for icons, and the same solid button. */
+.dark {
+  color-scheme: dark;
+  --background: #0f172a;
+  --foreground: #f8fafc;
+  --page: #0f172a;
+  --card: #1e293b;
+  --ink: #f8fafc;
+  --muted: #cbd5e1;
+  --faint: #94a3b8;
+  --line: #64748b;
+  --chip: #334155;
+  --inverse: #f8fafc;
+  --on-inverse: #0f172a;
+  --on-accent: #ffffff;
+  --lavender-fill: #2a2340;
+  --lavender-accent: #c4b5fd;
+  --lavender-ink: #ede9fe;
+  --lavender-solid: #6d28d9;
+  --sky-fill: #0c2a3d;
+  --sky-accent: #7dd3fc;
+  --sky-ink: #e0f2fe;
+  --sky-solid: #0369a1;
+  --mint-fill: #10281c;
+  --mint-accent: #86efac;
+  --mint-ink: #dcfce7;
+  --mint-solid: #15803d;
+  --peach-fill: #3a2416;
+  --peach-accent: #fdba74;
+  --peach-ink: #ffedd5;
+  --peach-solid: #c2410c;
+  --butter-fill: #33280e;
+  --butter-accent: #fde047;
+  --butter-ink: #fef9c3;
+  --butter-solid: #b45309;
+  --rose-fill: #3b1520;
+  --rose-accent: #fda4af;
+  --rose-ink: #ffe4e6;
+  --rose-solid: #be123c;
+  --teal-fill: #102c2a;
+  --teal-accent: #5eead4;
+  --teal-ink: #ccfbf1;
+  --teal-solid: #0f766e;
+}
+
+/* The print route sets this before paint. It wins over .dark so a handoff
+   report stays on paper colours even when the phone is using the dark theme. */
+html[data-theme-lock="light"] {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #171717;
+  --page: #f5f6fa;
+  --card: #ffffff;
+  --ink: #1e293b;
+  --muted: #64748b;
+  --faint: #64748b;
+  --line: #e2e8f0;
+  --chip: #e2e8f0;
+  --inverse: #0f172a;
+  --on-inverse: #ffffff;
+  --on-accent: #ffffff;
+  --lavender-fill: #ede9fe;
+  --lavender-accent: #7c3aed;
+  --lavender-ink: #4c1d95;
+  --lavender-solid: #6d28d9;
+  --sky-fill: #e0f2fe;
+  --sky-accent: #0284c7;
+  --sky-ink: #0c4a6e;
+  --sky-solid: #0369a1;
+  --mint-fill: #dcfce7;
+  --mint-accent: #16a34a;
+  --mint-ink: #14532d;
+  --mint-solid: #15803d;
+  --peach-fill: #ffedd5;
+  --peach-accent: #ea580c;
+  --peach-ink: #9a3412;
+  --peach-solid: #c2410c;
+  --butter-fill: #fef9c3;
+  --butter-accent: #ca8a04;
+  --butter-ink: #713f12;
+  --butter-solid: #b45309;
+  --rose-fill: #ffe4e6;
+  --rose-accent: #e11d48;
+  --rose-ink: #9f1239;
+  --rose-solid: #be123c;
+  --teal-fill: #ccfbf1;
+  --teal-accent: #0d9488;
+  --teal-ink: #115e59;
+  --teal-solid: #0f766e;
 }
 
 /* System fonts only. A web font is another download on prepaid data.
@@ -121,8 +245,30 @@
   border-width: 1px;
 }
 
-.app-foundation :where(.border-zinc-950, .border-black) {
-  border-color: #e2e8f0;
+.app-foundation :where(.border-zinc-950, .border-black, .border-slate-200, .border-slate-300, .border-zinc-300, .border-zinc-400) {
+  border-color: var(--line);
+}
+
+/* Older screens still say bg-white or text-zinc-950. The class stays, because
+   a test looks for some of those names. The paint follows the theme. */
+.app-foundation :where(.bg-white) {
+  background-color: var(--card);
+}
+
+.app-foundation :where(.bg-zinc-50, .bg-slate-100, .bg-slate-200) {
+  background-color: var(--chip);
+}
+
+.app-foundation :where(.text-zinc-950, .text-zinc-900, .text-black) {
+  color: var(--ink);
+}
+
+.app-foundation :where(.text-zinc-700, .text-zinc-800, .text-slate-600, .text-slate-700) {
+  color: var(--muted);
+}
+
+.app-foundation :where(.text-slate-300, .text-slate-400) {
+  color: var(--faint);
 }
 
 /* Paragraphs inside a content card use the card width. The page rule of
@@ -138,11 +284,10 @@
   scroll-margin-top: 5.5rem;
 }
 
-/* Shared phones are often set to a dark system theme. Keep this page white
-   with dark text so it stays readable in bright light. */
+/* The saved theme paints the page. System follows the phone. */
 body {
-  background: #ffffff;
-  color: #171717;
+  background: var(--page);
+  color: var(--ink);
   font-family: Arial, Helvetica, sans-serif;
 }
 
@@ -161,9 +306,9 @@ body {
   z-index: 60;
   transform: translateY(-150%);
   min-height: 3rem;
-  border: 2px solid #171717;
-  background: #ffffff;
-  color: #171717;
+  border: 2px solid var(--ink);
+  background: var(--card);
+  color: var(--ink);
   padding: 0.75rem 1rem;
   font-size: 1.125rem;
   font-weight: 600;
@@ -176,7 +321,7 @@ body {
 /* The skip link sits above the sticky header while it is focused. */
 
 
-/* Shared phones are used in bright light. A dark ring shows where the keyboard is.
+/* A strong ring shows where the keyboard is, in either theme.
    The ring is unlayered so it stays visible over Tailwind's focus reset. */
 a:focus-visible,
 button:focus-visible,
@@ -184,6 +329,53 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 summary:focus-visible {
-  outline: 3px solid #171717;
+  outline: 3px solid var(--ink);
   outline-offset: 3px;
+}
+
+/* Paper stays light. A dark screen would spend a lot of ink. */
+@media print {
+  html.dark {
+    color-scheme: light;
+    --background: #ffffff;
+    --foreground: #171717;
+    --page: #f5f6fa;
+    --card: #ffffff;
+    --ink: #1e293b;
+    --muted: #64748b;
+    --faint: #64748b;
+    --line: #e2e8f0;
+    --chip: #e2e8f0;
+    --inverse: #0f172a;
+    --on-inverse: #ffffff;
+    --on-accent: #ffffff;
+    --lavender-fill: #ede9fe;
+    --lavender-accent: #7c3aed;
+    --lavender-ink: #4c1d95;
+    --lavender-solid: #6d28d9;
+    --sky-fill: #e0f2fe;
+    --sky-accent: #0284c7;
+    --sky-ink: #0c4a6e;
+    --sky-solid: #0369a1;
+    --mint-fill: #dcfce7;
+    --mint-accent: #16a34a;
+    --mint-ink: #14532d;
+    --mint-solid: #15803d;
+    --peach-fill: #ffedd5;
+    --peach-accent: #ea580c;
+    --peach-ink: #9a3412;
+    --peach-solid: #c2410c;
+    --butter-fill: #fef9c3;
+    --butter-accent: #ca8a04;
+    --butter-ink: #713f12;
+    --butter-solid: #b45309;
+    --rose-fill: #ffe4e6;
+    --rose-accent: #e11d48;
+    --rose-ink: #9f1239;
+    --rose-solid: #be123c;
+    --teal-fill: #ccfbf1;
+    --teal-accent: #0d9488;
+    --teal-ink: #115e59;
+    --teal-solid: #0f766e;
+  }
 }
