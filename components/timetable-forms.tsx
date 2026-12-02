@@ -4,6 +4,8 @@ import { useActionState, useState } from "react";
 import { createTimetableAction, updateTimetableAction } from "@/app/actions/timetable";
 import type { FormState } from "@/app/actions/courses";
 import { DELIVERY_MODES, WEEKDAYS, deliveryLabel, weekdayLabel } from "@/lib/lms/timetable";
+import { Alert } from "@/src/components/ui/alert";
+import { FormCard } from "@/src/components/ui/card";
 import { buttonClass, inputClass, labelClass, secondaryButtonClass } from "./ui";
 
 const initial: FormState = {};
@@ -122,20 +124,16 @@ export function AddSessionForm({
   const [state, action, pending] = useActionState(createTimetableAction, initial);
   const [deliveryMode, setDeliveryMode] = useState("IN_PERSON");
   return (
-    <form action={action} className="flex flex-col gap-4 rounded-lg border-2 border-zinc-950 p-4">
+    <FormCard action={action}>
       <h2 className="text-xl font-semibold">Add a class</h2>
       <input type="hidden" name="sectionId" value={sectionId} />
       <input type="hidden" name="weekOf" value={weekOf} />
       <SessionFields deliveryMode={deliveryMode} resources={resources} onMode={setDeliveryMode} />
-      {state.error ? (
-        <p role="alert" className="text-lg font-medium">
-          {state.error}
-        </p>
-      ) : null}
+      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
       <button className={buttonClass} type="submit" disabled={pending}>
         {pending ? "Saving…" : "Add class"}
       </button>
-    </form>
+    </FormCard>
   );
 }
 
@@ -181,11 +179,7 @@ export function EditSessionForm({
           resources={resources}
           onMode={setDeliveryMode}
         />
-        {state.error ? (
-          <p role="alert" className="text-lg font-medium">
-            {state.error}
-          </p>
-        ) : null}
+        {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
         <button className={buttonClass} type="submit" name="intent" value="save" disabled={pending}>
           {pending ? "Saving…" : "Save changes"}
         </button>

@@ -4,18 +4,18 @@ import { readDeviceBackup } from "@/lib/device/browser";
 import { decideSignOut } from "@/lib/device/offline-decisions";
 import { performPhoneSignOut, PHONE_PRIVACY_EVENT } from "@/lib/device/phone-access";
 import { revokeServerSession } from "@/lib/device/revoke-session";
+import { LogOut } from "lucide-react";
+import { Button } from "@/src/components/ui/button";
 import { usePhoneSession } from "./phone-session";
-
-const focusClass =
-  "focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-zinc-950";
 
 // Same lock-then-revoke path as the old home-page button. The header only
 // moves where the control sits. It does not start a second sign-out.
 export function SignOutButton() {
   const session = usePhoneSession();
   return (
-    <button
-      className={`inline-flex min-h-12 shrink-0 items-center justify-center rounded-lg bg-zinc-950 px-4 text-lg font-medium text-white ${focusClass}`}
+    <Button
+      variant="ghost"
+      className="shrink-0 whitespace-nowrap px-3"
       type="button"
       onClick={() => {
         void (async () => {
@@ -40,7 +40,8 @@ export function SignOutButton() {
         })();
       }}
     >
+      <LogOut aria-hidden="true" className="size-4" />
       Sign out
-    </button>
+    </Button>
   );
 }

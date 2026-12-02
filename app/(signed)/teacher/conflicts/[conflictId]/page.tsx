@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { ConflictResolveForm } from "@/components/conflict-resolve-form";
 import { Shell } from "@/components/ui";
+import { Alert } from "@/src/components/ui/alert";
+import { Card } from "@/src/components/ui/card";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
 import { readConflict, type ConflictCopy } from "@/lib/data/conflicts";
@@ -24,7 +26,7 @@ function when(value: string): string {
 
 function CopyCard({ title, copy, kind }: { title: string; copy: ConflictCopy; kind: "Grade" | "Progress note" }) {
   return (
-    <article className="flex flex-col gap-2 rounded-lg border-2 border-zinc-950 p-4">
+    <Card>
       <h2 className="text-xl font-semibold">{title}</h2>
       {copy.provisional ? (
         <p className="text-lg font-medium">Shown for now. The server received this copy later.</p>
@@ -51,7 +53,7 @@ function CopyCard({ title, copy, kind }: { title: string; copy: ConflictCopy; ki
       )}
       <p className="text-base">Time on the phone: {when(copy.deviceRecordedAt)}. This does not decide the order.</p>
       <p className="text-base">Server received it: {when(copy.syncedAt)}.</p>
-    </article>
+    </Card>
   );
 }
 
@@ -67,7 +69,7 @@ async function ConflictDetail({ params }: { params: Promise<{ conflictId: string
     if (error instanceof Error && error.message === NOTE_VIEW_FAILED) {
       return (
         <Shell title="Conflict" lede="The note was not opened because the view could not be recorded.">
-          <p className="text-lg">{NOTE_VIEW_FAILED}</p>
+          <Alert variant="error" title="Not opened">{NOTE_VIEW_FAILED}</Alert>
         </Shell>
       );
     }

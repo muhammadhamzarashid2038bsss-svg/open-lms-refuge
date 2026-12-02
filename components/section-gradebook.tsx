@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Alert } from "@/src/components/ui/alert";
+import { EmptyState } from "@/src/components/ui/empty-state";
 import Link from "next/link";
 import type { GradebookView } from "@/lib/data/assignments";
 import { listLocalRecords, type LocalRecordMutation } from "@/lib/device/local-records";
@@ -36,12 +38,12 @@ const EDITING_UNSAFE = "Grade editing is unavailable because the marks saved on 
 const inputClass =
   "min-h-12 w-full max-w-xs rounded-lg border-2 border-zinc-950 bg-white px-2 text-lg focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-zinc-950";
 
-function ResultLine({ notice, noticeRef }: { notice: Notice | null; noticeRef: RefObject<HTMLParagraphElement | null> }) {
+function ResultLine({ notice }: { notice: Notice | null; noticeRef: RefObject<HTMLParagraphElement | null> }) {
   if (!notice) return null;
   return (
-    <p ref={noticeRef} role={notice.tone === "error" ? "alert" : "status"} className="text-lg font-medium">
+    <Alert variant={notice.tone === "error" ? "error" : "success"} title={notice.tone === "error" ? "Not saved" : "Saved"}>
       {notice.text}
-    </p>
+    </Alert>
   );
 }
 
@@ -238,12 +240,14 @@ export function SectionGradebook({
           Academic notes and progress notes
         </Link>
       </p>
-      {phoneRead === "loading" ? <p className="text-lg">{EDITING_LOADING}</p> : null}
-      {phoneRead === "unavailable" || phoneRead === "failed" ? <p className="text-lg">{EDITING_UNSAFE}</p> : null}
+      {phoneRead === "loading" ? <Alert variant="warning" title="Checking">{EDITING_LOADING}</Alert> : null}
+      {phoneRead === "unavailable" || phoneRead === "failed" ? <Alert variant="warning" title="Check this">{EDITING_UNSAFE}</Alert> : null}
       {book.assignments.length === 0 ? (
         <p className="text-lg">This section has no assignment yet. Add one below.</p>
       ) : null}
-      {book.learners.length === 0 ? <p className="text-lg">No learner is enrolled in this section.</p> : null}
+      {book.learners.length === 0 ? (
+        <EmptyState title="No learners">No learner is enrolled in this section.</EmptyState>
+      ) : null}
       {book.assignments.length > 0 && book.learners.length > 0 ? (
         <>
           <p className="text-base leading-6 text-zinc-700">

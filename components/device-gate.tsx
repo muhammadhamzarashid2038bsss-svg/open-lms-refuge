@@ -9,8 +9,8 @@ import { applyOnlineAccess, childrenVisible } from "@/lib/device/phone-online";
 import { settlePhoneCheck } from "@/lib/device/phone-check";
 import { revokeServerSession } from "@/lib/device/revoke-session";
 import type { RoleName } from "@/lib/auth/permissions";
+import { Alert } from "@/src/components/ui/alert";
 import { PhoneSessionProvider } from "./phone-session";
-import { SignedChrome } from "./signed-chrome";
 
 export type { PhoneSession } from "./phone-session";
 export { usePhoneSession } from "./phone-session";
@@ -21,8 +21,6 @@ export function DeviceGate({
   home,
   mode,
   authSessionId,
-  role,
-  learnerId,
   children,
 }: {
   userId: string;
@@ -112,12 +110,21 @@ export function DeviceGate({
   }, [authSessionId, centerId, home, mode, userId]);
 
   const session = { userId, centerId, authSessionId };
-  if (problem) return <p className="p-4 text-lg text-zinc-950">{problem}</p>;
-  if (!ready) return <p className="p-4 text-lg text-zinc-950">Checking this phone…</p>;
+  if (problem) return <PhoneMessage problem>{problem}</PhoneMessage>;
+  if (!ready) return <PhoneMessage>Checking this phone…</PhoneMessage>;
+  return <PhoneSessionProvider value={session}>{children}</PhoneSessionProvider>;
+}
+
+function PhoneMessage({ children, problem = false }: { children: ReactNode; problem?: boolean }) {
   return (
-    <PhoneSessionProvider value={session}>
-      {role ? <SignedChrome role={role} userId={userId} centerId={centerId} learnerId={learnerId ?? null} /> : null}
-      {children}
-    </PhoneSessionProvider>
+    <div className="app-foundation flex min-h-dvh items-center justify-center px-4">
+      {problem ? (
+        <div className="w-full max-w-lg">
+          <Alert variant="error" title="This phone">{children}</Alert>
+        </div>
+      ) : (
+        <p className="max-w-lg break-words text-center text-lg text-ink">{children}</p>
+      )}
+    </div>
   );
 }

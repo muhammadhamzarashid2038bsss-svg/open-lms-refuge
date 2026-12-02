@@ -5,6 +5,7 @@ import type { RoleName } from "@/lib/auth/permissions";
 import { listQueuedFiles } from "@/lib/device/file-queue";
 import { HOMEWORK_QUEUE_EVENT, pendingHomeworkCount } from "@/lib/device/homework-pending";
 import { AttendanceSync } from "./attendance-sync";
+import { Alert } from "@/src/components/ui/alert";
 import { Notice } from "./notice";
 
 type HomeworkState = { kind: "checking" } | { kind: "count"; count: number } | { kind: "unavailable" } | { kind: "missing" };
@@ -40,27 +41,19 @@ function HomeworkStatus({ userId, centerId, learnerId }: { userId: string; cente
   }, [centerId, learnerId, userId]);
 
   if (state.kind === "missing") {
-    return <Notice tone="info">Homework waiting to send is listed on the Homework page.</Notice>;
+    return <Notice compact tone="info">Homework waiting to send is listed on the Homework page.</Notice>;
   }
   if (state.kind === "checking") {
-    return (
-      <p className="text-lg" role="status">
-        Checking homework saved on this phone.
-      </p>
-    );
+    return <Alert compact variant="info" title="Checking">Checking homework saved on this phone.</Alert>;
   }
   if (state.kind === "unavailable") {
-    return <Notice tone="warning">Homework saved on this phone could not be counted. Open Homework to check.</Notice>;
+    return <Notice compact tone="warning">Homework saved on this phone could not be counted. Open Homework to check.</Notice>;
   }
   if (state.count === 0) {
-    return (
-      <p className="text-lg" role="status">
-        No homework is waiting to send.
-      </p>
-    );
+    return <Alert compact variant="success" title="Sent">No homework is waiting to send.</Alert>;
   }
   return (
-    <Notice tone="waiting">
+    <Notice compact tone="waiting">
       Homework waiting to send: {state.count}. Open Homework and choose Send pending submissions.
     </Notice>
   );

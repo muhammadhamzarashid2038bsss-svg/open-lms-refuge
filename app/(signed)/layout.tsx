@@ -1,7 +1,9 @@
 import { type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { DeviceGate } from "@/components/device-gate";
+import { SignedFrame } from "@/components/signed-frame";
 import { getActor } from "@/lib/auth/actor";
+import { prisma } from "@/lib/db";
 import { homeForRole } from "@/lib/auth/permissions";
 import { readSessionClock } from "@/lib/auth/session";
 
@@ -17,6 +19,10 @@ export default async function SignedInLayout({ children }: { children: ReactNode
   // stays httpOnly, and the service worker is not given this value.
   const clock = await readSessionClock();
   if (!clock) redirect("/session/clear");
+  const center = await prisma.center.findUnique({
+    where: { id: actor.centerId },
+    select: { timezone: true },
+  });
   return (
     <DeviceGate
       userId={actor.id}
@@ -27,7 +33,16 @@ export default async function SignedInLayout({ children }: { children: ReactNode
       role={actor.role}
       learnerId={actor.learnerId}
     >
-      {children}
+      <SignedFrame
+        role={actor.role}
+        userName={actor.displayName}
+        userId={actor.id}
+        centerId={actor.centerId}
+        learnerId={actor.learnerId}
+        timeZone={center?.timezone ?? null}
+      >
+        {children}
+      </SignedFrame>
     </DeviceGate>
   );
 }

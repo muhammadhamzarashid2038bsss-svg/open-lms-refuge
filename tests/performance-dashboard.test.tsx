@@ -174,13 +174,13 @@ function headings(name: string): string[] {
 
 function expectPhoneLabels(name: string, columns: readonly string[]) {
   const phone = layout(name, "phone");
-  expect(phone.className).toContain("xl:hidden");
-  expect(phone.className).not.toContain("md:hidden");
+  expect(phone.className).toContain("md:hidden");
+  expect(phone.className).not.toContain("xl:hidden");
   expect(phone.closest("[class*='overflow-x-auto']")).toBeNull();
   const blocks = [...phone.querySelectorAll("section")];
   expect(blocks.length).toBeGreaterThan(0);
   for (const block of blocks) {
-    expect(block.className).toContain("xl:hidden");
+    expect(block.className).toContain("md:hidden");
     expect(block.closest("[class*='overflow-x-auto']")).toBeNull();
     const text = block.textContent ?? "";
     expect(text).toContain(columns[0]);
@@ -188,8 +188,8 @@ function expectPhoneLabels(name: string, columns: readonly string[]) {
   }
   const table = layout(name, "table");
   expect(table.className).toContain("hidden");
-  expect(table.className).toContain("xl:block");
-  expect(table.className).not.toContain("md:block");
+  expect(table.className).toContain("md:block");
+  expect(table.className).not.toContain("xl:block");
   expect(table.className).not.toContain("overflow-x-auto");
   expect(table.querySelector("table")?.className).toContain("table-fixed");
   expect(table.querySelector("table")?.className).toContain("break-words");
@@ -211,23 +211,22 @@ describe("performance dashboard layouts", () => {
         Rows
       </Shell>,
     );
-    expect(performance).toContain("max-w-3xl");
-    expect(performance).toContain("xl:max-w-6xl");
-    expect(performance).not.toContain("xl:max-w-7xl");
-    expect(performance).toMatch(/<h1 class="[^"]*\bw-full\b[^"]*\bmax-w-3xl\b[^"]*\bxl:mx-auto\b/);
-    expect(performance).toMatch(/<p class="[^"]*\bw-full\b[^"]*\bmax-w-3xl\b[^"]*\bxl:mx-auto\b[^"]*">You see this center only/);
+    expect(performance).not.toContain("max-w-lg");
+    expect(performance).not.toContain("xl:max-w-6xl");
+    expect(performance).toMatch(/<h1 class="[^"]*\bbreak-words\b/);
+    expect(performance).toMatch(/<p class="[^"]*\bbreak-words\b[^"]*">You see this center only/);
     expect(performance).not.toMatch(/<h1 class="[^"]*\btext-center\b/);
     const usual = renderToStaticMarkup(
       <Shell wide title="Audit log">
         Rows
       </Shell>,
     );
-    expect(usualHeadingClass(usual)).not.toContain("max-w-3xl");
-    expect(usual).toContain("max-w-3xl");
+    expect(usualHeadingClass(usual)).toContain("break-words");
+    expect(usual).not.toContain("max-w-lg");
     expect(usual).not.toContain("xl:max-w-6xl");
     const narrow = renderToStaticMarkup(<Shell title="Home">Rows</Shell>);
-    expect(narrow).toContain("max-w-lg");
-    expect(narrow).not.toContain("xl:max-w-6xl");
+    expect(narrow).not.toContain("max-w-lg");
+    expect(narrow).toContain("break-words");
     for (const page of performancePages) {
       expect(readFileSync(join(process.cwd(), page), "utf8")).toContain('wide="performance"');
     }

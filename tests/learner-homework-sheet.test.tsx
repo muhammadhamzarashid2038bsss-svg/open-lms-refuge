@@ -460,8 +460,10 @@ describe("learner homework sheet", () => {
     await act(async () => {
       opener.click();
     });
-    expect(item.textContent).toContain("Remove this file from this phone? It will not be sent.");
-    const confirm = Array.from(item.querySelectorAll("button")).find((button) => button.textContent === "Remove file");
+    const dialog = document.querySelector("[role='dialog']");
+    expect(dialog?.textContent).toContain("Remove this file from this phone?");
+    expect(dialog?.textContent).toContain("It will not be sent.");
+    const confirm = Array.from(dialog?.querySelectorAll("button") ?? []).find((button) => button.textContent === "Remove file");
     if (!(confirm instanceof HTMLButtonElement)) throw new Error("missing confirmation");
     await act(async () => {
       confirm.click();

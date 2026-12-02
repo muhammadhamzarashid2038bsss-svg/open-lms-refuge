@@ -1,4 +1,5 @@
 import type { AuditListRow } from "@/lib/data/handoff";
+import { EmptyState } from "@/src/components/ui/empty-state";
 import { buttonClass, labelClass } from "./ui";
 
 const ACTIONS = ["VIEW", "CREATE", "UPDATE", "DEACTIVATE", "EXPORT", "RESOLVE_CONFLICT", "GENERATE_HANDOFF", "UPDATE_RISK_FLAG"];
@@ -50,7 +51,7 @@ export function AuditLogView({
       <form className="flex flex-col gap-3" method="get">
         <label className={labelClass}>
           Action
-          <select className="min-h-12 rounded-lg border-2 border-zinc-950 bg-white px-3 text-lg" name="action" defaultValue={query.action ?? ""}>
+          <select className="min-h-12 w-full max-w-full rounded-lg border-2 border-ink bg-page px-3 text-lg" name="action" defaultValue={query.action ?? ""}>
             <option value="">Any</option>
             {ACTIONS.map((action) => (
               <option key={action} value={action}>
@@ -61,7 +62,7 @@ export function AuditLogView({
         </label>
         <label className={labelClass}>
           Record type
-          <select className="min-h-12 rounded-lg border-2 border-zinc-950 bg-white px-3 text-lg" name="entityType" defaultValue={query.entityType ?? ""}>
+          <select className="min-h-12 w-full max-w-full rounded-lg border-2 border-ink bg-page px-3 text-lg" name="entityType" defaultValue={query.entityType ?? ""}>
             <option value="">Any</option>
             {ENTITIES.map((entity) => (
               <option key={entity} value={entity}>
@@ -72,7 +73,7 @@ export function AuditLogView({
         </label>
         <label className={labelClass}>
           Actor
-          <select className="min-h-12 rounded-lg border-2 border-zinc-950 bg-white px-3 text-lg" name="actorId" defaultValue={query.actorId ?? ""}>
+          <select className="min-h-12 w-full max-w-full rounded-lg border-2 border-ink bg-page px-3 text-lg" name="actorId" defaultValue={query.actorId ?? ""}>
             <option value="">Any</option>
             {actors.map((actor) => (
               <option key={actor.id} value={actor.id}>
@@ -83,32 +84,62 @@ export function AuditLogView({
         </label>
         <label className={labelClass}>
           From (UTC date)
-          <input className="min-h-12 rounded-lg border-2 border-zinc-950 px-3 text-lg" name="from" type="date" defaultValue={query.from ?? ""} />
+          <input className="min-h-12 w-full max-w-full rounded-lg border-2 border-ink bg-page px-3 text-lg" name="from" type="date" defaultValue={query.from ?? ""} />
         </label>
         <label className={labelClass}>
           To (UTC date)
-          <input className="min-h-12 rounded-lg border-2 border-zinc-950 px-3 text-lg" name="to" type="date" defaultValue={query.to ?? ""} />
+          <input className="min-h-12 w-full max-w-full rounded-lg border-2 border-ink bg-page px-3 text-lg" name="to" type="date" defaultValue={query.to ?? ""} />
         </label>
         <button className={buttonClass} type="submit">
           Apply filters
         </button>
       </form>
       {truncated ? <p className="text-lg">Showing the latest 100 matching events.</p> : null}
-      {rows.length === 0 ? <p className="text-lg">No matching events.</p> : null}
-      <ul className="flex flex-col gap-3">
+      {rows.length === 0 ? <EmptyState title="No results">No matching events.</EmptyState> : null}
+      <table className="hidden w-full table-fixed border-collapse text-left text-base md:table">
+        <thead>
+          <tr className="border-b border-ink/20">
+            <th className="px-2 py-3">When</th>
+            <th className="px-2 py-3">Action</th>
+            <th className="px-2 py-3">Record</th>
+            <th className="px-2 py-3">Actor</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id} className="border-b border-ink/10 align-top">
+              <td className="break-words px-2 py-3">{row.atLabel}</td>
+              <td className="break-words px-2 py-3">
+                {auditLabel(row.action, ACTION_LABELS)} · {auditLabel(row.entityType, ENTITY_LABELS)}
+              </td>
+              <td className="break-all px-2 py-3">
+                {row.entityId}
+                {row.centerCode ? ` · ${row.centerCode}` : ""}
+                {row.metadata.map((item) => (
+                  <span key={`${row.id}-${item.key}`} className="block break-words">
+                    {item.key}: {item.value}
+                  </span>
+                ))}
+              </td>
+              <td className="break-words px-2 py-3">{row.actorName}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <ul className="flex flex-col gap-3 md:hidden">
         {rows.map((row) => (
-          <li key={row.id} className="rounded-lg border-2 border-zinc-950 p-3">
-            <p className="text-lg font-medium">
+          <li key={row.id} className="min-w-0 rounded-xl border border-ink/15 p-3">
+            <p className="break-words text-lg font-medium">
               {auditLabel(row.action, ACTION_LABELS)} · {auditLabel(row.entityType, ENTITY_LABELS)}
             </p>
             <p className="text-base">{row.atLabel}</p>
-            <p className="text-base">Actor: {row.actorName}</p>
+            <p className="break-words text-base">Actor: {row.actorName}</p>
             <p className="break-all text-base">Record: {row.entityId}</p>
-            {row.centerCode ? <p className="text-base">Center: {row.centerCode}</p> : null}
+            {row.centerCode ? <p className="break-words text-base">Center: {row.centerCode}</p> : null}
             {row.metadata.length > 0 ? (
               <ul className="mt-2 text-base">
                 {row.metadata.map((item) => (
-                  <li key={`${row.id}-${item.key}`}>
+                  <li key={`${row.id}-${item.key}`} className="break-words">
                     {item.key}: {item.value}
                   </li>
                 ))}

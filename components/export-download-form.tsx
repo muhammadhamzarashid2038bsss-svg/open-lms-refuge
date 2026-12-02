@@ -3,6 +3,7 @@
 // chooses to record a requirement. Aggregate stays selected so a report can be
 // downloaded without opening that section.
 
+import { Alert } from "@/src/components/ui/alert";
 import { ExportReportChoice } from "./export-report-choice";
 import { buttonClass, inputClass, labelClass } from "./ui";
 
@@ -39,11 +40,7 @@ export function ExportDownloadForm({
     <section className="flex flex-col gap-4">
       <h2 className="text-2xl font-semibold">Generate a report</h2>
       <p className="text-lg leading-7">An aggregate report is ready to download. It does not need a funder requirement.</p>
-      {formError ? (
-        <p className="text-lg font-medium" role="alert">
-          {formError}
-        </p>
-      ) : null}
+      {formError ? <Alert variant="error" title="Not saved">{formError}</Alert> : null}
       <form className="flex flex-col gap-4" method="post" action="/api/export">
         <input type="hidden" name="returnTo" value="page" />
         {centerId ? <input type="hidden" name="centerId" value={centerId} /> : null}

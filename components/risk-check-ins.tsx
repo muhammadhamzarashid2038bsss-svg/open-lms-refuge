@@ -10,6 +10,7 @@ import {
 } from "@/app/actions/risk";
 import type { SuggestionCard } from "@/lib/data/risk";
 import { DISMISS_REASONS, DISMISS_WARNING, NOTE_WARNING } from "@/lib/risk/rules";
+import { Alert } from "@/src/components/ui/alert";
 import { buttonClass, inputClass, labelClass, secondaryButtonClass } from "./ui";
 
 const initial: RiskFormState = {};
@@ -215,12 +216,8 @@ function DismissForm({ flagId }: { flagId: string }) {
 function FormStatus({ state }: { state: RiskFormState }) {
   return (
     <>
-      {state.error ? (
-        <p role="alert" className="text-lg font-medium">
-          {state.error}
-        </p>
-      ) : null}
-      {state.message ? <p className="text-lg font-medium">{state.message}</p> : null}
+      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.message ? <Alert variant="success" title="Saved">{state.message}</Alert> : null}
     </>
   );
 }

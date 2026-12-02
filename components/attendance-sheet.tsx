@@ -1,3 +1,6 @@
+import { Check } from "lucide-react";
+import { Alert } from "@/src/components/ui/alert";
+import { Badge } from "@/src/components/ui/badge";
 import {
   ABSENCE_REASONS,
   ATTENDANCE_STATUSES,
@@ -10,20 +13,23 @@ import {
   type LearnerDraft,
 } from "@/lib/lms/attendance";
 
-// About 44px on a phone and 48px on a wider screen. A class of 15 to 30
-// learners cannot use a 64px button on every row, and a smaller target is
-// still large enough to tap.
 const tapClass =
-  "inline-flex min-h-11 w-full items-center justify-center rounded-md border border-zinc-950 px-3 py-1 text-center text-sm font-semibold leading-5 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-zinc-950 sm:min-h-12";
+  "inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-lg border px-3 py-2 text-center text-sm font-semibold leading-5 text-balance focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink sm:w-auto";
+
+const statusTone: Record<AttendanceStatusName, { selected: string; idle: string; badge: "mint" | "rose" | "butter" | "sky" }> = {
+  PRESENT: { selected: "border-green-700 bg-green-700 text-white", idle: "border-green-700/40 bg-mint-fill text-mint-ink", badge: "mint" },
+  ABSENT: { selected: "border-rose-700 bg-rose-700 text-white", idle: "border-rose-700/40 bg-rose-fill text-rose-ink", badge: "rose" },
+  LATE: { selected: "border-amber-700 bg-amber-700 text-white", idle: "border-amber-700/40 bg-butter-fill text-butter-ink", badge: "butter" },
+  EXCUSED: { selected: "border-sky-700 bg-sky-700 text-white", idle: "border-sky-700/40 bg-sky-fill text-sky-ink", badge: "sky" },
+};
 
 function statusLine(learner: LearnerDraft): string {
   return attendanceCardLine(learner);
 }
 
-function statusClass(selected: boolean): string {
-  // Color is set once here. Putting both text colors on the same button lets
-  // the stylesheet pick one, and a selected tap can become black on black.
-  return selected ? `${tapClass} bg-zinc-950 text-white` : `${tapClass} bg-white text-zinc-950`;
+function statusClass(status: AttendanceStatusName, selected: boolean): string {
+  const tone = statusTone[status];
+  return `${tapClass} ${selected ? tone.selected : tone.idle}`;
 }
 
 export function AttendanceSheetView({
@@ -48,71 +54,61 @@ export function AttendanceSheetView({
 }) {
   const counts = sheetCounts(learners);
   return (
-    // The class list is the part that scrolls. Save stays under that box, in
-    // normal page flow, so a fixed bar cannot cover the status buttons on a
-    // shared phone. The list grows with the screen and keeps a minimum height
-    // on a short one, so the page itself can scroll instead of crushing a card.
-    // Each card refuses to shrink, so the box scrolls the whole card rather
-    // than cutting off its buttons.
+    // The old list was a nested scrolling box so Save could sit under it
+    // without covering the status buttons. A sticky bar does that job now,
+    // and the class list uses the page scroll instead.
     <div className="flex flex-col gap-3">
-      <p className="text-base leading-6">
+      <p className="max-w-prose text-base leading-normal text-pretty">
         Unmarked learners stay unmarked. They are not saved as absent or present.
       </p>
       {cancelled ? <p className="text-base font-semibold">This class is cancelled.</p> : null}
-      <div
-        data-learner-list=""
-        className="flex max-h-[max(16rem,calc(100dvh-var(--app-header-height,12rem)-12rem))] flex-col gap-2 overflow-y-auto overscroll-contain"
-      >
+      <div data-learner-list="" className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {learners.map((learner) => {
-          const unmarked = learner.status === null;
-          const pending = Boolean(learner.clientEventId);
           return (
             <article
               key={learner.learnerId}
               id={`learner-${learner.learnerId}`}
               aria-labelledby={`learner-name-${learner.learnerId}`}
-              className={
-                unmarked
-                  ? "shrink-0 rounded-md border border-dashed border-zinc-800 bg-white px-3 py-2"
-                  : pending
-                    ? "shrink-0 rounded-md border-2 border-zinc-950 bg-white px-3 py-2"
-                    : "shrink-0 rounded-md border border-zinc-300 bg-white px-3 py-2"
-              }
+              className="min-w-0 rounded-2xl border border-slate-200 bg-page p-4 shadow-sm"
             >
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                <h2 id={`learner-name-${learner.learnerId}`} className="text-base font-semibold leading-5">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <h2 id={`learner-name-${learner.learnerId}`} className="sr-only">
                   {learner.displayName}
                 </h2>
-                <p className="text-sm leading-5 text-zinc-700">{learner.learnerCode}</p>
+                <Badge tone="sky">{learner.displayName}</Badge>
+                <Badge tone="teal">{learner.learnerCode}</Badge>
+                <Badge tone={learner.status ? statusTone[learner.status].badge : "lavender"}>{statusLine(learner)}</Badge>
               </div>
-              <p className="text-sm font-medium leading-5">{statusLine(learner)}</p>
               {learner.reasonCode ? <p className="text-sm leading-5">Reason: {reasonLabel(learner.reasonCode)}</p> : null}
-              <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label={`Status for ${learner.displayName}`}>
+              <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={`Status for ${learner.displayName}`}>
                 {ATTENDANCE_STATUSES.map((status) => {
                   const selected = learner.status === status;
                   return (
                     <button
                       key={status}
-                      className={statusClass(selected)}
+                      className={statusClass(status, selected)}
                       type="button"
                       aria-pressed={selected}
                       onClick={() => onStatus(learner.learnerId, status)}
                     >
+                      {selected ? <Check aria-hidden="true" className="size-4" /> : null}
                       {statusLabel(status)}
                     </button>
                   );
                 })}
               </div>
               {learner.status === "ABSENT" || learner.status === "EXCUSED" ? (
-                <div className="mt-2" role="group" aria-label={`Optional reason for ${learner.displayName}`}>
+                <div className="mt-3" role="group" aria-label={`Optional reason for ${learner.displayName}`}>
                   <p className="text-sm font-medium leading-5">Reason, optional. Tap again to clear it.</p>
-                  <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  <div className="mt-2 flex flex-wrap gap-2">
                     {ABSENCE_REASONS.map((reason) => {
                       const selected = learner.reasonCode === reason;
                       return (
                         <button
                           key={reason}
-                          className={statusClass(selected)}
+                          className={`inline-flex min-h-11 items-center rounded-full border px-3 py-2 text-sm font-medium text-balance ${
+                            selected ? "border-violet-700 bg-violet-700 text-white" : "border-violet-300 bg-lavender-fill text-lavender-ink"
+                          }`}
                           type="button"
                           aria-pressed={selected}
                           onClick={() => onReason(learner.learnerId, reason)}
@@ -142,7 +138,7 @@ export function AttendanceSheetView({
       </div>
       <div
         data-attendance-actions=""
-        className="flex shrink-0 flex-col gap-2 border-t-2 border-zinc-950 bg-white pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        className="sticky bottom-0 z-20 flex shrink-0 flex-col gap-2 border-t border-slate-200 bg-page pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
         <p aria-live="polite" className="text-base font-semibold">
           Marked {counts.marked}. Not marked yet {counts.unmarked}. Ready to save {counts.pending}.
@@ -158,18 +154,14 @@ export function AttendanceSheetView({
           <p className="text-sm">Everyone on this list has a status. Only changes are saved.</p>
         )}
         <button
-          className="inline-flex min-h-12 w-full items-center justify-center rounded-md bg-zinc-950 px-4 text-base font-semibold text-white focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-zinc-950 disabled:opacity-60"
+          className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-ink px-4 py-2.5 text-base font-semibold text-balance text-page focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60 sm:w-auto"
           type="button"
           onClick={onSave}
           disabled={saving || counts.pending === 0}
         >
           {saving ? "Saving…" : "Save attendance"}
         </button>
-        {message ? (
-          <p role="alert" className="text-sm font-medium">
-            {message}
-          </p>
-        ) : null}
+        {message ? <Alert variant="error" title="Not saved">{message}</Alert> : null}
       </div>
     </div>
   );

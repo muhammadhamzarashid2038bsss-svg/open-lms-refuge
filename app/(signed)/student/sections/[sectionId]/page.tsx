@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { ResourceList } from "@/components/resource-list";
 import { Shell } from "@/components/ui";
+import { SectionTabs } from "@/src/components/ui/section-tabs";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
 import { readLearnerSection } from "@/lib/data/courses";
@@ -31,20 +32,39 @@ async function StudentSection({ params }: { params: Promise<{ sectionId: string 
       title={section.name}
       lede={`${section.courseTitle} · ${section.academicYear} · ${semesterLabel(section.semester)}`}
     >
-      <p className="text-lg">
-        <Link className="underline" href="/student">
-          Back to learner home
-        </Link>
-        {" · "}
-        <Link className="underline" href={`/sections/${section.id}/timetable`}>
-          Weekly timetable
-        </Link>
-        {" · "}
-        <Link className="underline" href="/student/homework">
-          Homework files
-        </Link>
-      </p>
-      <ResourceList resources={section.resources} downloadableCount={section.downloadableCount} />
+      <SectionTabs
+        label="Section"
+        tabs={[
+          {
+            id: "materials",
+            label: "Materials",
+            panel: <ResourceList resources={section.resources} downloadableCount={section.downloadableCount} />,
+          },
+          {
+            id: "links",
+            label: "This section",
+            panel: (
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <li>
+                  <Link className="inline-flex min-h-12 items-center underline" href="/student">
+                    Back to learner home
+                  </Link>
+                </li>
+                <li>
+                  <Link className="inline-flex min-h-12 items-center underline" href={`/sections/${section.id}/timetable`}>
+                    Weekly timetable
+                  </Link>
+                </li>
+                <li>
+                  <Link className="inline-flex min-h-12 items-center underline" href="/student/homework">
+                    Homework files
+                  </Link>
+                </li>
+              </ul>
+            ),
+          },
+        ]}
+      />
     </Shell>
   );
 }

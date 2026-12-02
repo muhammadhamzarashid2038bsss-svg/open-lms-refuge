@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Alert } from "@/src/components/ui/alert";
 import type { CatalogNote, RecordCatalog } from "@/lib/data/record-catalog";
 import { listLocalNoteViews, queueNoteViews } from "@/lib/device/note-views";
 import { draftForNoteChoice, noteSaveInput, type NoteDraft } from "@/lib/device/note-draft";
@@ -23,12 +24,12 @@ const NOT_SAVED = "This edit was not saved on this phone.";
 const NO_FACTORY = "This phone cannot safely keep an offline edit. This edit was not saved.";
 const NOT_KEPT = "This phone could not record that the note was opened. Nothing already stored was deleted.";
 
-function ResultLine({ notice, noticeRef }: { notice: Notice | null; noticeRef: RefObject<HTMLParagraphElement | null> }) {
+function ResultLine({ notice }: { notice: Notice | null; noticeRef: RefObject<HTMLParagraphElement | null> }) {
   if (!notice) return null;
   return (
-    <p ref={noticeRef} role={notice.tone === "error" ? "alert" : "status"} className="text-lg font-medium">
+    <Alert variant={notice.tone === "error" ? "error" : "success"} title={notice.tone === "error" ? "Not saved" : "Saved"}>
       {notice.text}
-    </p>
+    </Alert>
   );
 }
 

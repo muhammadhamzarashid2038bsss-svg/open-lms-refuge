@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { secondaryButtonClass } from "@/components/ui";
+import { Card, cardSurface } from "@/src/components/ui/card";
+import { cx } from "@/src/components/ui/tones";
 
 // The page heading is the centre name, so this card does not repeat it.
 // It labels the three figures already loaded for this centre. Check-ins,
@@ -35,7 +37,7 @@ export function DirectorDashboard({
   return (
     <>
       {summary ? (
-        <section aria-labelledby="center-summary-heading" className="rounded-lg border-2 border-zinc-950 bg-zinc-50 p-4">
+        <Card aria-labelledby="center-summary-heading">
           <h2 id="center-summary-heading" className="sr-only">
             Centre summary
           </h2>
@@ -53,7 +55,7 @@ export function DirectorDashboard({
               <dd>{summary.code}</dd>
             </div>
           </dl>
-        </section>
+        </Card>
       ) : null}
       {notice}
       <section id="timetables" data-nav-target="" aria-labelledby="timetables-heading" className="flex flex-col gap-3">
@@ -62,12 +64,12 @@ export function DirectorDashboard({
         </h2>
         <p className="text-lg leading-7">Choose Take attendance on a class to mark who came.</p>
         {sections.length === 0 ? <p className="text-lg">No sections yet.</p> : null}
-        <ul className="flex flex-col gap-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {sections.map((section) => (
-            <li key={section.id} className="flex flex-col gap-2 rounded-lg border-2 border-zinc-950 bg-white p-4">
-              <h3 className="text-xl font-semibold">{section.name}</h3>
-              <p className="text-lg">{section.courseTitle}</p>
-              <Link className={secondaryButtonClass} href={`/sections/${section.id}/timetable`}>
+            <li key={section.id} className={cx("flex h-full min-w-0 flex-col gap-2", cardSurface)}>
+              <h3 className="min-w-0 break-words text-xl font-semibold">{section.name}</h3>
+              <p className="min-w-0 break-words text-lg">{section.courseTitle}</p>
+              <Link className={cx(secondaryButtonClass, "mt-auto")} href={`/sections/${section.id}/timetable`}>
                 Open timetable
               </Link>
             </li>

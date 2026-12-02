@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyState } from "@/src/components/ui/empty-state";
 import type { ReactNode } from "react";
 import { TRAJECTORY_RULE, type LearnerPerformance, type SectionPerformance } from "@/lib/lms/dashboard-metrics";
 
@@ -16,9 +17,9 @@ const headClass = "border-b-2 border-zinc-950 p-2 align-bottom break-words font-
 
 type PerformanceRow = { key: string; renderCells: () => ReactNode[] };
 
-/// A many-column table hides later fields on a shared phone. Below 1280px
-/// the same cells are labelled lines. From 1280px the table is shown inside
-/// the 1152px performance page, and the words wrap instead of scrolling.
+/// A many-column table hides later fields on a shared phone. Below 768px
+/// the same cells are labelled cards. From 768px the table is shown, and the
+/// words wrap instead of scrolling sideways.
 function PerformanceTable({
   name,
   caption,
@@ -42,7 +43,7 @@ function PerformanceTable({
       : cellClass;
   return (
     <>
-      <div className="hidden w-full xl:block" data-performance-layout="table" data-performance-table={name}>
+      <div className="hidden w-full md:block" data-performance-layout="table" data-performance-table={name}>
         <table className={tableClass}>
           <caption className="sr-only">{caption}</caption>
           <thead>
@@ -76,11 +77,11 @@ function PerformanceTable({
           </tbody>
         </table>
       </div>
-      <div className="flex flex-col gap-3 xl:hidden" data-performance-layout="phone" data-performance-table={name}>
+      <div className="flex flex-col gap-3 md:hidden" data-performance-layout="phone" data-performance-table={name}>
         {rows.map((row) => {
           const cells = row.renderCells();
           return (
-            <section key={row.key} className="flex min-w-0 flex-col gap-1 break-words rounded-lg border-2 border-zinc-950 p-3 xl:hidden">
+            <section key={row.key} className="flex min-w-0 flex-col gap-1 break-words rounded-lg border-2 border-ink/15 p-3 md:hidden">
               <p className="text-lg font-medium">
                 <span className="block text-base font-semibold">{columns[0]}</span>
                 {cells[0]}
@@ -141,7 +142,11 @@ export function SectionPerformanceView({
         ) : null}
       </ReceiptSection>
       <p className={`${readingClass} text-base leading-6`}>{ATTENDANCE_NOTE}</p>
-      {model.learners.length === 0 ? <p className={`${readingClass} text-lg`}>No learner is enrolled in this section.</p> : null}
+      {model.learners.length === 0 ? (
+        <EmptyState className={readingClass} title="No learners">
+          No learner is enrolled in this section.
+        </EmptyState>
+      ) : null}
       {model.learners.length > 0 ? (
         <PerformanceTable
           name="section-learners"

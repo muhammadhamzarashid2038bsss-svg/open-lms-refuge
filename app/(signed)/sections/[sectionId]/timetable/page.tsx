@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { TimetableWeek } from "@/components/timetable-week";
 import { Shell } from "@/components/ui";
+import { Alert } from "@/src/components/ui/alert";
 import { getActor } from "@/lib/auth/actor";
 import { homeForRole } from "@/lib/auth/permissions";
 import { readWeeklyTimetable } from "@/lib/data/timetable";
@@ -40,7 +41,7 @@ async function Timetable({
   if (result.kind === "invalid-timezone") {
     return (
       <Shell title="Weekly timetable">
-        <p className="text-lg">The center clock setting needs a fix before the timetable can be shown.</p>
+        <Alert variant="error" title="Not opened">The center clock setting needs a fix before the timetable can be shown.</Alert>
       </Shell>
     );
   }

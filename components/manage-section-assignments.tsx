@@ -4,7 +4,9 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { assignUnstaffedSectionAction, reassignSectionAction } from "@/app/actions/handoff";
 import type { ManagedSection } from "@/lib/lms/section-management";
 import { sectionAssignmentLabel } from "@/lib/lms/teacher-label";
-import { buttonClass, labelClass, secondaryButtonClass } from "./ui";
+import { Card } from "@/src/components/ui/card";
+import { ConfirmDialog } from "@/src/components/ui/confirm-dialog";
+import { buttonClass, labelClass } from "./ui";
 
 export function ManageSectionAssignments({
   sections,
@@ -32,7 +34,7 @@ export function ManageSectionAssignments({
   }
 
   return (
-    <section className="flex flex-col gap-3">
+    <Card>
       <h2 className="text-xl font-semibold">Manage section assignments</h2>
       <p className="text-lg leading-7">
         Choose a section. If it has no teacher, assigning someone starts today and does not create a handoff report.
@@ -100,7 +102,7 @@ export function ManageSectionAssignments({
           )}
         </>
       ) : null}
-    </section>
+    </Card>
   );
 }
 
@@ -125,7 +127,6 @@ function ReassignSectionForm({
 }) {
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
-  const questionRef = useRef<HTMLParagraphElement>(null);
   // The opening button leaves the page while the question is showing.
   // This points at the button React puts back when the person backs out.
   const openerRef = useRef<HTMLButtonElement | null>(null);
@@ -133,12 +134,7 @@ function ReassignSectionForm({
   // A second tap can arrive before the button is disabled. This blocks that
   // extra submit without changing the reassignment action.
   const submitLock = useRef(false);
-  const questionId = `reassign-${sectionId}-${outgoingId}`;
   const outgoingName = teachers.find((teacher) => teacher.id === outgoingId)?.name ?? "the current teacher";
-
-  useEffect(() => {
-    if (confirming) questionRef.current?.focus();
-  }, [confirming]);
 
   useEffect(() => {
     if (confirming || !returnFocusToOpener.current) return;
@@ -164,7 +160,8 @@ function ReassignSectionForm({
   }
 
   return (
-    <form action={reassignSectionAction} className="flex flex-col gap-3" onSubmit={onSubmit}>
+    <>
+    <form id={`reassign-${sectionId}`} action={reassignSectionAction} className="flex flex-col gap-3" onSubmit={onSubmit}>
       <div>
         <p className="text-lg font-medium">Current teachers</p>
         <ul className="mt-1 flex flex-col gap-1 text-lg">
@@ -204,39 +201,22 @@ function ReassignSectionForm({
           ))}
         </select>
       </label>
-      {confirming ? (
-        <div
-          role="group"
-          aria-labelledby={questionId}
-          className="flex flex-col gap-2 rounded-lg border-2 border-zinc-950 p-3"
-          onKeyDown={(event) => {
-            if (event.key !== "Escape") return;
-            // One Escape should only close this question. The page menu also
-            // listens for Escape, and a shared phone has one keyboard focus.
-            event.stopPropagation();
-            cancel();
-          }}
-        >
-          <p
-            id={questionId}
-            ref={questionRef}
-            tabIndex={-1}
-            className="text-lg font-medium focus:outline focus:outline-[3px] focus:outline-offset-[3px] focus:outline-zinc-950"
-          >
-            Reassign {sectionName} ({courseTitle}) from {outgoingName}? This prepares a handoff. The teachers you chose stay selected.
-          </p>
-          <button className={secondaryButtonClass} type="button" disabled={pending} onClick={cancel}>
-            Cancel
-          </button>
-          <button className={buttonClass} type="submit" disabled={pending}>
-            {pending ? "Reassigning…" : "Reassign section"}
-          </button>
-        </div>
-      ) : (
-        <button ref={openerRef} className={buttonClass} type="button" onClick={() => setConfirming(true)}>
-          Reassign section
-        </button>
-      )}
+      <button ref={openerRef} className={buttonClass} type="button" onClick={() => setConfirming(true)}>
+        Reassign section
+      </button>
     </form>
+    <ConfirmDialog
+      open={confirming}
+      title={`Reassign ${sectionName} (${courseTitle}) from ${outgoingName}?`}
+        confirmLabel={pending ? "Reassigning…" : "Reassign section"}
+        danger
+        pending={pending}
+        form={`reassign-${sectionId}`}
+        onCancel={cancel}
+        onConfirm={() => undefined}
+      >
+      This prepares a handoff. The teachers you chose stay selected.
+    </ConfirmDialog>
+    </>
   );
 }

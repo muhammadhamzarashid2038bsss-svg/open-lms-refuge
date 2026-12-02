@@ -1,0 +1,243 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { LogOut, Menu, X } from "lucide-react";
+import type { RoleName } from "@/lib/auth/permissions";
+import { currentDestinationId, hrefPath, roleLabel } from "@/lib/navigation";
+import { productName } from "@/lib/product";
+import { Badge } from "./badge";
+import { Button } from "./button";
+import { CenterClock } from "./center-clock";
+import { navOwnsPath, shellNavigation, type ShellNavItem } from "./nav-config";
+import { ROLE_TONE, toneClasses, cx } from "./tones";
+
+// Same 700 shades as the dashboard action buttons, so a submit matches the role.
+const roleAccentClass: Record<RoleName, string> = {
+  STUDENT: "[--role-accent:var(--color-sky-700)]",
+  TEACHER: "[--role-accent:var(--color-violet-700)]",
+  CENTER_DIRECTOR: "[--role-accent:var(--color-orange-700)]",
+  ADMIN: "[--role-accent:var(--color-teal-700)]",
+};
+
+function itemHash(href: string): string {
+  const mark = href.split("#")[1];
+  return mark ? `#${mark}` : "";
+}
+
+function ShellNav({
+  role,
+  pathname,
+  hash,
+  onNavigate,
+}: {
+  role: RoleName;
+  pathname: string;
+  hash: string;
+  onNavigate: () => void;
+}) {
+  const items = shellNavigation(role);
+  const tone = toneClasses[ROLE_TONE[role]];
+  // "This phone" and "Home" share /teacher. Only the hash decides between
+  // them. A plain Home click must clear a leftover #this-phone, or the phone
+  // item stays highlighted on the home page.
+  const current = navOwnsPath(items, pathname) ? currentDestinationId(role, pathname, hash) : null;
+  const follow = (item: ShellNavItem) => {
+    onNavigate();
+    const nextHash = itemHash(item.href);
+    if (hrefPath(item.href) === pathname && window.location.hash !== nextHash) {
+      window.history.pushState(null, "", item.href);
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    }
+  };
+  return (
+    <nav
+      aria-label="Main"
+      className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:[scrollbar-color:var(--color-slate-300)_transparent] lg:[scrollbar-width:thin]"
+    >
+      <ul className="flex flex-col gap-1 lg:gap-0.5">
+        {items.map((item) => {
+          const active = item.id === current;
+          const Icon = item.icon;
+          return (
+            <li key={item.id}>
+              <Link
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                onClick={() => follow(item)}
+                className={cx(
+                  "flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-4 py-2.5 text-base font-medium leading-normal text-balance lg:min-h-10 lg:px-3 lg:py-1.5",
+                  active ? cx(tone.fill, tone.ink) : "text-ink hover:bg-ink/5",
+                )}
+              >
+                <Icon aria-hidden="true" className={cx("size-5 shrink-0", active ? tone.accentText : "text-muted")} />
+                <span className="min-w-0 break-words">{item.label}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const letters = parts.slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "");
+  return letters.join("") || "?";
+}
+
+export function AppShell({
+  role,
+  userName,
+  children,
+  onSignOut,
+  signOut,
+  timeZone,
+}: {
+  role: RoleName;
+  userName: string;
+  children: ReactNode;
+  onSignOut?: () => void;
+  /// The live app passes the existing sign-out control. The preview passes a callback instead.
+  signOut?: ReactNode;
+  timeZone?: string | null;
+}) {
+  const pathname = usePathname() ?? "/";
+  const [hash, setHash] = useState("");
+  const [open, setOpen] = useState(false);
+  const drawerId = useId();
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+  const tone = ROLE_TONE[role];
+
+  useEffect(() => {
+    const read = () => setHash(window.location.hash);
+    read();
+    window.addEventListener("hashchange", read);
+    window.addEventListener("popstate", read);
+    return () => {
+      window.removeEventListener("hashchange", read);
+      window.removeEventListener("popstate", read);
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname, hash]);
+
+  useEffect(() => {
+    if (open || !returnFocus.current) return;
+    returnFocus.current = false;
+    menuButtonRef.current?.focus();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const close = () => {
+    if (open) returnFocus.current = true;
+    setOpen(false);
+  };
+
+  const quietSignOut = signOut ?? (
+    <Button variant="ghost" className="shrink-0 px-3" onClick={onSignOut}>
+      <LogOut aria-hidden="true" className="size-4" />
+      Sign out
+    </Button>
+  );
+
+  return (
+    <div className={cx("app-foundation min-h-dvh text-base leading-normal", roleAccentClass[role])}>
+      <div className="lg:grid lg:min-h-dvh lg:grid-cols-[16rem_minmax(0,1fr)]">
+        {/* The column is the viewport height and does not scroll. Only the
+            link list scrolls, so the clock stays pinned on a short laptop. */}
+        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden lg:border-r lg:border-slate-200 lg:bg-page lg:px-3 lg:py-4">
+          <p className="min-w-0 shrink-0 break-words px-3 pb-3 text-base font-semibold text-balance text-ink">{productName}</p>
+          <ShellNav role={role} pathname={pathname} hash={hash} onNavigate={close} />
+          <div className="flex shrink-0 justify-center border-t border-slate-200 px-3 pt-3">
+            <CenterClock timeZone={timeZone} role={role} variant="sidebar" />
+          </div>
+        </aside>
+        <div className="flex min-h-dvh min-w-0 flex-col">
+          <header className="sticky top-0 z-30 h-14 border-b border-slate-200 bg-page">
+            <div className="flex h-14 items-center gap-2 px-3">
+              <button
+                ref={menuButtonRef}
+                type="button"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-ink hover:bg-ink/5 lg:hidden"
+                aria-expanded={open}
+                aria-controls={drawerId}
+                onClick={() => setOpen((value) => !value)}
+              >
+                {open ? <X aria-hidden="true" className="size-5" /> : <Menu aria-hidden="true" className="size-5" />}
+                <span className="sr-only">{open ? "Close menu" : "Open menu"}</span>
+              </button>
+              <p className="min-w-0 flex-1 truncate text-base font-semibold text-ink lg:hidden">{productName}</p>
+              <div className="min-w-0 lg:hidden">
+                <CenterClock timeZone={timeZone} role={role} variant="bar" />
+              </div>
+              <button
+                type="button"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-slate-200 text-sm font-semibold text-ink lg:hidden"
+                aria-label={userName}
+                onClick={() => setOpen(true)}
+              >
+                {initials(userName)}
+              </button>
+              <div className="ml-auto hidden min-w-0 items-center justify-end gap-2 lg:flex">
+                <p className="min-w-0 truncate text-base font-semibold text-ink">{userName}</p>
+                <Badge tone={tone}>{roleLabel(role)}</Badge>
+                {quietSignOut}
+              </div>
+            </div>
+          </header>
+          <main id="main-content" className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-4">
+            {children}
+          </main>
+        </div>
+      </div>
+      {open ? (
+        <div className="lg:hidden">
+          <button type="button" className="fixed inset-0 z-40 bg-ink/40" aria-label="Close menu" onClick={close} />
+          <div
+            id={drawerId}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
+            className="fixed inset-y-0 left-0 z-50 flex w-full flex-col gap-4 overflow-y-auto border-r border-slate-200 bg-page px-3 py-4 sm:max-w-xs"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="min-w-0 break-words text-base font-semibold text-ink">{productName}</p>
+              <button
+                type="button"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-ink"
+                onClick={close}
+              >
+                <X aria-hidden="true" className="size-5" />
+                <span className="sr-only">Close menu</span>
+              </button>
+            </div>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <p className="min-w-0 break-words text-base font-semibold text-ink">{userName}</p>
+              <Badge tone={tone}>{roleLabel(role)}</Badge>
+            </div>
+            <ShellNav role={role} pathname={pathname} hash={hash} onNavigate={close} />
+            <div className="mt-auto flex flex-col items-center gap-4">
+              <CenterClock timeZone={timeZone} role={role} variant="drawer" />
+              <div className="self-stretch">{quietSignOut}</div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

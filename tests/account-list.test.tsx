@@ -89,33 +89,32 @@ describe("account list confirmation", () => {
       buttonNamed("Switch off").click();
     });
     expect(setActiveAction).not.toHaveBeenCalled();
-    expect(container.textContent).toContain("Switch off Ada?");
-    const group = container.querySelector("[role='group']");
-    const question = group?.querySelector("p");
-    if (!(group instanceof HTMLElement) || !(question instanceof HTMLParagraphElement)) throw new Error("missing confirmation");
-    expect(group.getAttribute("aria-labelledby")).toBe(question.id);
-    expect(question.hasAttribute("tabindex")).toBe(false);
-    expect(question.className).not.toContain("border");
-    expect(question.className).not.toContain("outline");
-    expect(document.activeElement).toBe(buttonNamed("Cancel"));
-    expect(buttonNamed("Cancel").className).toContain("focus:outline");
+    const dialog = () => document.querySelector("[role='dialog']");
+    const dialogButton = (label: string) => {
+      const button = [...(dialog()?.querySelectorAll("button") ?? [])].find((item) => item.textContent === label);
+      if (!(button instanceof HTMLButtonElement)) throw new Error(`missing ${label}`);
+      return button;
+    };
+    expect(dialog()?.textContent).toContain("Switch off Ada?");
+    expect(dialog()?.textContent).toContain("They cannot sign in, and an open session is closed. Their records stay.");
+    expect(document.activeElement).toBe(dialogButton("Cancel"));
+    expect(dialogButton("Cancel").className).toContain("focus:outline");
     expect(takeover.value).toBe("teacher-cy");
 
     await act(async () => {
-      buttonNamed("Cancel").click();
+      dialogButton("Cancel").click();
     });
     expect(setActiveAction).not.toHaveBeenCalled();
-    expect(container.textContent).not.toContain("Switch off Ada?");
+    expect(document.body.textContent).not.toContain("Switch off Ada?");
     expect(document.activeElement).toBe(buttonNamed("Switch off"));
     expect(container.querySelector("select[name='incomingTeacherId']")).toHaveProperty("value", "teacher-cy");
 
     await act(async () => {
       buttonNamed("Switch off").click();
     });
-    const openGroup = container.querySelector("[role='group']");
-    if (!(openGroup instanceof HTMLElement)) throw new Error("missing confirmation");
+    if (!(dialog() instanceof HTMLElement)) throw new Error("missing confirmation");
     await act(async () => {
-      openGroup.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
     expect(setActiveAction).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(buttonNamed("Switch off"));
@@ -124,8 +123,7 @@ describe("account list confirmation", () => {
     await act(async () => {
       buttonNamed("Switch off").click();
     });
-    const confirm = container.querySelector("[role='group'] button[type='submit']");
-    if (!(confirm instanceof HTMLButtonElement)) throw new Error("missing confirm");
+    const confirm = dialogButton("Switch off");
     await act(async () => {
       confirm.click();
       confirm.click();

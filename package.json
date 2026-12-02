@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "ux:sweep": "tsx scripts/ux-sweep.ts",
     "test:url": "vitest run --config vitest.url.config.ts",
     "test:db": "tsx scripts/test-database-command.ts vitest",
     "db:test:verify": "tsx scripts/test-database-command.ts verify",
@@ -27,6 +28,7 @@
     "@prisma/client": "^7.10.1",
     "dotenv": "^18.0.9",
     "iron-session": "^9.0.1",
+    "lucide-react": "^1.85.0",
     "next": "16.4.6",
     "pdfkit": "0.20.2",
     "pg": "^8.23.1",
@@ -36,6 +38,7 @@
     "sharp": "0.35.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@serwist/cli": "^9.5.13",
     "@serwist/next": "^9.5.13",
     "@tailwindcss/turbopack": "^4",

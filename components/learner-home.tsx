@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { TodayClasses } from "@/components/today-classes";
 import { secondaryButtonClass } from "@/components/ui";
+import { Alert } from "@/src/components/ui/alert";
+import { Card, cardSurface } from "@/src/components/ui/card";
+import { cx } from "@/src/components/ui/tones";
 import type { TodayResult } from "@/lib/data/timetable";
 import { semesterLabel } from "@/lib/lms/resources";
 
@@ -39,24 +42,22 @@ export function LearnerHome({
           <h2 id="today-heading" className="text-xl font-semibold">
             Today&apos;s classes
           </h2>
-          <p className="text-lg">{today.message}</p>
+          <Alert variant="error" title="Not opened">{today.message}</Alert>
         </section>
       )}
       <section id="sections" data-nav-target="" className="flex flex-col gap-3">
         <h2 className="text-xl font-semibold">Your sections</h2>
         {sections.length === 0 ? <p className="text-lg">No section yet.</p> : null}
-        <ul className="flex flex-col gap-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {sections.map((section) => {
             const hasFiles = section.downloadableCount > 0;
             return (
               <li
                 key={section.id}
-                className={`flex flex-col gap-2 rounded-lg border-2 p-4 ${
-                  hasFiles ? "border-sky-900 bg-sky-50" : "border-zinc-950 bg-white"
-                }`}
+                className={cx("flex h-full min-w-0 flex-col gap-2", cardSurface, hasFiles && "border-sky-200 bg-sky-50")}
               >
-                <h3 className="text-xl font-semibold">{section.name}</h3>
-                <p className="text-lg">{section.courseTitle}</p>
+                <h3 className="min-w-0 break-words text-xl font-semibold">{section.name}</h3>
+                <p className="min-w-0 break-words text-lg">{section.courseTitle}</p>
                 <p className="text-lg">
                   {section.academicYear} · {semesterLabel(section.semester)}
                 </p>
@@ -65,7 +66,7 @@ export function LearnerHome({
                     ? `${section.downloadableCount} downloadable file${section.downloadableCount === 1 ? "" : "s"}.`
                     : "No downloadable files for you here."}
                 </p>
-                <Link className={secondaryButtonClass} href={`/student/sections/${section.id}`}>
+                <Link className={cx(secondaryButtonClass, "mt-auto")} href={`/student/sections/${section.id}`}>
                   Open this section
                 </Link>
               </li>
@@ -73,7 +74,7 @@ export function LearnerHome({
           })}
         </ul>
       </section>
-      <section aria-labelledby="record-heading" className="flex flex-col gap-3 rounded-lg border-2 border-zinc-950 bg-zinc-50 p-4">
+      <Card aria-labelledby="record-heading">
         <h2 id="record-heading" className="text-xl font-semibold">
           Your record
         </h2>
@@ -92,7 +93,7 @@ export function LearnerHome({
             <dd>{gradeCount}</dd>
           </div>
         </dl>
-      </section>
+      </Card>
       <section aria-labelledby="homework-heading" className="flex flex-col gap-3">
         <h2 id="homework-heading" className="text-xl font-semibold">
           Homework
