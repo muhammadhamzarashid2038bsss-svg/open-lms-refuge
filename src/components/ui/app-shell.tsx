@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut, Menu, X } from "lucide-react";
+import { ThemeToggle } from "./theme-toggle";
 import type { RoleName } from "@/lib/auth/permissions";
 import { currentDestinationId, hrefPath, roleLabel } from "@/lib/navigation";
 import { productName } from "@/lib/product";
@@ -15,10 +16,10 @@ import { ROLE_TONE, toneClasses, cx } from "./tones";
 
 // Same 700 shades as the dashboard action buttons, so a submit matches the role.
 const roleAccentClass: Record<RoleName, string> = {
-  STUDENT: "[--role-accent:var(--color-sky-700)]",
-  TEACHER: "[--role-accent:var(--color-violet-700)]",
-  CENTER_DIRECTOR: "[--role-accent:var(--color-orange-700)]",
-  ADMIN: "[--role-accent:var(--color-teal-700)]",
+  STUDENT: "[--role-accent:var(--sky-solid)]",
+  TEACHER: "[--role-accent:var(--lavender-solid)]",
+  CENTER_DIRECTOR: "[--role-accent:var(--peach-solid)]",
+  ADMIN: "[--role-accent:var(--teal-solid)]",
 };
 
 function itemHash(href: string): string {
@@ -54,7 +55,7 @@ function ShellNav({
   return (
     <nav
       aria-label="Main"
-      className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:[scrollbar-color:var(--color-slate-300)_transparent] lg:[scrollbar-width:thin]"
+      className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:[scrollbar-color:var(--line)_transparent] lg:[scrollbar-width:thin]"
     >
       <ul className="flex flex-col gap-1 lg:gap-0.5">
         {items.map((item) => {
@@ -156,19 +157,19 @@ export function AppShell({
   );
 
   return (
-    <div className={cx("app-foundation min-h-dvh text-base leading-normal", roleAccentClass[role])}>
+    <div className={cx("app-foundation min-h-dvh text-base leading-normal [--on-role-accent:var(--on-accent)]", roleAccentClass[role])}>
       <div className="lg:grid lg:min-h-dvh lg:grid-cols-[16rem_minmax(0,1fr)]">
         {/* The column is the viewport height and does not scroll. Only the
             link list scrolls, so the clock stays pinned on a short laptop. */}
-        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden lg:border-r lg:border-slate-200 lg:bg-page lg:px-3 lg:py-4">
+        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden lg:border-r lg:border-line lg:bg-page lg:px-3 lg:py-4">
           <p className="min-w-0 shrink-0 break-words px-3 pb-3 text-base font-semibold text-balance text-ink">{productName}</p>
           <ShellNav role={role} pathname={pathname} hash={hash} onNavigate={close} />
-          <div className="flex shrink-0 justify-center border-t border-slate-200 px-3 pt-3">
+          <div className="flex shrink-0 justify-center border-t border-line px-3 pt-3">
             <CenterClock timeZone={timeZone} role={role} variant="sidebar" />
           </div>
         </aside>
         <div className="flex min-h-dvh min-w-0 flex-col">
-          <header className="sticky top-0 z-30 h-14 border-b border-slate-200 bg-page">
+          <header className="sticky top-0 z-30 h-14 border-b border-line bg-page">
             <div className="flex h-14 items-center gap-2 px-3">
               <button
                 ref={menuButtonRef}
@@ -187,7 +188,7 @@ export function AppShell({
               </div>
               <button
                 type="button"
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-slate-200 text-sm font-semibold text-ink lg:hidden"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-sm font-semibold text-ink lg:hidden"
                 aria-label={userName}
                 onClick={() => setOpen(true)}
               >
@@ -196,6 +197,7 @@ export function AppShell({
               <div className="ml-auto hidden min-w-0 items-center justify-end gap-2 lg:flex">
                 <p className="min-w-0 truncate text-base font-semibold text-ink">{userName}</p>
                 <Badge tone={tone}>{roleLabel(role)}</Badge>
+                <ThemeToggle placement="down" />
                 {quietSignOut}
               </div>
             </div>
@@ -213,7 +215,7 @@ export function AppShell({
             role="dialog"
             aria-modal="true"
             aria-label="Menu"
-            className="fixed inset-y-0 left-0 z-50 flex w-full flex-col gap-4 overflow-y-auto border-r border-slate-200 bg-page px-3 py-4 sm:max-w-xs"
+            className="fixed inset-y-0 left-0 z-50 flex w-full flex-col gap-4 overflow-y-auto border-r border-line bg-page px-3 py-4 sm:max-w-xs"
           >
             <div className="flex items-center justify-between gap-2">
               <p className="min-w-0 break-words text-base font-semibold text-ink">{productName}</p>
@@ -233,7 +235,10 @@ export function AppShell({
             <ShellNav role={role} pathname={pathname} hash={hash} onNavigate={close} />
             <div className="mt-auto flex flex-col items-center gap-4">
               <CenterClock timeZone={timeZone} role={role} variant="drawer" />
-              <div className="self-stretch">{quietSignOut}</div>
+              <div className="flex w-full items-center gap-2 self-stretch">
+                <ThemeToggle placement="up" />
+                <div className="min-w-0 flex-1">{quietSignOut}</div>
+              </div>
             </div>
           </div>
         </div>

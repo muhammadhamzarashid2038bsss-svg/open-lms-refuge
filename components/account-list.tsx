@@ -114,7 +114,7 @@ function AccountSwitchForm({
         <label className={labelClass}>
           Who is taking over?
           <select
-            className="min-h-12 w-full rounded-lg border-2 border-zinc-950 bg-white px-3 text-lg"
+            className="min-h-12 w-full rounded-lg border-2 border-zinc-950 bg-card px-3 text-lg"
             name="incomingTeacherId"
             defaultValue=""
           >

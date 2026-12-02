@@ -13,7 +13,7 @@ export function GuestFrame({
 }) {
   return (
     <div className="app-foundation flex min-h-dvh items-center justify-center px-4 py-8">
-      <main id="main-content" className="flex w-full min-w-0 max-w-lg flex-col gap-6 rounded-2xl border border-ink/15 bg-page p-6">
+      <main id="main-content" className="flex w-full min-w-0 max-w-lg flex-col gap-6 rounded-2xl border border-line bg-card p-6">
         <h1 className="break-words text-3xl font-semibold leading-tight text-ink">{title}</h1>
         {lede ? <p className="break-words text-lg leading-7 text-muted">{lede}</p> : null}
         {children}

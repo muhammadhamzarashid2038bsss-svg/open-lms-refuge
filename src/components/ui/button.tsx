@@ -5,10 +5,10 @@ type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 const variantClass: Record<ButtonVariant, string> = {
   primary: "border border-ink bg-ink text-page hover:bg-ink/90",
-  secondary: "border border-slate-200 bg-page text-ink hover:bg-ink/5",
+  secondary: "border border-line bg-card text-ink hover:bg-ink/5",
   ghost: "border border-transparent bg-transparent text-ink hover:bg-ink/5",
-  // Rose ink, not the bright accent, so the label stays readable.
-  danger: "border border-rose-ink bg-rose-ink text-page hover:bg-rose-ink/90",
+  // Solid rose stays dark enough for white text in both themes.
+  danger: "border border-rose-solid bg-rose-solid text-on-accent hover:bg-rose-solid/90",
 };
 
 export function Button({

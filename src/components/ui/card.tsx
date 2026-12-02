@@ -4,7 +4,7 @@ import { cx } from "./tones";
 // A shared computer at a centre is often a wide window. A form that runs the
 // full window is hard to scan, so these cards stop at a reading width and
 // stay left-aligned with the page title. Dashboard grids do not use this.
-export const cardSurface = "rounded-2xl border border-slate-200 bg-page p-4 shadow-sm md:p-5";
+export const cardSurface = "rounded-2xl border border-line bg-card p-4 shadow-sm md:p-5";
 
 export const contentCardClass = "content-card flex w-full max-w-3xl flex-col gap-4 text-left";
 

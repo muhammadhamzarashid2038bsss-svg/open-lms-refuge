@@ -78,7 +78,7 @@ function AnalogFace({
   const minuteHand = handEnd(minute * 6, 34);
   return (
     <svg viewBox="0 0 100 100" role="img" aria-label={spoken} className={cx(sizeClass, handClass)}>
-      <circle cx="50" cy="50" r="47" className="fill-sky-100 stroke-slate-300" strokeWidth="2" />
+      <circle cx="50" cy="50" r="47" className="fill-sky-fill stroke-line" strokeWidth="2" />
       {TICKS.map((tick) => (
         <line
           key={`${tick.x2}-${tick.y2}`}
@@ -86,7 +86,7 @@ function AnalogFace({
           y1={tick.y1}
           x2={tick.x2}
           y2={tick.y2}
-          className="stroke-slate-400"
+          className="stroke-muted"
           strokeWidth={tick.width}
           strokeLinecap="round"
         />
@@ -143,13 +143,13 @@ export function CenterClock({
       {face && painted ? (
         <AnalogFace hour={face.hour} minute={face.minute} spoken={painted.spoken} handClass={handClass} sizeClass={sizeClass} />
       ) : (
-        <div className={cx(sizeClass, "rounded-full bg-sky-100 ring-1 ring-slate-300")} aria-hidden="true" />
+        <div className={cx(sizeClass, "rounded-full bg-sky-fill ring-1 ring-line")} aria-hidden="true" />
       )}
       <div className="text-center">
         <p className={cx("text-lg font-semibold tabular-nums leading-tight", painted ? "text-ink" : "invisible")}>
           {painted?.hhmm ?? "00:00"}
         </p>
-        <p className={cx("text-sm leading-tight text-slate-600", painted ? "" : "invisible")}>{painted?.when ?? "Tue, Dec 1 · UTC"}</p>
+        <p className={cx("text-sm leading-tight text-muted", painted ? "" : "invisible")}>{painted?.when ?? "Tue, Dec 1 · UTC"}</p>
       </div>
     </div>
   );

@@ -250,6 +250,41 @@ export function UiKitScreen() {
           </EmptyState>
         </section>
 
+        <section className="dark flex flex-col gap-4 rounded-2xl bg-page p-4 text-ink md:p-5">
+          <h2 className="text-xl font-semibold text-ink">Dark</h2>
+          <p className="text-lg leading-7 text-muted">
+            The same pieces on the dark page. System follows the phone. Light and Dark are saved on this device.
+          </p>
+          <WelcomeBanner role="STUDENT" name={NAMES.STUDENT} lede="Your classes and files for this centre." />
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {TONES.map((tone) => (
+              <WidgetCard key={tone} tone={tone} title={tone} icon={Palette}>
+                Deep fill, the same hue, and light text.
+              </WidgetCard>
+            ))}
+          </div>
+          {STATUSES.map((variant) => (
+            <Alert
+              key={variant}
+              variant={variant}
+              title={variant === "error" ? "Not saved" : variant === "warning" ? "Check this" : variant === "success" ? "Saved" : "Note"}
+            >
+              {variant === "error"
+                ? "The email or password is not right."
+                : variant === "warning"
+                  ? "Homework saved on this phone could not be counted."
+                  : variant === "success"
+                    ? "The new PIN is saved."
+                    : "A person decides what to do with a check-in suggestion."}
+            </Alert>
+          ))}
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <Button variant="primary">Save</Button>
+            <Button variant="secondary">Cancel</Button>
+            <Button variant="danger">Switch off</Button>
+          </div>
+        </section>
+
         {noted ? <Alert variant="info" title="Preview only">{noted}</Alert> : null}
       </div>
 

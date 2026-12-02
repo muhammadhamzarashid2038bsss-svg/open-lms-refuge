@@ -44,12 +44,13 @@ export function Shell({
 const focusClass =
   "focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ink";
 
-// The 700 accent is set on the signed-in shell for this role. White text
-// matches the dashboard action buttons. Ink is the fallback outside that shell.
-export const buttonClass = `inline-flex min-h-11 w-full min-w-0 items-center justify-center rounded-lg bg-[var(--role-accent,var(--color-ink))] px-4 py-2.5 text-center text-base font-medium text-balance text-white disabled:opacity-60 sm:w-auto ${focusClass}`;
+// Signed-in pages set a solid role colour and white label text. The sign-in
+// page has no role colour, so the button uses the page ink and the opposite
+// text colour. That keeps "Sign in" readable when the page is dark.
+export const buttonClass = `inline-flex min-h-11 w-full min-w-0 items-center justify-center rounded-lg bg-[var(--role-accent,var(--color-ink))] px-4 py-2.5 text-center text-base font-medium text-balance text-[var(--on-role-accent,var(--page))] disabled:opacity-60 sm:w-auto ${focusClass}`;
 
-export const secondaryButtonClass = `inline-flex min-h-11 w-full min-w-0 items-center justify-center rounded-lg border border-slate-200 bg-page px-4 py-2.5 text-center text-base font-medium text-balance text-ink sm:w-auto ${focusClass}`;
+export const secondaryButtonClass = `inline-flex min-h-11 w-full min-w-0 items-center justify-center rounded-lg border border-line bg-card px-4 py-2.5 text-center text-base font-medium text-balance text-ink sm:w-auto ${focusClass}`;
 
-export const inputClass = `min-h-11 w-full max-w-full rounded-lg border border-slate-200 bg-page px-4 py-2.5 text-base leading-normal text-ink ${focusClass}`;
+export const inputClass = `min-h-11 w-full max-w-full rounded-lg border border-line bg-card px-4 py-2.5 text-base leading-normal text-ink ${focusClass}`;
 
 export const labelClass = "flex min-w-0 flex-col gap-2 text-base font-medium";

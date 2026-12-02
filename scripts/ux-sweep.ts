@@ -16,9 +16,10 @@
 //   SWEEP_LEARNER_CODE        SWEEP_LEARNER_PIN
 //   SWEEP_LEARNER_CENTER      optional, default DEMO
 
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { chromium, type Page } from "playwright";
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { THEME_STORAGE_KEY } from "../lib/theme";
 
 const BASE = (process.env.SWEEP_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 const OUT = path.join(process.cwd(), "ux-screenshots");
@@ -130,8 +131,8 @@ async function firstAttendance(page: Page, timetablePath: string): Promise<strin
   return null;
 }
 
-async function shoot(page: Page, role: string, slug: string, href: string): Promise<void> {
-  const dir = path.join(OUT, role);
+async function shoot(page: Page, role: string, slug: string, href: string, theme: "light" | "dark"): Promise<void> {
+  const dir = theme === "dark" ? path.join(OUT, role, "dark") : path.join(OUT, role);
   mkdirSync(dir, { recursive: true });
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -146,7 +147,7 @@ async function shoot(page: Page, role: string, slug: string, href: string): Prom
       path: path.join(dir, `${slug}-${viewport.width}.png`),
       fullPage: true,
     });
-    if (!captured.some((item) => item.role === role && item.slug === slug)) {
+    if (theme === "light" && !captured.some((item) => item.role === role && item.slug === slug)) {
       captured.push({ role, slug });
     }
     if (viewport.width === 375) {
@@ -155,14 +156,20 @@ async function shoot(page: Page, role: string, slug: string, href: string): Prom
         innerWidth: window.innerWidth,
       }));
       if (box.scrollWidth > box.innerWidth) {
-        overflows.push({ role, slug, path: landed, scrollWidth: box.scrollWidth, innerWidth: box.innerWidth });
+        overflows.push({
+          role: theme === "dark" ? `${role}/dark` : role,
+          slug,
+          path: landed,
+          scrollWidth: box.scrollWidth,
+          innerWidth: box.innerWidth,
+        });
         console.log(`overflow  ${role}  ${slug}  ${box.scrollWidth}px > ${box.innerWidth}px`);
       }
     }
   }
 }
 
-async function visit(page: Page, role: string, targets: Target[]): Promise<void> {
+async function visit(page: Page, role: string, targets: Target[], theme: "light" | "dark"): Promise<void> {
   const opened = new Map<string, string>();
   for (const target of targets) {
     const href = target.path ?? (await target.resolve?.(page, opened)) ?? null;
@@ -174,7 +181,7 @@ async function visit(page: Page, role: string, targets: Target[]): Promise<void>
     }
     opened.set(target.slug, href);
     console.log(`${role}  ${target.slug}  ${href}`);
-    await shoot(page, role, target.slug, href);
+    await shoot(page, role, target.slug, href, theme);
   }
 }
 
@@ -351,46 +358,54 @@ function esc(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
+function screenshotTable(role: string, folder: string, srcPrefix: string): string {
+  if (!existsSync(folder)) return "";
+  const pages = new Map<string, Set<string>>();
+  for (const file of readdirSync(folder)) {
+    const match = /^(.+)-(375|768|1366)\.png$/.exec(file);
+    if (!match) continue;
+    const slug = match[1] ?? "";
+    const width = match[2] ?? "";
+    const widths = pages.get(slug) ?? new Set<string>();
+    widths.add(width);
+    pages.set(slug, widths);
+  }
+  const order = captured.filter((item) => item.role === role).map((item) => item.slug);
+  const slugs = [...pages.keys()].sort((a, b) => {
+    const left = order.indexOf(a);
+    const right = order.indexOf(b);
+    if (left === -1 && right === -1) return a.localeCompare(b);
+    if (left === -1) return 1;
+    if (right === -1) return -1;
+    return left - right;
+  });
+  const rows = slugs
+    .map((slug) => {
+      const cells = ["375", "768", "1366"]
+        .map((width) => {
+          const file = `${slug}-${width}.png`;
+          if (!pages.get(slug)?.has(width)) return "<td></td>";
+          const src = `${srcPrefix}/${esc(file)}`;
+          return `<td><a href="${src}"><img src="${src}" alt="${esc(slug)} ${width}"></a></td>`;
+        })
+        .join("");
+      return `<tr><th>${esc(slug)}</th>${cells}</tr>`;
+    })
+    .join("\n");
+  return `<table><thead><tr><th>Page</th><th>375</th><th>768</th><th>1366</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
 function writeIndex(): void {
   const roles = readdirSync(OUT, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .sort();
   const sections = roles.map((role) => {
-    const files = readdirSync(path.join(OUT, role));
-    const pages = new Map<string, Set<string>>();
-    for (const file of files) {
-      const match = /^(.+)-(375|768|1366)\.png$/.exec(file);
-      if (!match) continue;
-      const slug = match[1] ?? "";
-      const width = match[2] ?? "";
-      const widths = pages.get(slug) ?? new Set<string>();
-      widths.add(width);
-      pages.set(slug, widths);
-    }
-    const order = captured.filter((item) => item.role === role).map((item) => item.slug);
-    const slugs = [...pages.keys()].sort((a, b) => {
-      const left = order.indexOf(a);
-      const right = order.indexOf(b);
-      if (left === -1 && right === -1) return a.localeCompare(b);
-      if (left === -1) return 1;
-      if (right === -1) return -1;
-      return left - right;
-    });
-    const rows = slugs
-      .map((slug) => {
-        const cells = ["375", "768", "1366"]
-          .map((width) => {
-            const file = `${slug}-${width}.png`;
-            if (!pages.get(slug)?.has(width)) return "<td></td>";
-            const src = `${esc(role)}/${esc(file)}`;
-            return `<td><a href="${src}"><img src="${src}" alt="${esc(slug)} ${width}"></a></td>`;
-          })
-          .join("");
-        return `<tr><th>${esc(slug)}</th>${cells}</tr>`;
-      })
-      .join("\n");
-    return `<section><h2>${esc(role)}</h2><table><thead><tr><th>Page</th><th>375</th><th>768</th><th>1366</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+    const light = screenshotTable(role, path.join(OUT, role), esc(role));
+    const darkDir = path.join(OUT, role, "dark");
+    const dark = screenshotTable(role, darkDir, `${esc(role)}/dark`);
+    const darkBlock = dark ? `<h3>Dark</h3>${dark}` : "";
+    return `<section><h2>${esc(role)}</h2>${light}${darkBlock}</section>`;
   });
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -419,15 +434,25 @@ function required(name: string): string | null {
   return value ? value : null;
 }
 
+async function openContext(browser: Browser, theme: "light" | "dark"): Promise<BrowserContext> {
+  const context = await browser.newContext();
+  if (theme === "dark") {
+    // Set before the first page load, so the boot script paints dark immediately.
+    await context.addInitScript((key) => {
+      try {
+        localStorage.setItem(key, "dark");
+      } catch {
+        // A blocked store leaves this pass on the light theme.
+      }
+    }, THEME_STORAGE_KEY);
+  }
+  return context;
+}
+
 async function main(): Promise<void> {
   const browser = await chromium.launch({ headless: true });
   let failed = false;
   try {
-    const publicContext = await browser.newContext();
-    const publicPage = await publicContext.newPage();
-    await visit(publicPage, "public", PUBLIC_PAGES);
-    await publicContext.close();
-
     const adminEmail = required("SWEEP_ADMIN_EMAIL");
     const adminPassword = required("SWEEP_ADMIN_PASSWORD");
     const directorEmail = required("SWEEP_DIRECTOR_EMAIL");
@@ -438,63 +463,72 @@ async function main(): Promise<void> {
     const learnerPin = required("SWEEP_LEARNER_PIN");
     const learnerCenter = required("SWEEP_LEARNER_CENTER") ?? "DEMO";
 
-    const roles: { id: string; ready: boolean; missing: string; run: (page: Page) => Promise<void> }[] = [
+    const roles: { id: string; ready: boolean; missing: string; run: (page: Page, theme: "light" | "dark") => Promise<void> }[] = [
       {
         id: "admin",
         ready: Boolean(adminEmail && adminPassword),
         missing: "SWEEP_ADMIN_EMAIL and SWEEP_ADMIN_PASSWORD",
-        run: async (page) => {
+        run: async (page, theme) => {
           await signInStaff(page, adminEmail ?? "", adminPassword ?? "");
-          await visit(page, "admin", ADMIN_PAGES);
+          await visit(page, "admin", ADMIN_PAGES, theme);
         },
       },
       {
         id: "director",
         ready: Boolean(directorEmail && directorPassword),
         missing: "SWEEP_DIRECTOR_EMAIL and SWEEP_DIRECTOR_PASSWORD",
-        run: async (page) => {
+        run: async (page, theme) => {
           await signInStaff(page, directorEmail ?? "", directorPassword ?? "");
-          await visit(page, "director", DIRECTOR_PAGES);
+          await visit(page, "director", DIRECTOR_PAGES, theme);
         },
       },
       {
         id: "teacher",
         ready: Boolean(teacherEmail && teacherPassword),
         missing: "SWEEP_TEACHER_EMAIL and SWEEP_TEACHER_PASSWORD",
-        run: async (page) => {
+        run: async (page, theme) => {
           await signInStaff(page, teacherEmail ?? "", teacherPassword ?? "");
-          await visit(page, "teacher", TEACHER_PAGES);
+          await visit(page, "teacher", TEACHER_PAGES, theme);
         },
       },
       {
         id: "learner",
         ready: Boolean(learnerCode && learnerPin),
         missing: "SWEEP_LEARNER_CODE and SWEEP_LEARNER_PIN",
-        run: async (page) => {
+        run: async (page, theme) => {
           await signInLearner(page, learnerCenter, learnerCode ?? "", learnerPin ?? "");
-          await visit(page, "learner", LEARNER_PAGES);
+          await visit(page, "learner", LEARNER_PAGES, theme);
         },
       },
     ];
 
+    for (const theme of ["light", "dark"] as const) {
+    const publicContext = await openContext(browser, theme);
+    const publicPage = await publicContext.newPage();
+    await visit(publicPage, "public", PUBLIC_PAGES, theme);
+    await publicContext.close();
+
     for (const role of roles) {
       if (!role.ready) {
-        const line = `${role.id}: skipped, set ${role.missing}`;
-        skipped.push(line);
-        console.log(line);
+        if (theme === "light") {
+          const line = `${role.id}: skipped, set ${role.missing}`;
+          skipped.push(line);
+          console.log(line);
+        }
         continue;
       }
-      const context = await browser.newContext();
+      const context = await openContext(browser, theme);
       const page = await context.newPage();
       try {
-        await role.run(page);
+        await role.run(page, theme);
       } catch (error) {
         failed = true;
         const message = error instanceof Error ? error.message : String(error);
-        console.log(`${role.id}: stopped. ${message}`);
+        console.log(`${role.id} ${theme}: stopped. ${message}`);
       } finally {
         await context.close();
       }
+    }
     }
   } finally {
     await browser.close();

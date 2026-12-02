@@ -84,7 +84,7 @@ export function AttendanceSyncPanel({
             {headline}
           </p>
           {lastSent ? (
-            <p className={`max-w-none ${syncStripCompact.secondary} text-muted md:text-sm md:leading-normal md:text-slate-600`}>
+            <p className={`max-w-none ${syncStripCompact.secondary} text-muted md:text-sm md:leading-normal`}>
               Last attendance confirmed by the server: {lastSent}.
             </p>
           ) : null}

@@ -15,7 +15,7 @@ import { deviceTimeZone, displayTimeZone, todayInDisplayedWeek, type WeekdayName
 import { DASHBOARD_TONES, toneClasses, cx, type Tone } from "@/src/components/ui/tones";
 
 const chevronClass =
-  "inline-flex min-h-11 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-sm font-medium text-ink focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ink";
+  "inline-flex min-h-11 items-center gap-1 rounded-lg border border-line bg-card px-2.5 text-sm font-medium text-ink focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ink";
 
 function parsedNow(nowIso: string | undefined): Date | null {
   if (!nowIso) return null;
@@ -34,7 +34,7 @@ function courseTones(sessions: readonly WeekBoardSession[]): Map<string, Tone> {
 
 function TodayMark({ tone }: { tone: Tone }) {
   return (
-    <span className={cx("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold leading-4 text-white", toneClasses[tone].accentBg)}>
+    <span className={cx("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold leading-4 text-on-accent", toneClasses[tone].solid)}>
       Today
     </span>
   );
@@ -117,7 +117,7 @@ export function WeekBoard({
   return (
     <section
       aria-labelledby={headingId}
-      className="flex min-w-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5"
+      className="flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-card p-4 shadow-sm md:p-5"
     >
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
@@ -156,10 +156,10 @@ export function WeekBoard({
                 className={cx(
                   "inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-base font-medium",
                   weekEmpty
-                    ? "bg-transparent text-slate-300 ring-1 ring-slate-200"
+                    ? "bg-transparent text-faint ring-1 ring-line"
                     : isSelected
-                      ? "bg-slate-900 text-white"
-                      : "bg-page text-ink ring-1 ring-slate-300",
+                      ? "bg-inverse text-on-inverse"
+                      : "bg-page text-ink ring-1 ring-line",
                 )}
                 onClick={() => setPicked(day)}
               >
@@ -171,7 +171,7 @@ export function WeekBoard({
         </div>
         {weekEmpty ? null : (
           <ul aria-label={weekdayShort(selected)} data-week-day-list="" className="flex min-w-0 flex-col gap-2">
-            {selectedSessions.length === 0 ? <li className="text-sm text-slate-300">–</li> : null}
+            {selectedSessions.length === 0 ? <li className="text-sm text-faint">–</li> : null}
             {selectedSessions.map((session) => (
               <li key={session.id} className="min-w-0">
                 <ClassBlock session={session} tone={tones.get(session.courseKey) ?? "sky"} />
@@ -183,13 +183,13 @@ export function WeekBoard({
 
       <div
         data-week-layout="columns"
-        className="hidden min-w-0 divide-x divide-slate-200 md:grid"
+        className="hidden min-w-0 divide-x divide-line md:grid"
         style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}
       >
         {days.map((day) => {
           const isToday = day === today;
           const blocks = sessionsOnDay(sessions, day);
-          const quiet = weekEmpty ? "font-medium text-slate-300" : "text-ink";
+          const quiet = weekEmpty ? "font-medium text-faint" : "text-ink";
           return (
             <div
               key={day}
@@ -200,7 +200,7 @@ export function WeekBoard({
               <div className="min-w-0">
                 <h3 className={cx("flex min-w-0 flex-wrap items-center gap-1.5 text-sm font-semibold", quiet)}>
                   {isToday && todayHref ? (
-                    <Link href={todayHref} className="underline decoration-slate-300 underline-offset-2">
+                    <Link href={todayHref} className="underline decoration-faint underline-offset-2">
                       {weekdayShort(day)}
                       <span className="sr-only">, Today&apos;s classes</span>
                     </Link>
@@ -213,9 +213,9 @@ export function WeekBoard({
                     </span>
                   ) : null}
                 </h3>
-                <p className={cx("text-xs", weekEmpty ? "text-slate-300" : "text-muted")}>{dayMonthLabel(weekOf, day)}</p>
+                <p className={cx("text-xs", weekEmpty ? "text-faint" : "text-muted")}>{dayMonthLabel(weekOf, day)}</p>
               </div>
-              {weekEmpty ? null : blocks.length === 0 ? <p className="text-sm text-slate-300">–</p> : null}
+              {weekEmpty ? null : blocks.length === 0 ? <p className="text-sm text-faint">–</p> : null}
               {weekEmpty
                 ? null
                 : blocks.map((session) => (

@@ -67,7 +67,7 @@ export function TimetableWeek({ timetable, now = new Date() }: { timetable: Week
             className={
               isToday
                 ? "rounded-lg border-4 border-zinc-950 bg-zinc-50 p-3"
-                : "rounded-lg border-2 border-zinc-950 bg-white p-3"
+                : "rounded-lg border-2 border-zinc-950 bg-card p-3"
             }
           >
             <h2 id={`day-${day.weekday}`} className="text-xl font-semibold">

@@ -94,7 +94,7 @@ export function ConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative z-10 flex max-h-[85dvh] w-full flex-col gap-4 overflow-y-auto rounded-t-2xl border-2 border-ink bg-page p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lg lg:max-w-lg lg:rounded-2xl"
+        className="relative z-10 flex max-h-[85dvh] w-full flex-col gap-4 overflow-y-auto rounded-t-2xl border border-line bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lg lg:max-w-lg lg:rounded-2xl"
       >
         <h2 id={titleId} className="break-words text-xl font-semibold text-ink">
           {title}

@@ -46,7 +46,7 @@ export function SignedChrome({
       {/* Fixed, not sticky. Focusing a sticky control scrolls to its place in
           the document, which is the top, so a tap jumped the page and the
           click landed on a different item. */}
-      <header ref={headerRef} className="fixed inset-x-0 top-0 z-20 border-b-2 border-zinc-950 bg-white">
+      <header ref={headerRef} className="fixed inset-x-0 top-0 z-20 border-b border-line bg-page">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 py-3">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">

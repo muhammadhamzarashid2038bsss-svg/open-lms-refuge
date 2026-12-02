@@ -48,7 +48,7 @@ export function ManageSectionAssignments({
           <label className={labelClass}>
             Section
             <select
-              className="min-h-12 w-full rounded-lg border-2 border-zinc-950 bg-white px-3 text-lg"
+              className="min-h-12 w-full rounded-lg border-2 border-zinc-950 bg-card px-3 text-lg"
               value={selected.id}
               onChange={(event) => chooseSection(event.target.value)}
             >
@@ -73,7 +73,7 @@ export function ManageSectionAssignments({
                 <>
                   <label className={labelClass}>
                     Incoming teacher
-                    <select className="min-h-12 w-full rounded-lg border-2 border-zinc-950 bg-white px-3 text-lg" name="assignment" required>
+                    <select className="min-h-12 w-full rounded-lg border-2 border-zinc-950 bg-card px-3 text-lg" name="assignment" required>
                       {incoming.map((teacher) => (
                         <option key={teacher.id} value={`${selected.id}|${teacher.id}`}>
                           {teacher.name}
@@ -174,7 +174,7 @@ function ReassignSectionForm({
         <label className={labelClass}>
           Outgoing teacher
           <select
-            className="min-h-12 w-full rounded-lg border-2 border-zinc-950 bg-white px-3 text-lg"
+            className="min-h-12 w-full rounded-lg border-2 border-zinc-950 bg-card px-3 text-lg"
             value={outgoingId}
             onChange={(event) => onOutgoing(event.target.value)}
           >
@@ -192,7 +192,7 @@ function ReassignSectionForm({
       <input type="hidden" name="assignment" value={`${sectionId}|${outgoingId}`} />
       <label className={labelClass}>
         Incoming teacher
-        <select className="min-h-12 w-full rounded-lg border-2 border-zinc-950 bg-white px-3 text-lg" name="incomingTeacherId" defaultValue="">
+        <select className="min-h-12 w-full rounded-lg border-2 border-zinc-950 bg-card px-3 text-lg" name="incomingTeacherId" defaultValue="">
           <option value="">{blankOptionLabel}</option>
           {incoming.map((teacher) => (
             <option key={teacher.id} value={teacher.id}>
