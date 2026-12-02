@@ -2,17 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { RoleName } from "@/lib/auth/permissions";
+import { displayTimeZone } from "@/lib/lms/timetable";
 import { ROLE_TONE, toneClasses, cx } from "./tones";
-
-function zoneOrDevice(timeZone: string | null | undefined): string | undefined {
-  if (!timeZone) return undefined;
-  try {
-    new Intl.DateTimeFormat(undefined, { timeZone }).format(new Date());
-    return timeZone;
-  } catch {
-    return undefined;
-  }
-}
 
 function clockParts(now: Date, timeZone: string | undefined): { hour: number; minute: number } {
   const parts = new Intl.DateTimeFormat(undefined, {
@@ -133,7 +124,7 @@ export function CenterClock({
     };
   }, [timeZone]);
 
-  const zone = zoneOrDevice(timeZone);
+  const zone = displayTimeZone(timeZone);
   const handClass = toneClasses[ROLE_TONE[role]].accentText;
   const painted = now ? readouts(now, zone) : null;
   const face = now ? clockParts(now, zone) : null;

@@ -32,7 +32,7 @@ function NoticeIcon({ tone, compact }: { tone: NoticeTone; compact?: boolean }) 
     viewBox: "0 0 24 24",
     fill: "none",
     "aria-hidden": true as const,
-    ...(compact ? { className: `${syncStripCompact.icon} md:size-6` } : { width: 24, height: 24 }),
+    ...(compact ? { className: syncStripCompact.icon } : { width: 24, height: 24 }),
   };
   if (tone === "success") {
     return (
@@ -75,12 +75,12 @@ export function Notice({
 }: {
   tone: NoticeTone;
   children: ReactNode;
-  // Only a phone sync strip passes this. A saved or error notice stays large.
+  // The learner homework strip. The accent bar and the one line stay at every width.
   compact?: boolean;
 }) {
   const body = (
     <>
-      <span className={compact ? "shrink-0 md:mt-0.5" : "mt-0.5 shrink-0"}>
+      <span className={compact ? "shrink-0" : "mt-0.5 shrink-0"}>
         <NoticeIcon tone={tone} compact={compact} />
       </span>
       <span>
@@ -102,12 +102,11 @@ export function Notice({
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={`flex min-w-0 overflow-hidden border ${syncStripCompact.radius} md:rounded-2xl ${toneStyle[tone]}`}
+      className={`flex min-w-0 overflow-hidden border ${syncStripCompact.radius} ${toneStyle[tone]}`}
     >
-      <span className={`w-1.5 shrink-0 md:hidden ${toneBar[tone]}`} aria-hidden="true" />
-      <p
-        className={`flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold leading-snug md:items-start md:gap-3 md:text-base md:font-medium md:leading-normal ${syncStripCompact.pad} md:px-4 md:py-2.5`}
-      >
+      {/* The bar stays at every width. A wide screen used to drop it and grow the text. */}
+      <span className={`w-1.5 shrink-0 ${toneBar[tone]}`} aria-hidden="true" />
+      <p className={`flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold leading-snug ${syncStripCompact.pad}`}>
         {body}
       </p>
     </div>

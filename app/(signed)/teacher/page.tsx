@@ -32,7 +32,7 @@ async function TeacherPageContent() {
     "mint",
   ]);
   return (
-    <Shell title="Home">
+    <Shell title="Home" srOnlyTitle>
       <WelcomeBanner
         role="TEACHER"
         name={actor?.displayName ?? "Teacher"}

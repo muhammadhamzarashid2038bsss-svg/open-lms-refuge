@@ -35,6 +35,8 @@ const WEEKDAY_FROM_MONDAY: Record<WeekdayName, number> = {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 
+const SHORT_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
 export type CivilDate = { year: number; month: number; day: number };
 
 export type CivilDateTime = CivilDate & { hour: number; minute: number };
@@ -126,6 +128,19 @@ export function formatShortDate(date: CivilDate): string {
   return `${date.day} ${month} ${date.year}`;
 }
 
+export function formatDayMonth(date: CivilDate): string {
+  const month = MONTHS[date.month - 1] ?? "";
+  return `${date.day} ${month}`;
+}
+
+/// "Fri 4 Dec". The year is left off so a home widget stays short on a phone.
+export function formatFriendlyDate(date: CivilDate): string {
+  const utc = new Date(Date.UTC(date.year, date.month - 1, date.day));
+  const weekday = SHORT_WEEKDAYS[utc.getUTCDay()] ?? "Day";
+  const month = MONTHS[date.month - 1] ?? "";
+  return `${weekday} ${date.day} ${month}`;
+}
+
 export function parseIsoDate(value: string): CivilDate | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
   if (!match) return null;
@@ -174,6 +189,28 @@ export function isValidTimeZone(timeZone: string): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/// Shared by the sidebar clock and the learner week. A centre zone that Intl
+/// can read is used. Phone clocks in a classroom are often wrong, so a valid
+/// centre zone wins. An empty or unreadable zone returns undefined and the
+/// caller uses the phone clock, which is what the sidebar clock already does.
+export function displayTimeZone(timeZone: string | null | undefined): string | undefined {
+  if (!timeZone || !isValidTimeZone(timeZone)) return undefined;
+  return timeZone;
+}
+
+/// The phone's own zone. Used only after the page has loaded, and only when
+/// the centre zone cannot be read. Calling this during the first server paint
+/// would use the server's clock and then disagree with the phone.
+export function deviceTimeZone(): string | undefined {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!zone || !isValidTimeZone(zone)) return undefined;
+    return zone;
+  } catch {
+    return undefined;
   }
 }
 

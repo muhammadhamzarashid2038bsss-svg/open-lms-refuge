@@ -5,6 +5,7 @@ export function Shell({
   lede,
   wide,
   compact = false,
+  srOnlyTitle = false,
   children,
 }: {
   title: string;
@@ -20,17 +21,20 @@ export function Shell({
   /// learner rows under the fixed header and the sync notice. Other pages
   /// keep the roomier title.
   compact?: boolean;
+  /// Home already says hello in the banner. The h1 stays for the page outline
+  /// and is not painted again above that greeting.
+  srOnlyTitle?: boolean;
   children: ReactNode;
 }) {
   // Width lives on AppShell (max-w-7xl). A second column here is what made
   // desktop pages look like a phone. `wide` stays so existing pages compile.
   void wide;
   const stack = compact ? "gap-3" : "gap-4";
-  const titleSize = "text-2xl font-semibold text-balance lg:text-3xl";
+  const titleSize = srOnlyTitle ? "sr-only" : "min-w-0 break-words text-2xl font-semibold text-balance lg:text-3xl";
   const ledeSize = "text-base leading-normal text-pretty";
   return (
     <div className={`flex w-full min-w-0 flex-col text-ink ${stack}`}>
-      <h1 className={`min-w-0 break-words ${titleSize}`}>{title}</h1>
+      <h1 className={titleSize}>{title}</h1>
       {lede ? <p className={`min-w-0 max-w-prose break-words ${ledeSize}`}>{lede}</p> : null}
       {children}
     </div>
