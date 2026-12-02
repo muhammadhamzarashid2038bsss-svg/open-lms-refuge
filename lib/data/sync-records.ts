@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "../../generated/prisma/client";
 import { canEditAssignedRecords, type Actor } from "../auth/permissions";
-import { resolveSectionOffering } from "../auth/offering-access";
+import { authorizeOffering, resolveSectionOffering } from "../auth/offering-access";
 import { prisma } from "../db";
 import type { HttpResult } from "../http/records";
 import { registerOfflinePhone } from "./sync-attendance";
@@ -592,8 +592,17 @@ async function applyNote(
   if (!section) return rejected(mutation.clientMutationId, "unknown_record");
   const centerId = section.centerId;
   if (centerId !== actor.centerId) return rejected(mutation.clientMutationId, "wrong_center");
-  const noteOffering = await resolveSectionOffering(section.id, tx);
-  if (!noteOffering.ok) return rejected(mutation.clientMutationId, noteOffering.code === "ambiguous" ? "ambiguous_offering" : "forbidden");
+  // A phone that already stored a subject id is checked against that subject.
+  // An older phone that stored only the group is accepted when the group has
+  // exactly one subject. Two subjects and no id are refused, and the phone
+  // keeps the pending edit.
+  const noteOffering = mutation.offeringId
+    ? await authorizeOffering(actor, { offeringId: mutation.offeringId, sectionId: section.id }, "teach", tx)
+    : await resolveSectionOffering(section.id, tx);
+  if (!noteOffering.ok) {
+    return rejected(mutation.clientMutationId, "code" in noteOffering && noteOffering.code === "ambiguous" ? "ambiguous_offering" : "forbidden");
+  }
+  if (!noteOffering.offering.active) return rejected(mutation.clientMutationId, "forbidden");
   if (!canEditAssignedRecords(actor, { id: section.id, centerId }, noteOffering.offering.id)) {
     return rejected(mutation.clientMutationId, "forbidden");
   }
@@ -606,7 +615,7 @@ async function applyNote(
   if (!enrollment || enrollment.learner.centerId !== actor.centerId) return rejected(mutation.clientMutationId, "not_enrolled");
 
   const note = await tx.progressNote.findUnique({ where: { id: mutation.recordId } });
-  if (note && (note.sectionId !== mutation.sectionId || note.learnerId !== mutation.learnerId)) {
+  if (note && (note.sectionId !== mutation.sectionId || note.learnerId !== mutation.learnerId || (note.offeringId !== null && note.offeringId !== noteOffering.offering.id))) {
     return rejected(mutation.clientMutationId, "wrong_record");
   }
 

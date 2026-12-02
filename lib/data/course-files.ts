@@ -44,10 +44,18 @@ type SectionOffering = {
   active: boolean;
 };
 
+export type UploadOffering = {
+  id: string;
+  sectionId: string;
+  courseId: string;
+  active: boolean;
+};
+
 export type VerifiedCourseFile = {
   id: string;
   courseId: string;
   sectionId: string | null;
+  offeringId?: string | null;
   title: string;
   resourceType: CourseFileType;
   mimeType: string;
@@ -64,6 +72,7 @@ export type CourseFileDb = {
   // Every subject taught to this learner group. The upload names a section,
   // so more than one subject cannot be guessed.
   sectionOfferings(sectionId: string): Promise<SectionOffering[]>;
+  offering(id: string): Promise<UploadOffering | null>;
   resource(id: string): Promise<VerifiedCourseFile | null>;
   insertVerified(row: VerifiedCourseFile): Promise<"created" | "exists">;
 };
@@ -104,7 +113,13 @@ async function authorizeUpload(
   deps: CourseFileDeps,
   course: CourseScope,
   sectionId: string | null,
+  offeringId: string | null = null,
 ): Promise<boolean> {
+  if (offeringId) {
+    const offering = await deps.db.offering(offeringId);
+    if (!offering?.active || offering.courseId !== course.id || offering.sectionId !== sectionId) return false;
+    return canManageResource(actor, scopeFor(course, sectionId, offering.id));
+  }
   if (!sectionId) {
     // A course-wide file is not tied to one offering. The teacher still needs
     // an offering of this course. A director covers the centre.
@@ -162,8 +177,11 @@ async function allowed(actor: Actor, deps: CourseFileDeps, claim: CourseUploadCl
   if (!actor.active || actor.id !== claim.actorId || actor.centerId.length === 0) return null;
   const course = await deps.db.course(claim.courseId);
   if (!course || !courseVisible(actor, course.centerId)) return null;
-  if (claim.sectionId && !course.sectionIds.includes(claim.sectionId)) return null;
-  if (!(await authorizeUpload(actor, deps, course, claim.sectionId))) return null;
+  if (claim.offeringId) {
+    const offering = await deps.db.offering(claim.offeringId);
+    if (!offering || offering.courseId !== claim.courseId || offering.sectionId !== claim.sectionId || !offering.active) return null;
+  } else if (claim.sectionId && !course.sectionIds.includes(claim.sectionId)) return null;
+  if (!(await authorizeUpload(actor, deps, course, claim.sectionId, claim.offeringId))) return null;
   return course;
 }
 
@@ -176,12 +194,14 @@ export async function beginCourseUpload(
   if (!actor.active) return fail(403, "This account is switched off.", "INACTIVE");
   const courseId = typeof input.courseId === "string" ? input.courseId : "";
   const sectionRaw = typeof input.sectionId === "string" ? input.sectionId.trim() : "";
-  const sectionId = sectionRaw.length > 0 ? sectionRaw : null;
+  let sectionId = sectionRaw.length > 0 ? sectionRaw : null;
+  const offeringRaw = typeof input.offeringId === "string" ? input.offeringId.trim() : "";
+  const offeringId = offeringRaw.length > 0 ? offeringRaw : null;
   const title = typeof input.title === "string" ? input.title.trim() : "";
   const resourceType = typeof input.resourceType === "string" ? input.resourceType : "";
   const byteSize = typeof input.byteSize === "number" ? input.byteSize : Number.NaN;
   const checksum = typeof input.checksumSha256 === "string" ? normalizeChecksum(input.checksumSha256) : null;
-  if (!isUuid(courseId) || (sectionId !== null && !isUuid(sectionId))) return hidden();
+  if (!isUuid(courseId) || (sectionId !== null && !isUuid(sectionId)) || (offeringId !== null && !isUuid(offeringId))) return hidden();
   if (title.length < 3 || title.length > 200) return fail(400, "Title needs at least 3 characters.", "INVALID");
   if (!checksum) return fail(400, "The file checksum is not valid.", "INVALID");
   const assessed = assessCourseFileClaim({ resourceType, byteSize });
@@ -193,8 +213,13 @@ export async function beginCourseUpload(
 
   const course = await deps.db.course(courseId);
   if (!course || !courseVisible(actor, course.centerId)) return hidden();
-  if (sectionId && !course.sectionIds.includes(sectionId)) return hidden();
-  if (!(await authorizeUpload(actor, deps, course, sectionId))) return hidden();
+  if (offeringId) {
+    const offering = await deps.db.offering(offeringId);
+    if (!offering || offering.courseId !== course.id || !offering.active) return hidden();
+    if (sectionId && sectionId !== offering.sectionId) return hidden();
+    sectionId = offering.sectionId;
+  } else if (sectionId && !course.sectionIds.includes(sectionId)) return hidden();
+  if (!(await authorizeUpload(actor, deps, course, sectionId, offeringId))) return hidden();
 
   const minted = courseResourceObjectKey();
   const claim: CourseUploadClaim = {
@@ -202,6 +227,7 @@ export async function beginCourseUpload(
     storageKey: minted.storageKey,
     courseId,
     sectionId,
+    offeringId,
     title,
     resourceType: assessed.resourceType,
     mimeType: assessed.mimeType,
@@ -285,6 +311,7 @@ export async function finalizeCourseUpload(actor: Actor | null, token: string, d
     id: claim.resourceId,
     courseId: claim.courseId,
     sectionId: claim.sectionId,
+    offeringId: claim.offeringId,
     title: claim.title,
     resourceType: claim.resourceType,
     mimeType: claim.mimeType,
@@ -381,6 +408,12 @@ export function prismaCourseFileDb(db: typeof prisma = prisma): CourseFileDb {
         select: { id: true, active: true },
       });
     },
+    async offering(id) {
+      return db.courseOffering.findUnique({
+        where: { id },
+        select: { id: true, sectionId: true, courseId: true, active: true },
+      });
+    },
     async resource(id) {
       const row = await db.resource.findUnique({
         where: { id },
@@ -417,8 +450,8 @@ export function prismaCourseFileDb(db: typeof prisma = prisma): CourseFileDb {
     },
     async insertVerified(row) {
       try {
-        let offeringId: string | null = null;
-        if (row.sectionId) {
+        let offeringId: string | null = row.offeringId ?? null;
+        if (!offeringId && row.sectionId) {
           const resolved = await resolveSectionOffering(row.sectionId, db);
           if (!resolved.ok || !resolved.offering.active) throw new Error(resolved.ok ? "inactive offering" : resolved.message);
           offeringId = resolved.offering.id;

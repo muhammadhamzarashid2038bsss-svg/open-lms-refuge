@@ -18,6 +18,7 @@ const examId = "00000000-0000-4000-8000-000000000012";
 function book(): GradebookView {
   return {
     sectionId: "00000000-0000-4000-8000-0000000000b1",
+    offeringId: "00000000-0000-4000-8000-0000000000e1",
     sectionName: "Morning group",
     courseTitle: "Literacy",
     learners: [

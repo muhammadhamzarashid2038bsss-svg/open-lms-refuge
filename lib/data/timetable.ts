@@ -1,7 +1,7 @@
 import { Prisma, type DeliveryMode, type SessionStatus } from "../../generated/prisma/client";
 import { prisma } from "../db";
 import { canManageResource, canReadResource, canReadSection, type Actor } from "../auth/permissions";
-import { OFFERING_INACTIVE, offeringForStoredRow, resolveSectionOffering, resourceReadFilter, storedOfferingFilter } from "../auth/offering-access";
+import { authorizeOffering, OFFERING_INACTIVE, offeringForStoredRow, resolveSectionOffering, resourceReadFilter, storedOfferingFilter } from "../auth/offering-access";
 import type { WeekBoardSession } from "../lms/week-board";
 import {
   addCalendarDays,
@@ -60,6 +60,7 @@ export type TimetableResourceOption = {
 
 export type WeeklyTimetable = {
   sectionId: string;
+  offeringId: string | null;
   sectionName: string;
   courseId: string;
   courseTitle: string;
@@ -125,7 +126,7 @@ const sectionSelect = {
     },
   },
   offerings: {
-    select: { id: true, courseId: true, course: { select: { title: true } } },
+    select: { id: true, courseId: true, active: true, course: { select: { title: true } } },
   },
 } as const;
 
@@ -333,6 +334,7 @@ export async function readWeeklyTimetable(
   weekOf: string | null,
   now = new Date(),
   db: Db = prisma,
+  offeringId: string | null = null,
 ): Promise<WeeklyTimetableResult> {
   if (!actor.active) return { kind: "hidden" };
   const section = await loadSection(sectionId, db);
@@ -346,13 +348,24 @@ export async function readWeeklyTimetable(
   const bounds = weekBounds(monday, timeZone);
   if (!bounds) return { kind: "invalid-timezone" };
 
-  const canManage = actor.role === "TEACHER" || actor.role === "CENTER_DIRECTOR";
+  const namedOffering = offeringId && isUuid(offeringId) ? section.offerings.find((row) => row.id === offeringId) ?? null : null;
+  if (offeringId) {
+    if (!namedOffering) return { kind: "hidden" };
+    if (actor.role === "TEACHER" && !actor.assignedOfferingIds.includes(namedOffering.id)) return { kind: "hidden" };
+    if (actor.role === "STUDENT" && !actor.enrolledOfferingIds.includes(namedOffering.id)) return { kind: "hidden" };
+  }
+  const teacherRows = section.offerings.filter((row) => row.active && actor.assignedOfferingIds.includes(row.id));
+  const focus = namedOffering ?? (actor.role === "TEACHER" && teacherRows.length === 1 ? teacherRows[0] : null);
+  const canManage = actor.role === "CENTER_DIRECTOR"
+    ? true
+    : actor.role === "TEACHER" && Boolean(focus?.active) && actor.assignedOfferingIds.includes(focus?.id ?? "");
   const courseSectionIds = section.course?.sections.map((row) => row.id) ?? [];
   const rows = await db.classSession.findMany({
     where: {
       sectionId: section.id,
       startsAt: { gte: bounds.start, lt: bounds.end },
       ...storedOfferingFilter(actor),
+      ...(focus ? { offeringId: focus.id } : {}),
     },
     select: {
       id: true,
@@ -394,7 +407,7 @@ export async function readWeeklyTimetable(
     return view ? [view] : [];
   });
 
-  const linkCourseId = section.courseId ?? (section.offerings.length === 1 ? section.offerings[0]?.courseId ?? null : null);
+  const linkCourseId = focus?.courseId ?? section.courseId ?? (section.offerings.length === 1 ? section.offerings[0]?.courseId ?? null : null);
   const resources = canManage && linkCourseId
     ? await db.resource.findMany({
         where: {
@@ -421,9 +434,10 @@ export async function readWeeklyTimetable(
     kind: "ok",
     timetable: {
       sectionId: section.id,
+      offeringId: focus?.id ?? null,
       sectionName: section.name,
-      courseId: section.courseId ?? "",
-      courseTitle: section.course?.title ?? (section.offerings.length === 1 ? section.offerings[0]?.course.title : null) ?? "No subject linked",
+      courseId: focus?.courseId ?? section.courseId ?? "",
+      courseTitle: focus?.course.title ?? section.course?.title ?? (section.offerings.length === 1 ? section.offerings[0]?.course.title : null) ?? "No subject linked",
       timezone: timeZone,
       weekOf: formatCivilDate(monday),
       weekLabel: `${formatShortDate(monday)} to ${formatShortDate(sunday)}`,
@@ -441,6 +455,7 @@ async function prepareWrite(
   sectionId: string,
   input: TimetableInput,
   db: Db,
+  offeringId: string | null = null,
 ): Promise<
   | {
       ok: true;
@@ -455,8 +470,13 @@ async function prepareWrite(
   if (!actor.active) return denied();
   const section = await loadSection(sectionId, db);
   if (!section) return denied();
-  const resolved = await resolveSectionOffering(section.id, db);
-  if (!resolved.ok) return invalid(resolved.message);
+  const resolved = offeringId
+    ? await authorizeOffering(actor, { offeringId, sectionId: section.id }, actor.role === "TEACHER" ? "teach" : "attend", db)
+    : await resolveSectionOffering(section.id, db);
+  if (!resolved.ok) {
+    if ("code" in resolved && (resolved.code === "ambiguous" || resolved.code === "none")) return invalid(resolved.message);
+    return "code" in resolved ? denied() : invalid(resolved.message);
+  }
   // A retired subject keeps its old meetings. It does not receive a new one,
   // even when it is the only subject on the group.
   if (!resolved.offering.active) return invalid(OFFERING_INACTIVE);
@@ -478,8 +498,9 @@ export async function createTimetableSession(
   sectionId: string,
   input: TimetableInput,
   db: Db = prisma,
+  offeringId: string | null = null,
 ): Promise<{ ok: true; sessionId: string } | TimetableFailure> {
-  const prepared = await prepareWrite(actor, sectionId, input, db);
+  const prepared = await prepareWrite(actor, sectionId, input, db, offeringId);
   if (!prepared.ok) return prepared;
   return db.$transaction(async (tx) => {
     await lockSectionMeetings(tx, prepared.section.id);

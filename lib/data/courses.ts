@@ -326,6 +326,7 @@ export async function createSection(
 export type CreateResourceInput = {
   courseId: string;
   sectionId?: string | null;
+  offeringId?: string | null;
   title: string;
   resourceType: ResourceTypeName;
   externalUrl?: string | null;
@@ -357,15 +358,35 @@ export async function createResource(
   }
 
   const courseSectionIds = course.sections.map((section) => section.id);
-  const sectionId = input.sectionId?.trim() ? input.sectionId : null;
-  if (sectionId && !courseSectionIds.includes(sectionId)) {
-    return { ok: false, message: "That section does not belong to this course." };
-  }
-
-  // A section-only save can name a subject only when the group has exactly one.
-  // The id is stored here so the row does not depend on the database guessing later.
+  let sectionId = input.sectionId?.trim() ? input.sectionId.trim() : null;
   let offeringId: string | null = null;
-  if (sectionId) {
+  const requestedOfferingId = input.offeringId?.trim() ? input.offeringId.trim() : null;
+  if (requestedOfferingId) {
+    // The offering carries the course and the group. A course-less group is
+    // not listed on the course row, so the old section.courseId match is not
+    // required when the offering itself names this course.
+    const offering = await db.courseOffering.findUnique({
+      where: { id: requestedOfferingId },
+      select: { id: true, sectionId: true, courseId: true, active: true, section: { select: { centerId: true } } },
+    });
+    if (!offering || offering.courseId !== course.id || offering.section.centerId !== course.centerId) {
+      return { ok: false, message: "That subject was not found." };
+    }
+    if (sectionId && sectionId !== offering.sectionId) {
+      return { ok: false, message: "That subject does not belong to this group or course." };
+    }
+    if (!offering.active) return { ok: false, message: OFFERING_INACTIVE };
+    if (actor.role === "TEACHER" && !actor.assignedOfferingIds.includes(offering.id)) {
+      return { ok: false, message: "You cannot add materials for that section." };
+    }
+    sectionId = offering.sectionId;
+    offeringId = offering.id;
+  } else if (sectionId) {
+    if (!courseSectionIds.includes(sectionId)) {
+      return { ok: false, message: "That section does not belong to this course." };
+    }
+    // A section-only save can name a subject only when the group has exactly one.
+    // The id is stored here so the row does not depend on the database guessing later.
     const resolved = await resolveSectionOffering(sectionId, db);
     if (!resolved.ok) return { ok: false, message: resolved.message };
     if (!resolved.offering.active) return { ok: false, message: OFFERING_INACTIVE };
@@ -379,6 +400,7 @@ export async function createResource(
     id: "new",
     centerId: course.centerId,
     sectionId,
+    offeringId,
     courseSectionIds,
     courseOfferingIds: course.offerings.map((offering) => offering.id),
   };

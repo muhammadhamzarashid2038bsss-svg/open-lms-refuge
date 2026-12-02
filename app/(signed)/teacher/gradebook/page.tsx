@@ -4,7 +4,7 @@ import { TeacherSectionList } from "@/components/teacher-section-list";
 import { Shell } from "@/components/ui";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
-import { listAssignedSections } from "@/lib/data/records";
+import { listAssignedOfferings } from "@/lib/data/teacher-offerings";
 
 export const instant = false;
 
@@ -20,10 +20,10 @@ async function TeacherGradebook() {
   const actor = await getActor();
   const guard = pageGuard(actor, "TEACHER");
   if (!guard.ok) redirect(guard.redirectTo);
-  const sections = actor ? await listAssignedSections(actor) : [];
+  const offerings = actor ? await listAssignedOfferings(actor) : [];
   return (
-    <Shell title="Gradebook" lede="Choose a section to open its gradebook.">
-      <TeacherSectionList sections={sections} mode="gradebook" />
+    <Shell title="Gradebook" lede="Choose a subject to open its gradebook.">
+      <TeacherSectionList offerings={offerings} mode="gradebook" />
     </Shell>
   );
 }

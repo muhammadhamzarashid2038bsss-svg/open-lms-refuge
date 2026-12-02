@@ -156,10 +156,12 @@ export function AddResourceForm({
   courseId,
   sections,
   allowWholeCourse = true,
+  offeringId = null,
 }: {
   courseId: string;
   sections: { id: string; name: string }[];
   allowWholeCourse?: boolean;
+  offeringId?: string | null;
 }) {
   const router = useRouter();
   const [state, action, pending] = useActionState(createResourceAction, initial);
@@ -203,7 +205,8 @@ export function AddResourceForm({
       const checksumSha256 = await sha256Hex(bytes);
       const started = await postUpload("/api/resources/uploads", {
         courseId,
-        sectionId,
+        sectionId: offeringId ? "" : sectionId,
+        offeringId: offeringId ?? "",
         title,
         resourceType,
         byteSize: chosen.size,
@@ -263,6 +266,7 @@ export function AddResourceForm({
     >
       <h2 className="text-xl font-semibold">Add material</h2>
       <input type="hidden" name="courseId" value={courseId} />
+      {offeringId ? <input type="hidden" name="offeringId" value={offeringId} /> : null}
       <label className={labelClass}>
         Title
         <input
@@ -296,17 +300,21 @@ export function AddResourceForm({
         A PDF can be up to 25 MB. An MP3 can be up to 20 MB. Only MP3 audio is accepted. The file appears in the list
         after the server has checked its size, type, and checksum.
       </p>
-      <label className={labelClass}>
-        {allowWholeCourse ? "Section (leave blank for whole course)" : "Section"}
-        <select className={inputClass} name="sectionId" value={sectionId} onChange={(event) => setSectionId(event.target.value)}>
-          {allowWholeCourse ? <option value="">Whole course</option> : null}
-          {sections.map((section) => (
-            <option key={section.id} value={section.id}>
-              {section.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {offeringId ? (
+        <p className="text-base leading-6 text-zinc-700">This material is saved for this subject only.</p>
+      ) : (
+        <label className={labelClass}>
+          {allowWholeCourse ? "Section (leave blank for whole course)" : "Section"}
+          <select className={inputClass} name="sectionId" value={sectionId} onChange={(event) => setSectionId(event.target.value)}>
+            {allowWholeCourse ? <option value="">Whole course</option> : null}
+            {sections.map((section) => (
+              <option key={section.id} value={section.id}>
+                {section.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {fileType ? (
         <FormField
           id="course-file"

@@ -200,8 +200,8 @@ const performancePages = [
   "app/(signed)/director/performance/page.tsx",
   "app/(signed)/director/sections/[sectionId]/performance/page.tsx",
   "app/(signed)/director/sections/[sectionId]/performance/[learnerId]/page.tsx",
-  "app/(signed)/teacher/sections/[sectionId]/performance/page.tsx",
-  "app/(signed)/teacher/sections/[sectionId]/performance/[learnerId]/page.tsx",
+  "app/(signed)/teacher/offerings/[offeringId]/performance/page.tsx",
+  "app/(signed)/teacher/offerings/[offeringId]/performance/[learnerId]/page.tsx",
 ];
 
 describe("performance dashboard layouts", () => {

@@ -49,10 +49,12 @@ export async function createResourceAction(_prev: FormState, formData: FormData)
   const actor = await staffOrRedirect();
   const courseId = String(formData.get("courseId") ?? "");
   const sectionRaw = String(formData.get("sectionId") ?? "").trim();
+  const offeringRaw = String(formData.get("offeringId") ?? "").trim();
   const resourceType = String(formData.get("resourceType") ?? "") as ResourceTypeName;
   const result = await createResource(actor, {
     courseId,
     sectionId: sectionRaw || null,
+    offeringId: offeringRaw || null,
     title: String(formData.get("title") ?? ""),
     resourceType,
     externalUrl: String(formData.get("externalUrl") ?? "") || null,
@@ -63,6 +65,7 @@ export async function createResourceAction(_prev: FormState, formData: FormData)
     checksumSha256: String(formData.get("checksumSha256") ?? "") || null,
   });
   if (!result.ok) return { error: result.message };
+  if (offeringRaw && actor.role === "TEACHER") redirect(`/teacher/offerings/${offeringRaw}`);
   redirect(`/courses/${courseId}`);
 }
 

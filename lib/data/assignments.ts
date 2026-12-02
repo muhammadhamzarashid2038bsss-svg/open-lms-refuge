@@ -4,7 +4,7 @@
 
 import { Prisma } from "../../generated/prisma/client";
 import { canEditAssignedRecords, type Actor } from "../auth/permissions";
-import { resolveSectionOffering } from "../auth/offering-access";
+import { authorizeOffering, OFFERING_INACTIVE, resolveSectionOffering } from "../auth/offering-access";
 import { prisma } from "../db";
 import { RECORD_VIEW_FAILED, writeRecordViews } from "./audit";
 import { validateNewAssignment, serverFileStatus, type CreatableAssignmentKind, type ServerFileStatus } from "../lms/gradebook";
@@ -25,6 +25,7 @@ export type GradebookGrade = {
 
 export type GradebookView = {
   sectionId: string;
+  offeringId: string;
   sectionName: string;
   courseTitle: string;
   learners: { id: string; learnerCode: string; displayName: string }[];
@@ -44,27 +45,49 @@ function pointsText(value: Prisma.Decimal | string | number): string {
 
 export async function createAssignment(
   actor: Actor,
-  input: { sectionId: string; title: string; kind: string; maxPoints: string },
+  input: { sectionId: string; offeringId?: string | null; title: string; kind: string; maxPoints: string },
 ): Promise<
   { ok: true; assignmentId: string; kind: CreatableAssignmentKind } | { ok: false; message: string }
 > {
   const parsed = validateNewAssignment(input);
   if (!parsed.ok) return parsed;
-  if (!actor.active || !isUuid(input.sectionId)) return { ok: false, message: NOT_YOUR_SECTION };
+  if (!actor.active) return { ok: false, message: NOT_YOUR_SECTION };
+  const requestedOffering = input.offeringId?.trim() ?? "";
+  let sectionId = input.sectionId;
+  let offeringId = "";
+  if (requestedOffering) {
+    // The subject id is checked against the group. A hidden section id that
+    // points at a different group is rejected instead of being trusted.
+    if (!isUuid(requestedOffering) || (input.sectionId.trim() !== "" && !isUuid(input.sectionId))) {
+      return { ok: false, message: NOT_YOUR_SECTION };
+    }
+    const auth = await authorizeOffering(
+      actor,
+      { offeringId: requestedOffering, ...(input.sectionId.trim() ? { sectionId: input.sectionId } : {}) },
+      "teach",
+    );
+    if (!auth.ok) return { ok: false, message: auth.message };
+    sectionId = auth.offering.sectionId;
+    offeringId = auth.offering.id;
+  } else {
+    if (!isUuid(sectionId)) return { ok: false, message: NOT_YOUR_SECTION };
+    const resolved = await resolveSectionOffering(sectionId);
+    if (!resolved.ok) return { ok: false, message: resolved.message };
+    if (!resolved.offering.active) return { ok: false, message: OFFERING_INACTIVE };
+    offeringId = resolved.offering.id;
+  }
   const section = await prisma.section.findUnique({
-    where: { id: input.sectionId },
+    where: { id: sectionId },
     select: { id: true, centerId: true },
   });
   if (!section) return { ok: false, message: NOT_YOUR_SECTION };
-  const resolved = await resolveSectionOffering(section.id);
-  if (!resolved.ok) return { ok: false, message: resolved.message };
-  if (!canEditAssignedRecords(actor, { id: section.id, centerId: section.centerId }, resolved.offering.id)) {
+  if (!canEditAssignedRecords(actor, { id: section.id, centerId: section.centerId }, offeringId)) {
     return { ok: false, message: NOT_YOUR_SECTION };
   }
   const created = await prisma.assignment.create({
     data: {
       sectionId: section.id,
-      offeringId: resolved.offering.id,
+      offeringId,
       title: parsed.title,
       kind: parsed.kind,
       maxPoints: parsed.maxPoints,
@@ -78,8 +101,13 @@ export async function createAssignment(
   return { ok: true, assignmentId: created.id, kind: parsed.kind };
 }
 
-export async function loadSectionGradebook(actor: Actor, sectionId: string): Promise<GradebookView | null> {
+export async function loadSectionGradebook(
+  actor: Actor,
+  sectionId: string,
+  offeringId?: string | null,
+): Promise<GradebookView | null> {
   if (!actor.active || actor.role !== "TEACHER" || !isUuid(sectionId)) return null;
+  if (offeringId && (!isUuid(offeringId) || !actor.assignedOfferingIds.includes(offeringId))) return null;
   const section = await prisma.section.findUnique({
     where: { id: sectionId },
     select: {
@@ -88,12 +116,12 @@ export async function loadSectionGradebook(actor: Actor, sectionId: string): Pro
       centerId: true,
       course: { select: { title: true } },
       offerings: {
-        where: { id: { in: actor.assignedOfferingIds } },
-        select: { course: { select: { title: true } } },
+        where: offeringId ? { id: offeringId } : { id: { in: actor.assignedOfferingIds } },
+        select: { id: true, course: { select: { title: true } } },
         orderBy: { course: { title: "asc" } },
       },
       assignments: {
-        where: { offeringId: { in: actor.assignedOfferingIds } },
+        where: { offeringId: offeringId ? offeringId : { in: actor.assignedOfferingIds } },
         orderBy: [{ dueAt: "asc" }, { title: "asc" }],
         select: { id: true, title: true, kind: true, maxPoints: true, offeringId: true },
       },
@@ -104,11 +132,12 @@ export async function loadSectionGradebook(actor: Actor, sectionId: string): Pro
       },
     },
   });
-  if (!section || !actor.assignedOfferingIds.length) return null;
-  if (!canEditAssignedRecords(actor, { id: section.id, centerId: section.centerId })) return null;
+  const offering = section?.offerings.length === 1 ? section.offerings[0] : null;
+  if (!section || !offering || !actor.assignedOfferingIds.includes(offering.id)) return null;
+  if (!canEditAssignedRecords(actor, { id: section.id, centerId: section.centerId }, offering.id)) return null;
   const [grades, openConflicts, submissions] = await Promise.all([
     prisma.gradeEntry.findMany({
-      where: { assignment: { sectionId: section.id, offeringId: { in: actor.assignedOfferingIds } } },
+      where: { assignment: { sectionId: section.id, offeringId: offering.id } },
       select: {
         id: true,
         assignmentId: true,
@@ -119,11 +148,11 @@ export async function loadSectionGradebook(actor: Actor, sectionId: string): Pro
       },
     }),
     prisma.syncConflict.findMany({
-      where: { state: "OPEN", gradeEntry: { assignment: { sectionId: section.id, offeringId: { in: actor.assignedOfferingIds } } } },
+      where: { state: "OPEN", gradeEntry: { assignment: { sectionId: section.id, offeringId: offering.id } } },
       select: { gradeEntryId: true },
     }),
     prisma.submission.findMany({
-      where: { assignment: { sectionId: section.id, offeringId: { in: actor.assignedOfferingIds }, kind: { in: ["DIGITAL", "BOTH"] } } },
+      where: { assignment: { sectionId: section.id, offeringId: offering.id, kind: { in: ["DIGITAL", "BOTH"] } } },
       orderBy: { updatedAt: "desc" },
       select: { id: true, assignmentId: true, learnerId: true, uploadState: true },
     }),
@@ -155,14 +184,9 @@ export async function loadSectionGradebook(actor: Actor, sectionId: string): Pro
   }
   return {
     sectionId: section.id,
+    offeringId: offering.id,
     sectionName: section.name,
-    courseTitle: section.course?.title
-      ?? (section.offerings.length === 1
-        ? section.offerings[0]?.course.title
-        : section.offerings.length > 1
-          ? section.offerings.map((offering) => offering.course.title).join(", ")
-          : null)
-      ?? "No subject linked",
+    courseTitle: offering.course.title ?? section.course?.title ?? "No subject linked",
     learners: section.enrollments.map((enrollment) => enrollment.learner),
     assignments: section.assignments.map((assignment) => ({
       id: assignment.id,

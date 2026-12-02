@@ -45,6 +45,7 @@ export type StoredNoteContent = {
   skillGaps: SkillGapName[];
   customSkillLabel: string | null;
   customSkillTagId: string | null;
+  offeringId?: string;
 };
 
 export type LocalRecordMutation = {
@@ -356,6 +357,7 @@ export async function saveLocalNote(
     body: string;
     skillGaps: string[];
     customSkillTagId: string | null;
+    offeringId?: string | null;
     recordId?: string | null;
     baseVector?: unknown;
   },
@@ -369,6 +371,7 @@ export async function saveLocalNote(
   }
   const skillGaps = [...input.skillGaps].sort() as SkillGapName[];
   const customSkillTagId = input.customSkillTagId && isUuid(input.customSkillTagId) ? input.customSkillTagId.toLowerCase() : null;
+  const offeringId = input.offeringId && isUuid(input.offeringId) ? input.offeringId.toLowerCase() : null;
   if (input.customSkillTagId !== null && customSkillTagId === null) return { ok: false, message: NOT_SAVED };
   if (skillGaps.includes("CUSTOM") !== (customSkillTagId !== null)) return { ok: false, message: NOT_SAVED };
   const baseVector = parseVector(input.baseVector ?? {});
@@ -386,6 +389,7 @@ export async function saveLocalNote(
         skillGaps,
         customSkillLabel: null,
         customSkillTagId,
+        ...(offeringId ? { offeringId } : {}),
       },
       baseVector,
       createdOffline: true,

@@ -191,6 +191,8 @@ function currentTeacher(path: string, hash: string): string {
   if (path === "/teacher/attendance") return "attendance";
   if (path === "/teacher/gradebook") return "gradebook";
   if (path === "/teacher/sections") return "sections";
+  if (/^\/teacher\/offerings\/[^/]+\/gradebook$/.test(path)) return "gradebook";
+  if (path.startsWith("/teacher/offerings/")) return "sections";
   if (/^\/teacher\/sections\/[^/]+\/gradebook$/.test(path)) return "gradebook";
   if (path.startsWith("/teacher/sections/") && path.includes("/performance")) return "sections";
   if (isTimetable(path) || isAttendance(path)) return "attendance";

@@ -78,6 +78,9 @@ class MemoryCourseDb implements CourseFileDb {
       offeringIds: [MORNING_OFFERING, AFTERNOON_OFFERING, SHARED_A, SHARED_B],
     };
   }
+  async offering() {
+    return null;
+  }
   async sectionOfferings(sectionId: string) {
     if (sectionId === MORNING) return [{ id: MORNING_OFFERING, active: true }];
     if (sectionId === AFTERNOON) return [{ id: AFTERNOON_OFFERING, active: true }];

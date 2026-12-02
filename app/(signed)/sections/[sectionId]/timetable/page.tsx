@@ -15,7 +15,7 @@ export default function TimetablePage({
   searchParams,
 }: {
   params: Promise<{ sectionId: string }>;
-  searchParams: Promise<{ week?: string | string[] }>;
+  searchParams: Promise<{ week?: string | string[]; offeringId?: string | string[] }>;
 }) {
   return (
     <Suspense fallback={<p className="p-4 text-lg">Loading the timetable…</p>}>
@@ -29,14 +29,15 @@ async function Timetable({
   searchParams,
 }: {
   params: Promise<{ sectionId: string }>;
-  searchParams: Promise<{ week?: string | string[] }>;
+  searchParams: Promise<{ week?: string | string[]; offeringId?: string | string[] }>;
 }) {
   const { sectionId } = await params;
   const query = await searchParams;
   const weekValue = Array.isArray(query.week) ? query.week[0] : query.week;
+  const offeringValue = Array.isArray(query.offeringId) ? query.offeringId[0] : query.offeringId;
   const actor = await getActor();
   if (!actor) redirect("/");
-  const result = await readWeeklyTimetable(actor, sectionId, weekValue ?? null);
+  const result = await readWeeklyTimetable(actor, sectionId, weekValue ?? null, new Date(), undefined, offeringValue ?? null);
   if (result.kind === "hidden") redirect(homeForRole(actor.role));
   if (result.kind === "invalid-timezone") {
     return (
@@ -49,8 +50,8 @@ async function Timetable({
   return (
     <Shell
       wide
-      title={`${timetable.sectionName} timetable`}
-      lede={`${timetable.courseTitle}. Times follow the learning center clock.`}
+      title={timetable.offeringId ? `${timetable.courseTitle} — ${timetable.sectionName}` : `${timetable.sectionName} timetable`}
+      lede={timetable.offeringId ? `${timetable.courseTitle} — ${timetable.sectionName}. Times follow the learning center clock.` : `${timetable.courseTitle}. Times follow the learning center clock.`}
     >
       <p className="text-lg">
         <Link className="underline" href={homeForRole(actor.role)}>

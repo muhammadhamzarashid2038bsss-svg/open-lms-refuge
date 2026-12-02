@@ -100,8 +100,11 @@ export function OfflineRecordEditor({
   const grade = catalog.grades.find((item) => item.assignmentId === assignmentId && item.learnerId === learnerId);
   const note = catalog.notes.find((item) => item.id === noteId);
 
-  function notesFor(nextSectionId: string, nextLearnerId: string): CatalogNote[] {
-    return catalog.notes.filter((item) => item.sectionId === nextSectionId && item.learnerId === nextLearnerId);
+  function notesFor(rowId: string, nextLearnerId: string): CatalogNote[] {
+    const row = catalog.sections.find((item) => item.id === rowId);
+    return catalog.notes.filter(
+      (item) => item.learnerId === nextLearnerId && item.sectionId === row?.sectionId && item.offeringId === row?.offeringId,
+    );
   }
 
   function showDraft(draft: NoteDraft) {
@@ -206,7 +209,7 @@ export function OfflineRecordEditor({
       <section className="flex flex-col gap-4">
         <h2 className="text-xl font-semibold">Save a grade on this phone</h2>
         <label className={labelClass}>
-          Section
+          Subject
           <select
             className={inputClass}
             value={section?.id ?? ""}
@@ -378,9 +381,10 @@ export function OfflineRecordEditor({
               owner,
               noteSaveInput(
                 { noteId, body, skillGaps: gaps, customSkillTagId, legacyCustomLabel },
-                section.id,
+                section.sectionId,
                 learnerId,
                 note?.versionVector,
+                section.offeringId,
               ),
             )
               .then((result) => {

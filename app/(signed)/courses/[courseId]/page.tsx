@@ -32,6 +32,9 @@ async function CourseDetail({ params }: { params: Promise<{ courseId: string }> 
   const course = await readCourse(actor, courseId);
   if (!course) redirect("/courses");
   const manage = canManageCourse(actor, course.centerId);
+  const visibleOfferings = actor.role === "TEACHER"
+    ? course.offerings.filter((offering) => offering.active && actor.assignedOfferingIds.includes(offering.id))
+    : course.offerings;
 
   return (
     <Shell
@@ -61,17 +64,21 @@ async function CourseDetail({ params }: { params: Promise<{ courseId: string }> 
             panel: (
               <section className="flex flex-col gap-3">
                 <h2 className="text-xl font-semibold">Groups learning this subject</h2>
-                {course.offerings.length === 0 ? (
+                {visibleOfferings.length === 0 ? (
                   <EmptyState title="Not taught to a group yet">
                     This subject is in the catalogue only. Create an offering by linking it to a learner group that already exists.
                   </EmptyState>
                 ) : (
                   <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {course.offerings.map((offering) => (
+                    {visibleOfferings.map((offering) => (
                       <li key={offering.id} className="flex min-w-0 flex-col gap-2 rounded-xl border border-ink/15 bg-sky-fill p-4 text-sky-ink">
                         <span className="break-words text-lg font-semibold">{offering.label}</span>
                         <span>{offeringStatusLabel(offering.active)}</span>
-                        {manage ? (
+                        {actor.role === "TEACHER" ? (
+                          <Link className="inline-flex min-h-12 items-center underline" href={`/teacher/offerings/${offering.id}`}>
+                            Open this subject
+                          </Link>
+                        ) : manage ? (
                           <Link className="inline-flex min-h-12 items-center underline" href={`/offerings/${offering.id}`}>
                             Open offering
                           </Link>
@@ -102,25 +109,25 @@ async function CourseDetail({ params }: { params: Promise<{ courseId: string }> 
                   label: "Edit course",
                   panel: <EditCourseForm course={course} />,
                 },
+                {
+                  id: "add-material",
+                  label: "Add material",
+                  panel: (
+                    <AddResourceForm
+                      courseId={course.id}
+                      sections={sectionsForMaterialUpload(actor, course.sections)}
+                      allowWholeCourse={canManageResource(actor, {
+                        id: course.id,
+                        centerId: course.centerId,
+                        sectionId: null,
+                        courseSectionIds: course.sections.map((section) => section.id),
+                        courseOfferingIds: course.offerings.map((offering) => offering.id),
+                      })}
+                    />
+                  ),
+                },
               ]
             : []),
-          {
-            id: "add-material",
-            label: "Add material",
-            panel: (
-              <AddResourceForm
-                courseId={course.id}
-                sections={sectionsForMaterialUpload(actor, course.sections)}
-                allowWholeCourse={canManageResource(actor, {
-                  id: course.id,
-                  centerId: course.centerId,
-                  sectionId: null,
-                  courseSectionIds: course.sections.map((section) => section.id),
-                  courseOfferingIds: course.offerings.map((offering) => offering.id),
-                })}
-              />
-            ),
-          },
         ]}
       />
     </Shell>

@@ -39,6 +39,12 @@ function ActionLinks({
   );
 }
 
+function weekHref(timetable: WeeklyTimetable, week: string): string {
+  const params = new URLSearchParams({ week });
+  if (timetable.offeringId) params.set("offeringId", timetable.offeringId);
+  return `/sections/${timetable.sectionId}/timetable?${params.toString()}`;
+}
+
 export function TimetableWeek({ timetable, now = new Date() }: { timetable: WeeklyTimetable; now?: Date }) {
   // Today is the center's calendar day for this week, the same clock the
   // week was built with. A phone's own weekday is not used. If that clock
@@ -47,10 +53,10 @@ export function TimetableWeek({ timetable, now = new Date() }: { timetable: Week
   return (
     <div className="flex flex-col gap-6">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Link className={secondaryButtonClass} href={`/sections/${timetable.sectionId}/timetable?week=${timetable.previousWeek}`}>
+        <Link className={secondaryButtonClass} href={weekHref(timetable, timetable.previousWeek)}>
           Previous week
         </Link>
-        <Link className={secondaryButtonClass} href={`/sections/${timetable.sectionId}/timetable?week=${timetable.nextWeek}`}>
+        <Link className={secondaryButtonClass} href={weekHref(timetable, timetable.nextWeek)}>
           Next week
         </Link>
       </div>
@@ -79,6 +85,7 @@ export function TimetableWeek({ timetable, now = new Date() }: { timetable: Week
             {day.sessions.map((session) => (
               <article key={session.id} className="mt-3 border-t-2 border-zinc-950 pt-3">
                 <h3 className="text-lg font-medium">{session.title}</h3>
+                {timetable.offeringId ? <p className="text-lg">{timetable.courseTitle} — {timetable.sectionName}</p> : null}
                 <p className="text-lg">
                   {session.startTime} to {session.endTime}
                 </p>
@@ -106,6 +113,7 @@ export function TimetableWeek({ timetable, now = new Date() }: { timetable: Week
                     sectionId={timetable.sectionId}
                     weekOf={timetable.weekOf}
                     resources={timetable.resources}
+                    offeringId={timetable.offeringId}
                     session={{
                       id: session.id,
                       title: session.title,
@@ -127,7 +135,7 @@ export function TimetableWeek({ timetable, now = new Date() }: { timetable: Week
         })}
       </div>
       {timetable.canManage ? (
-        <AddSessionForm sectionId={timetable.sectionId} weekOf={timetable.weekOf} resources={timetable.resources} />
+        <AddSessionForm sectionId={timetable.sectionId} weekOf={timetable.weekOf} resources={timetable.resources} offeringId={timetable.offeringId} />
       ) : null}
     </div>
   );
