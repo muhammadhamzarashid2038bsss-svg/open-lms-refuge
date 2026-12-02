@@ -1,4 +1,5 @@
 import { prisma } from "../db";
+import { lockTeacherForAssignment, teacherAssignmentConflict } from "./timetable";
 import { canManageCourse, type Actor } from "../auth/permissions";
 
 // A course offering is one subject taught to one learner group. Teachers are
@@ -122,7 +123,7 @@ async function loadManagedOffering(actor: Actor, offeringId: string, db: Db) {
       courseId: true,
       sectionId: true,
       course: { select: { title: true, centerId: true } },
-      section: { select: { name: true, centerId: true, center: { select: { name: true } } } },
+      section: { select: { name: true, centerId: true, center: { select: { name: true, timezone: true } } } },
     },
   });
   if (!offering) return null;
@@ -252,22 +253,31 @@ export async function assignOfferingTeacher(
     return { ok: false, message: "That teacher is not at this centre." };
   }
 
-  const open = await db.offeringTeacher.findFirst({
-    where: { offeringId: offering.id, teacherId: teacher.id, endsOn: null },
-    select: { id: true },
-  });
-  if (open) return { ok: false, message: "This teacher already has an open assignment for this subject." };
-
   try {
-    await db.offeringTeacher.create({
-      data: {
-        offeringId: offering.id,
+    return await db.$transaction(async (tx) => {
+      const conflict = await teacherAssignmentConflict(tx, {
         teacherId: teacher.id,
+        offeringId: offering.id,
+        sectionId: offering.sectionId,
         startsOn,
-        accessClosed: false,
-      },
+        timeZone: offering.section.center.timezone,
+      });
+      if (conflict) return { ok: false as const, message: conflict };
+      const open = await tx.offeringTeacher.findFirst({
+        where: { offeringId: offering.id, teacherId: teacher.id, endsOn: null },
+        select: { id: true },
+      });
+      if (open) return { ok: false as const, message: "This teacher already has an open assignment for this subject." };
+      await tx.offeringTeacher.create({
+        data: {
+          offeringId: offering.id,
+          teacherId: teacher.id,
+          startsOn,
+          accessClosed: false,
+        },
+      });
+      return { ok: true as const };
     });
-    return { ok: true };
   } catch {
     return { ok: false, message: "This teacher already has an open assignment for this subject." };
   }
@@ -286,6 +296,7 @@ export async function endOfferingTeacher(
     where: { id: input.assignmentId },
     select: {
       id: true,
+      teacherId: true,
       startsOn: true,
       endsOn: true,
       offering: { select: { id: true, section: { select: { centerId: true } } } },
@@ -301,7 +312,11 @@ export async function endOfferingTeacher(
 
   try {
     // The row stays. A later director can still see who taught this subject.
-    await db.offeringTeacher.update({ where: { id: assignment.id }, data: { endsOn } });
+    // The teacher lock matches a class save, so an end and a new class cannot pass each other.
+    await db.$transaction(async (tx) => {
+      await lockTeacherForAssignment(tx, assignment.teacherId);
+      await tx.offeringTeacher.update({ where: { id: assignment.id }, data: { endsOn } });
+    });
     return { ok: true };
   } catch {
     return { ok: false, message: SAVED };

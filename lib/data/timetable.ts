@@ -302,19 +302,193 @@ async function assertLinkableResource(
   return { ok: true };
 }
 
-/// One section is saved at a time. The lock is held until this transaction
-/// ends, so a second request for the same section waits, then sees the first
-/// save. Another section uses a different key and is not blocked.
-async function lockSectionMeetings(tx: Tx, sectionId: string): Promise<void> {
-  // pg_advisory_xact_lock returns an empty PostgreSQL value. The pg adapter
-  // cannot decode that value, and $executeRaw only reports how many rows a
-  // command changed. The inner call still takes the lock on this transaction's
-  // connection. The outer query returns a normal number so Prisma has a real
-  // column to read. PostgreSQL releases the lock when the transaction ends.
-  await tx.$queryRaw`
-    SELECT 1 AS locked
-    FROM (SELECT pg_advisory_xact_lock(hashtextextended(${sectionId}, 0::bigint))) AS acquired
-  `;
+const SECTION_OVERLAP = "This time overlaps another class in this section. Pick a different time.";
+const TEACHER_OVERLAP = "This time overlaps another class for a teacher of this subject. Pick a different time.";
+export const TEACHER_ASSIGNMENT_OVERLAP = "This teacher already has another class at that time. Change the classes or the start date.";
+
+type MeetingLock = { kind: "offering" | "section" | "teacher"; id: string };
+
+/// Locks are namespaced and taken in one sorted order. A section key cannot
+/// match a teacher key, and two saves cannot each wait for the other's lock.
+/// PostgreSQL holds these until the transaction ends, including across processes.
+async function lockMeetings(tx: Tx, locks: MeetingLock[]): Promise<void> {
+  const sorted = [...locks].sort((left, right) => `${left.kind}:${left.id}`.localeCompare(`${right.kind}:${right.id}`));
+  for (const lock of sorted) {
+    const key = `${lock.kind}:${lock.id}`;
+    if (lock.kind === "offering") {
+      await tx.$queryRaw`
+        SELECT 1 AS locked
+        FROM (SELECT pg_advisory_xact_lock(hashtextextended(${key}, 1::bigint))) AS acquired
+      `;
+    } else if (lock.kind === "section") {
+      await tx.$queryRaw`
+        SELECT 1 AS locked
+        FROM (SELECT pg_advisory_xact_lock(hashtextextended(${key}, 2::bigint))) AS acquired
+      `;
+    } else {
+      await tx.$queryRaw`
+        SELECT 1 AS locked
+        FROM (SELECT pg_advisory_xact_lock(hashtextextended(${key}, 3::bigint))) AS acquired
+      `;
+    }
+  }
+}
+
+/// The class date is the centre's calendar day. Assignment dates are calendar
+/// dates too, so both are compared as UTC midnights of that civil day.
+function meetingDay(startsAt: Date, timeZone: string): Date | null {
+  const local = localDateOfInstant(startsAt, timeZone);
+  if (!local) return null;
+  return new Date(Date.UTC(local.year, local.month - 1, local.day));
+}
+
+function assignmentCovers(
+  row: { startsOn: Date; endsOn: Date | null; accessClosed: boolean },
+  day: Date,
+): boolean {
+  if (row.accessClosed) return false;
+  const start = Date.UTC(row.startsOn.getUTCFullYear(), row.startsOn.getUTCMonth(), row.startsOn.getUTCDate());
+  const target = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate());
+  if (start > target) return false;
+  if (!row.endsOn) return true;
+  const end = Date.UTC(row.endsOn.getUTCFullYear(), row.endsOn.getUTCMonth(), row.endsOn.getUTCDate());
+  return end >= target;
+}
+
+async function teachersForMeeting(db: Tx, offeringId: string, startsAt: Date, timeZone: string): Promise<string[]> {
+  const day = meetingDay(startsAt, timeZone);
+  if (!day) return [];
+  const offering = await db.courseOffering.findUnique({
+    where: { id: offeringId },
+    select: {
+      active: true,
+      teachers: { select: { teacherId: true, startsOn: true, endsOn: true, accessClosed: true } },
+    },
+  });
+  // A retired subject is not open for a new class, so it has no current teachers
+  // here. An existing class on that subject is still checked in teacherIsBooked.
+  if (!offering?.active) return [];
+  return offering.teachers
+    .filter((teacher) => assignmentCovers(teacher, day))
+    .map((teacher) => teacher.teacherId)
+    .sort();
+}
+
+async function teacherIsBooked(
+  db: Tx,
+  teacherIds: string[],
+  startsAt: Date,
+  endsAt: Date,
+  excludeId?: string,
+): Promise<boolean> {
+  if (teacherIds.length === 0) return false;
+  // A retired subject keeps its future classes. Those classes still occupy the
+  // teacher, so an inactive offering is not a reason to ignore them. Cancelled
+  // classes stay out. The assignment dates below decide whether this teacher
+  // was responsible on that class's centre-local day.
+  const rows = await db.classSession.findMany({
+    where: {
+      status: { not: "CANCELLED" },
+      id: excludeId ? { not: excludeId } : undefined,
+      startsAt: { lt: endsAt },
+      endsAt: { gt: startsAt },
+      offering: { teachers: { some: { teacherId: { in: teacherIds }, accessClosed: false } } },
+    },
+    select: {
+      startsAt: true,
+      offering: {
+        select: {
+          section: { select: { center: { select: { timezone: true } } } },
+          teachers: { select: { teacherId: true, startsOn: true, endsOn: true, accessClosed: true } },
+        },
+      },
+    },
+  });
+  return rows.some((row) => {
+    const zone = row.offering?.section.center.timezone;
+    const day = zone ? meetingDay(row.startsAt, zone) : null;
+    if (!day) return true;
+    return row.offering?.teachers.some(
+      (teacher) => teacherIds.includes(teacher.teacherId) && assignmentCovers(teacher, day),
+    ) ?? false;
+  });
+}
+
+async function findOfferingOverlap(
+  db: Tx,
+  offeringId: string,
+  startsAt: Date,
+  endsAt: Date,
+  excludeId?: string,
+): Promise<boolean> {
+  const clash = await db.classSession.findFirst({
+    where: {
+      offeringId,
+      status: { not: "CANCELLED" },
+      id: excludeId ? { not: excludeId } : undefined,
+      startsAt: { lt: endsAt },
+      endsAt: { gt: startsAt },
+    },
+    select: { id: true },
+  });
+  return Boolean(clash);
+}
+
+/// Rules A and B: one subject cannot double-book itself, and one learner group
+/// cannot sit two subjects at once. Both are meetings in one section, and the
+/// offering check covers a meeting whose stored subject is this one. Cancelled
+/// meetings do not count. Touching at the boundary does not count.
+async function refuseMeetingClash(
+  db: Tx,
+  input: {
+    sectionId: string;
+    offeringId: string;
+    startsAt: Date;
+    endsAt: Date;
+    timeZone: string;
+    excludeId?: string;
+  },
+): Promise<string | null> {
+  await lockMeetings(db, [
+    { kind: "section", id: input.sectionId },
+    { kind: "offering", id: input.offeringId },
+  ]);
+  const teacherIds = await teachersForMeeting(db, input.offeringId, input.startsAt, input.timeZone);
+  await lockMeetings(db, teacherIds.map((id) => ({ kind: "teacher", id })));
+  if (await findOverlap(db, input.sectionId, input.startsAt, input.endsAt, input.excludeId)) return SECTION_OVERLAP;
+  if (await findOfferingOverlap(db, input.offeringId, input.startsAt, input.endsAt, input.excludeId)) return SECTION_OVERLAP;
+  if (await teacherIsBooked(db, teacherIds, input.startsAt, input.endsAt, input.excludeId)) return TEACHER_OVERLAP;
+  return null;
+}
+
+/// A new assignment can collide with classes already on the timetable. The
+/// section, subject, and teacher locks match the order used when a class is saved.
+export async function teacherAssignmentConflict(
+  db: Tx,
+  input: { teacherId: string; offeringId: string; sectionId: string; startsOn: Date; timeZone: string },
+): Promise<string | null> {
+  await lockMeetings(db, [
+    { kind: "section", id: input.sectionId },
+    { kind: "offering", id: input.offeringId },
+    { kind: "teacher", id: input.teacherId },
+  ]);
+  const meetings = await db.classSession.findMany({
+    where: { offeringId: input.offeringId, status: { not: "CANCELLED" } },
+    select: { id: true, startsAt: true, endsAt: true },
+  });
+  for (const meeting of meetings) {
+    const day = meetingDay(meeting.startsAt, input.timeZone);
+    if (!day || !assignmentCovers({ startsOn: input.startsOn, endsOn: null, accessClosed: false }, day)) continue;
+    const clash = await teacherIsBooked(db, [input.teacherId], meeting.startsAt, meeting.endsAt, meeting.id);
+    if (clash) return TEACHER_ASSIGNMENT_OVERLAP;
+  }
+  return null;
+}
+
+/// Ending an assignment only closes the date. The row stays. The teacher lock
+/// is the same key a class save takes, so the two cannot pass each other.
+export async function lockTeacherForAssignment(db: Tx, teacherId: string): Promise<void> {
+  await lockMeetings(db, [{ kind: "teacher", id: teacherId }]);
 }
 
 async function findOverlap(
@@ -551,9 +725,14 @@ export async function createTimetableSession(
   const prepared = await prepareWrite(actor, sectionId, input, db, offeringId);
   if (!prepared.ok) return prepared;
   return db.$transaction(async (tx) => {
-    await lockSectionMeetings(tx, prepared.section.id);
-    const overlap = await findOverlap(tx, prepared.section.id, prepared.startsAt, prepared.endsAt);
-    if (overlap) return invalid("This time overlaps another class in this section. Pick a different time.");
+    const refusal = await refuseMeetingClash(tx, {
+      sectionId: prepared.section.id,
+      offeringId: prepared.offeringId,
+      startsAt: prepared.startsAt,
+      endsAt: prepared.endsAt,
+      timeZone: prepared.section.center.timezone,
+    });
+    if (refusal) return invalid(refusal);
     const created = await tx.classSession.create({
       data: {
         sectionId: prepared.section.id,
@@ -580,22 +759,40 @@ export async function updateTimetableSession(
   db: Db = prisma,
 ): Promise<{ ok: true } | TimetableFailure> {
   if (!isUuid(sessionId)) return denied();
-  const prepared = await prepareWrite(actor, sectionId, input, db);
+  // The saved class already names its subject. A group with two subjects must
+  // not make the edit guess, and must not block a cancel.
+  const stored = isUuid(sectionId)
+    ? await db.classSession.findFirst({
+        where: { id: sessionId, sectionId },
+        select: { offeringId: true },
+      })
+    : null;
+  const prepared = await prepareWrite(actor, sectionId, input, db, stored?.offeringId ?? null);
   if (!prepared.ok) return prepared;
   return db.$transaction(async (tx) => {
-    // Lock first. A cancel that finishes while this update is waiting must be
-    // the status we read, so a plain edit cannot write the old SCHEDULED value
-    // back over it. Cancels take the same lock and wait in the same order.
-    await lockSectionMeetings(tx, prepared.section.id);
+    // Lock the group and the subject first. A cancel that finishes while this
+    // update is waiting must be the status we read, so a plain edit cannot
+    // write the old SCHEDULED value back over it.
+    await lockMeetings(tx, [
+      { kind: "section", id: prepared.section.id },
+      { kind: "offering", id: prepared.offeringId },
+    ]);
     const existing = await tx.classSession.findFirst({
       where: { id: sessionId, sectionId: prepared.section.id },
-      select: { id: true, status: true },
+      select: { id: true, status: true, offeringId: true },
     });
     if (!existing) return denied();
     const nextStatus: SessionStatus = input.status ?? existing.status;
     if (nextStatus !== "CANCELLED") {
+      const offeringId = existing.offeringId ?? prepared.offeringId;
+      const teacherIds = await teachersForMeeting(tx, offeringId, prepared.startsAt, prepared.section.center.timezone);
+      await lockMeetings(tx, teacherIds.map((id) => ({ kind: "teacher", id })));
       const overlap = await findOverlap(tx, prepared.section.id, prepared.startsAt, prepared.endsAt, existing.id);
-      if (overlap) return invalid("This time overlaps another class in this section. Pick a different time.");
+      if (overlap) return invalid(SECTION_OVERLAP);
+      const sameSubject = await findOfferingOverlap(tx, offeringId, prepared.startsAt, prepared.endsAt, existing.id);
+      if (sameSubject) return invalid(SECTION_OVERLAP);
+      const teacherClash = await teacherIsBooked(tx, teacherIds, prepared.startsAt, prepared.endsAt, existing.id);
+      if (teacherClash) return invalid(TEACHER_OVERLAP);
     }
     await tx.classSession.update({
       where: { id: existing.id },
