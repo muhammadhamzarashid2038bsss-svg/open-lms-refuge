@@ -30,10 +30,12 @@ export async function listLearnerHomework(actor: Actor): Promise<LearnerHomework
     where: {
       kind: { in: ["DIGITAL", "BOTH"] },
       // Homework follows the subject's offering. Sharing a learner group does
-      // not open another group's work, and a row with no subject stays hidden.
+      // not open another group's work. A group with no legacy course still
+      // shows the work of the offerings the learner attends. A row with no
+      // offering stays hidden, because there is no subject to name.
       offeringId: { in: actor.enrolledOfferingIds },
       section: {
-        course: { centerId: actor.centerId },
+        centerId: actor.centerId,
         enrollments: { some: { learnerId: actor.learnerId, status: "ACTIVE" } },
       },
     },
@@ -44,7 +46,8 @@ export async function listLearnerHomework(actor: Actor): Promise<LearnerHomework
       kind: true,
       dueAt: true,
       maxPoints: true,
-      section: { select: { id: true, name: true, course: { select: { title: true } } } },
+      offering: { select: { course: { select: { title: true } } } },
+      section: { select: { id: true, name: true } },
       submissions: {
         where: { learnerId: actor.learnerId },
         orderBy: { updatedAt: "desc" },
@@ -62,7 +65,7 @@ export async function listLearnerHomework(actor: Actor): Promise<LearnerHomework
         title: row.title,
         sectionId: row.section.id,
         sectionName: row.section.name,
-        courseTitle: row.section.course.title,
+        courseTitle: row.offering?.course.title ?? "No subject linked",
         kind: row.kind,
         dueAt: row.dueAt ? row.dueAt.toISOString() : null,
         maxPoints: pointsText(row.maxPoints),

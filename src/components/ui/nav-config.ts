@@ -47,6 +47,9 @@ const ICONS: Record<string, LucideIcon> = {
   export: Download,
   "skill-tags": Tags,
   courses: Library,
+  offerings: BookOpen,
+  groups: Users,
+  timetable: CalendarDays,
 };
 
 export type ShellNavItem = NavDestination & { icon: LucideIcon };

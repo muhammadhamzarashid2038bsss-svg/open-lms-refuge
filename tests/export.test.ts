@@ -2077,7 +2077,7 @@ async function performanceInput(sectionId: string, now: Date, day: string | null
     timeZone: "UTC" as const,
     sectionId,
     sectionName: section.name,
-    courseTitle: section.course.title,
+    courseTitle: section.course?.title ?? section.name,
     learners: section.enrollments.map((enrollment) => ({
       id: enrollment.learnerId,
       learnerCode: enrollment.learner.learnerCode,

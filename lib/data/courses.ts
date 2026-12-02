@@ -36,14 +36,24 @@ export type CourseListItem = {
   sectionCount: number;
 };
 
+export type CourseOfferingLink = {
+  id: string;
+  active: boolean;
+  sectionId: string;
+  sectionName: string;
+  label: string;
+};
+
 export type CourseDetail = {
   id: string;
+  centerId: string;
   title: string;
   code: string;
   academicYear: number;
   semester: string;
   summary: string | null;
   sections: { id: string; name: string }[];
+  offerings: CourseOfferingLink[];
   resources: ResourceView[];
   downloadableCount: number;
 };
@@ -111,7 +121,7 @@ export async function listCourses(actor: Actor, db: Db = prisma): Promise<Course
       code: true,
       academicYear: true,
       semester: true,
-      _count: { select: { sections: true } },
+      _count: { select: { offerings: true } },
     },
     orderBy: [{ academicYear: "desc" }, { semester: "asc" }, { title: "asc" }],
   });
@@ -122,7 +132,7 @@ export async function listCourses(actor: Actor, db: Db = prisma): Promise<Course
     code: row.code,
     academicYear: row.academicYear,
     semester: row.semester,
-    sectionCount: row._count.sections,
+    sectionCount: row._count.offerings,
   }));
 }
 
@@ -140,7 +150,14 @@ export async function readCourse(actor: Actor, courseId: string, db: Db = prisma
       summary: true,
       centerId: true,
       sections: { select: { id: true, name: true }, orderBy: { name: "asc" } },
-      offerings: { select: { id: true } },
+      offerings: {
+        select: {
+          id: true,
+          active: true,
+          section: { select: { id: true, name: true } },
+        },
+        orderBy: { section: { name: "asc" } },
+      },
       resources: { select: resourceSelect, orderBy: { title: "asc" } },
     },
   });
@@ -165,12 +182,20 @@ export async function readCourse(actor: Actor, courseId: string, db: Db = prisma
 
   return {
     id: row.id,
+    centerId: row.centerId,
     title: row.title,
     code: row.code,
     academicYear: row.academicYear,
     semester: row.semester,
     summary: row.summary,
     sections: row.sections,
+    offerings: row.offerings.map((offering) => ({
+      id: offering.id,
+      active: offering.active,
+      sectionId: offering.section.id,
+      sectionName: offering.section.name,
+      label: `${row.title} — ${offering.section.name}`,
+    })),
     resources,
     downloadableCount: countDownloadableResources(resources),
   };
@@ -183,6 +208,8 @@ export type CreateCourseInput = {
   semester: Semester;
   summary?: string | null;
   firstSectionName?: string | null;
+  /// Empty uses the signed-in person's own centre. A director cannot name another centre.
+  centerId?: string | null;
 };
 
 export async function createCourse(
@@ -190,7 +217,8 @@ export async function createCourse(
   input: CreateCourseInput,
   db: Db = prisma,
 ): Promise<{ ok: true; courseId: string } | { ok: false; message: string }> {
-  if (!canManageCourse(actor, actor.centerId)) return { ok: false, message: "You cannot create courses here." };
+  const centerId = (input.centerId ?? "").trim() || actor.centerId;
+  if (!canManageCourse(actor, centerId)) return { ok: false, message: "You cannot create courses here." };
 
   const title = input.title.trim();
   const code = input.code.trim().toUpperCase();
@@ -211,7 +239,7 @@ export async function createCourse(
     const course = await db.$transaction(async (tx) => {
       const created = await tx.course.create({
         data: {
-          centerId: actor.centerId,
+          centerId,
           title,
           code,
           academicYear: input.academicYear,
@@ -232,14 +260,50 @@ export async function createCourse(
   }
 }
 
+export async function updateCourse(
+  actor: Actor,
+  courseId: string,
+  input: { title: string; code: string; academicYear: number; semester: Semester; summary?: string | null },
+  db: Db = prisma,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const course = await db.course.findUnique({ where: { id: courseId }, select: { id: true, centerId: true } });
+  if (!course || !canManageCourse(actor, course.centerId)) return { ok: false, message: "Course not found." };
+
+  const title = input.title.trim();
+  const code = input.code.trim().toUpperCase();
+  if (title.length < 3) return { ok: false, message: "Course name needs at least 3 characters." };
+  if (!/^[A-Z0-9-]{2,12}$/.test(code)) {
+    return { ok: false, message: "Course code uses letters, numbers, and dashes (2–12 characters)." };
+  }
+  if (input.academicYear < 2020 || input.academicYear > 2100) {
+    return { ok: false, message: "Pick a sensible academic year." };
+  }
+
+  try {
+    await db.course.update({
+      where: { id: course.id },
+      data: {
+        title,
+        code,
+        academicYear: input.academicYear,
+        semester: input.semester,
+        summary: input.summary?.trim() || null,
+      },
+    });
+    return { ok: true };
+  } catch {
+    return { ok: false, message: "That course code already exists for this year and semester." };
+  }
+}
+
 export async function createSection(
   actor: Actor,
   courseId: string,
   name: string,
   db: Db = prisma,
 ): Promise<{ ok: true; sectionId: string } | { ok: false; message: string }> {
-  const course = await db.course.findFirst({
-    where: { id: courseId, centerId: actor.centerId },
+  const course = await db.course.findUnique({
+    where: { id: courseId },
     select: { id: true, centerId: true },
   });
   if (!course || !canManageCourse(actor, course.centerId)) {
@@ -282,11 +346,15 @@ export async function createResource(
   if (input.resourceType === "PDF" || input.resourceType === "AUDIO") {
     return { ok: false, message: "Add a PDF or MP3 with the file control. A storage key cannot be typed in." };
   }
-  const course = await db.course.findFirst({
-    where: { id: input.courseId, centerId: actor.centerId },
+  const course = await db.course.findUnique({
+    where: { id: input.courseId },
     select: { id: true, centerId: true, sections: { select: { id: true } }, offerings: { select: { id: true } } },
   });
   if (!course) return { ok: false, message: "Course not found." };
+  if (actor.role === "TEACHER" && course.centerId !== actor.centerId) return { ok: false, message: "Course not found." };
+  if (actor.role !== "TEACHER" && !canManageCourse(actor, course.centerId)) {
+    return { ok: false, message: "Course not found." };
+  }
 
   const courseSectionIds = course.sections.map((section) => section.id);
   const sectionId = input.sectionId?.trim() ? input.sectionId : null;
@@ -387,7 +455,7 @@ async function classesUsingResource(db: Db, resourceId: string): Promise<LinkedC
       section: {
         select: {
           name: true,
-          course: { select: { center: { select: { timezone: true } } } },
+          center: { select: { timezone: true } },
         },
       },
     },
@@ -396,7 +464,7 @@ async function classesUsingResource(db: Db, resourceId: string): Promise<LinkedC
     title: row.title,
     startsAt: row.startsAt,
     sectionName: row.section.name,
-    timeZone: row.section.course.center.timezone,
+    timeZone: row.section.center.timezone,
   }));
 }
 
@@ -531,28 +599,157 @@ export async function readResourceForDownload(actor: Actor, resourceId: string, 
   };
 }
 
+const NO_SUBJECT_YET = "No subject linked yet";
+
+function learnerCourseSelect(actor: Actor) {
+  return {
+    title: true,
+    academicYear: true,
+    semester: true,
+    sections: { select: { id: true } },
+    offerings: { select: { id: true } },
+    resources: {
+      where: resourceReadFilter(actor),
+      select: resourceSelect,
+      orderBy: { title: "asc" as const },
+    },
+  };
+}
+
+type LearnerCourseBundle = {
+  title: string;
+  academicYear: number;
+  semester: string;
+  sections: { id: string }[];
+  offerings: { id: string }[];
+  resources: {
+    id: string;
+    title: string;
+    resourceType: string;
+    externalUrl: string | null;
+    mimeType: string | null;
+    byteSize: number | null;
+    storageKey: string | null;
+    bodyText: string | null;
+    sectionId: string | null;
+    offeringId: string | null;
+    section: { name: string } | null;
+  }[];
+};
+
+type LearnerOfferingRow = {
+  id: string;
+  active: boolean;
+  course: LearnerCourseBundle;
+};
+
+export type LearnerSectionView = {
+  id: string;
+  name: string;
+  courseTitle: string;
+  academicYear: number | null;
+  semester: string | null;
+  activeOfferings: { id: string; courseTitle: string }[];
+  resources: ResourceView[];
+  downloadableCount: number;
+};
+
+function resourcesForLearner(
+  actor: Actor,
+  centerId: string,
+  sectionId: string,
+  resources: LearnerCourseBundle["resources"],
+  courseSectionIds: string[],
+  courseOfferingIds: string[],
+  restrictToSection: boolean,
+): ResourceView[] {
+  return resources
+    .filter((resource) => !restrictToSection || resource.sectionId === null || resource.sectionId === sectionId)
+    .filter((resource) =>
+      canReadResource(actor, {
+        id: resource.id,
+        centerId,
+        sectionId: resource.sectionId,
+        offeringId: resource.offeringId,
+        courseSectionIds,
+        courseOfferingIds,
+      }),
+    )
+    .map(toResourceRow);
+}
+
+function offeringResources(
+  actor: Actor,
+  centerId: string,
+  sectionId: string,
+  offerings: LearnerOfferingRow[],
+): ResourceView[] {
+  const seen = new Set<string>();
+  const rows: ResourceView[] = [];
+  for (const offering of offerings) {
+    if (!offering.active) continue;
+    const visible = resourcesForLearner(
+      actor,
+      centerId,
+      sectionId,
+      offering.course.resources.filter((resource) => resource.offeringId === null || resource.offeringId === offering.id),
+      offering.course.sections.map((row) => row.id),
+      offering.course.offerings.map((row) => row.id),
+      true,
+    );
+    for (const resource of visible) {
+      if (seen.has(resource.id)) continue;
+      seen.add(resource.id);
+      rows.push(resource);
+    }
+  }
+  return rows;
+}
+
+/// The card keeps the legacy course label when the group still has one.
+/// Otherwise the label comes from the active offerings. No offering is invented.
+function learnerSubject(course: LearnerCourseBundle | null, offerings: LearnerOfferingRow[]) {
+  const active = offerings.filter((offering) => offering.active);
+  if (course) {
+    return {
+      courseTitle: course.title,
+      academicYear: course.academicYear,
+      semester: course.semester,
+      activeOfferings: active.map((offering) => ({ id: offering.id, courseTitle: offering.course.title })),
+    };
+  }
+  if (active.length === 1) {
+    const only = active[0];
+    return {
+      courseTitle: only?.course.title ?? NO_SUBJECT_YET,
+      academicYear: only?.course.academicYear ?? null,
+      semester: only?.course.semester ?? null,
+      activeOfferings: only ? [{ id: only.id, courseTitle: only.course.title }] : [],
+    };
+  }
+  return {
+    courseTitle: active.length > 0 ? active.map((offering) => offering.course.title).join(", ") : NO_SUBJECT_YET,
+    academicYear: null,
+    semester: null,
+    activeOfferings: active.map((offering) => ({ id: offering.id, courseTitle: offering.course.title })),
+  };
+}
+
 export async function listLearnerSections(actor: Actor, db: Db = prisma) {
   if (!actor.active || actor.role !== "STUDENT" || !actor.learnerId) return [];
 
   const enrollments = await db.enrollment.findMany({
-    where: { learnerId: actor.learnerId, status: "ACTIVE", section: { course: { centerId: actor.centerId } } },
+    where: { learnerId: actor.learnerId, status: "ACTIVE", section: { centerId: actor.centerId } },
     select: {
       section: {
         select: {
           id: true,
           name: true,
-          course: {
-            select: {
-              title: true,
-              academicYear: true,
-              semester: true,
-              sections: { select: { id: true } },
-              offerings: { select: { id: true } },
-              resources: {
-                where: resourceReadFilter(actor),
-                select: resourceSelect,
-              },
-            },
+          centerId: true,
+          course: { select: learnerCourseSelect(actor) },
+          offerings: {
+            select: { id: true, active: true, course: { select: learnerCourseSelect(actor) } },
+            orderBy: { course: { title: "asc" } },
           },
         },
       },
@@ -560,31 +757,27 @@ export async function listLearnerSections(actor: Actor, db: Db = prisma) {
     orderBy: { section: { name: "asc" } },
   });
 
-  return enrollments.map(({ section }) => {
-    const courseSectionIds = section.course.sections.map((row) => row.id);
-    const courseOfferingIds = section.course.offerings.map((row) => row.id);
-    const resources = section.course.resources
-      .filter((resource) => resource.sectionId === null || resource.sectionId === section.id)
-      .filter((resource) =>
-        canReadResource(actor, {
-          id: resource.id,
-          centerId: actor.centerId,
-          sectionId: resource.sectionId,
-          offeringId: resource.offeringId,
-          courseSectionIds,
-          courseOfferingIds,
-        }),
-      )
-      .map(toResourceRow);
-    return {
+  return enrollments.flatMap(({ section }) => {
+    if (!canReadSection(actor, { id: section.id, centerId: section.centerId })) return [];
+    const subject = learnerSubject(section.course, section.offerings);
+    const resources = section.course
+      ? resourcesForLearner(
+          actor,
+          section.centerId,
+          section.id,
+          section.course.resources,
+          section.course.sections.map((row) => row.id),
+          section.course.offerings.map((row) => row.id),
+          true,
+        )
+      : offeringResources(actor, section.centerId, section.id, section.offerings);
+    return [{
       id: section.id,
       name: section.name,
-      courseTitle: section.course.title,
-      academicYear: section.course.academicYear,
-      semester: section.course.semester,
+      ...subject,
       resources,
       downloadableCount: countDownloadableResources(resources),
-    };
+    }];
   });
 }
 
@@ -593,52 +786,39 @@ export async function readLearnerSection(actor: Actor, sectionId: string, db: Db
   const section = await db.section.findFirst({
     where: {
       id: sectionId,
-      course: { centerId: actor.centerId },
+      centerId: actor.centerId,
       enrollments: { some: { learnerId: actor.learnerId ?? "none", status: "ACTIVE" } },
     },
     select: {
       id: true,
       name: true,
-      course: {
-        select: {
-          title: true,
-          academicYear: true,
-          semester: true,
-          centerId: true,
-          sections: { select: { id: true } },
-          offerings: { select: { id: true } },
-          resources: {
-            where: resourceReadFilter(actor),
-            select: resourceSelect,
-            orderBy: { title: "asc" as const },
-          },
-        },
+      centerId: true,
+      course: { select: learnerCourseSelect(actor) },
+      offerings: {
+        select: { id: true, active: true, course: { select: learnerCourseSelect(actor) } },
+        orderBy: { course: { title: "asc" } },
       },
     },
   });
-  if (!section || !canReadSection(actor, { id: section.id, centerId: section.course.centerId })) return null;
+  if (!section || !canReadSection(actor, { id: section.id, centerId: section.centerId })) return null;
 
-  const courseSectionIds = section.course.sections.map((row) => row.id);
-  const courseOfferingIds = section.course.offerings.map((row) => row.id);
-  const resources = section.course.resources
-    .filter((resource) =>
-      canReadResource(actor, {
-        id: resource.id,
-        centerId: section.course.centerId,
-        sectionId: resource.sectionId,
-        offeringId: resource.offeringId,
-        courseSectionIds,
-        courseOfferingIds,
-      }),
-    )
-    .map(toResourceRow);
+  const subject = learnerSubject(section.course, section.offerings);
+  const resources = section.course
+    ? resourcesForLearner(
+        actor,
+        section.centerId,
+        section.id,
+        section.course.resources,
+        section.course.sections.map((row) => row.id),
+        section.course.offerings.map((row) => row.id),
+        false,
+      )
+    : offeringResources(actor, section.centerId, section.id, section.offerings);
 
   return {
     id: section.id,
     name: section.name,
-    courseTitle: section.course.title,
-    academicYear: section.course.academicYear,
-    semester: section.course.semester,
+    ...subject,
     resources,
     downloadableCount: countDownloadableResources(resources),
   };

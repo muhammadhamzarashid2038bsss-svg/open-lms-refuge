@@ -436,15 +436,28 @@ describe("course PDF and MP3 uploads", () => {
       deps,
     );
     expect(learnerStart.status).toBe(404);
-    expect(adminStart.status).toBe(404);
+    expect(adminStart.status).toBe(200);
     expect(outsider.status).toBe(404);
+    const adminSection = await beginCourseUpload(
+      { ...teacher("00000000-0000-4000-8000-0000000000e4", [MORNING]), role: "ADMIN" },
+      {
+        courseId: COURSE,
+        sectionId: MORNING,
+        title: "Admin section upload",
+        resourceType: "PDF",
+        byteSize: 32,
+        checksumSha256: "cd".repeat(32),
+      },
+      deps,
+    );
+    expect(adminSection.status).toBe(404);
     const director = await beginCourseUpload(
       { ...teacher(DIRECTOR, []), role: "CENTER_DIRECTOR" },
       { courseId: COURSE, title: "Director PDF", resourceType: "PDF", byteSize: pdfBytes().length, checksumSha256: checksum(pdfBytes()) },
       deps,
     );
     expect(director.status).toBe(200);
-    expect(storage.puts).toHaveLength(1);
+    expect(storage.puts).toHaveLength(2);
   });
 
   it("does not accept a typed storage key as a course file", async () => {

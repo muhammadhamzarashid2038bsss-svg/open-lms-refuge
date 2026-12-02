@@ -200,7 +200,9 @@ describe("role permission matrix", () => {
   it("lets an admin manage accounts and not read learner records", () => {
     expect(canReadLearner(admin, learner)).toBe(false);
     expect(canReadSection(admin, morning)).toBe(false);
-    expect(canReadResource(admin, courseWide)).toBe(false);
+    expect(canReadResource(admin, courseWide)).toBe(true);
+    expect(canReadResource(admin, morningFile)).toBe(false);
+    expect(canReadResource(admin, { ...courseWide, offeringId: "offering-1" })).toBe(false);
     expect(canReadContact(admin, learner)).toBe(false);
     expect(canListAccounts(admin, centerB)).toBe(true);
     expect(canResetPin(admin, { ...learner, centerId: centerB })).toBe(true);

@@ -300,11 +300,11 @@ async function applyGrade(
       maxPoints: true,
       sectionId: true,
       offeringId: true,
-      section: { select: { course: { select: { centerId: true } } } },
+      section: { select: { centerId: true } },
     },
   });
   if (!assignment) return rejected(mutation.clientMutationId, "unknown_record");
-  const centerId = assignment.section.course.centerId;
+  const centerId = assignment.section.centerId;
   if (centerId !== actor.centerId) return rejected(mutation.clientMutationId, "wrong_center");
   let gradeOfferingId = assignment.offeringId;
   if (!gradeOfferingId) {
@@ -587,10 +587,10 @@ async function applyNote(
 
   const section = await tx.section.findUnique({
     where: { id: mutation.sectionId },
-    select: { id: true, course: { select: { centerId: true } } },
+    select: { id: true, centerId: true },
   });
   if (!section) return rejected(mutation.clientMutationId, "unknown_record");
-  const centerId = section.course.centerId;
+  const centerId = section.centerId;
   if (centerId !== actor.centerId) return rejected(mutation.clientMutationId, "wrong_center");
   const noteOffering = await resolveSectionOffering(section.id, tx);
   if (!noteOffering.ok) return rejected(mutation.clientMutationId, noteOffering.code === "ambiguous" ? "ambiguous_offering" : "forbidden");

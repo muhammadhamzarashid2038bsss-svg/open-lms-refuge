@@ -30,7 +30,11 @@ async function StudentSection({ params }: { params: Promise<{ sectionId: string 
   return (
     <Shell
       title={section.name}
-      lede={`${section.courseTitle} · ${section.academicYear} · ${semesterLabel(section.semester)}`}
+      lede={
+        section.academicYear != null && section.semester
+          ? `${section.courseTitle} · ${section.academicYear} · ${semesterLabel(section.semester)}`
+          : section.courseTitle
+      }
     >
       <SectionTabs
         label="Section"
@@ -38,7 +42,21 @@ async function StudentSection({ params }: { params: Promise<{ sectionId: string 
           {
             id: "materials",
             label: "Materials",
-            panel: <ResourceList resources={section.resources} downloadableCount={section.downloadableCount} />,
+            panel: (
+              <div className="flex flex-col gap-3">
+                {section.activeOfferings.length === 0 ? (
+                  <p className="text-lg">No subjects have been linked to this group yet.</p>
+                ) : null}
+                {section.activeOfferings.length > 1 ? (
+                  <ul className="flex flex-col gap-2 text-lg">
+                    {section.activeOfferings.map((offering) => (
+                      <li key={offering.id}>{offering.courseTitle}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                <ResourceList resources={section.resources} downloadableCount={section.downloadableCount} />
+              </div>
+            ),
           },
           {
             id: "links",

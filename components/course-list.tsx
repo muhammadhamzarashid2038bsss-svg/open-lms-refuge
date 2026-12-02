@@ -31,7 +31,7 @@ export function CourseList({ courses }: { courses: CourseLinkItem[] }) {
             <th className="px-2 py-3">Code</th>
             <th className="px-2 py-3">Year</th>
             <th className="px-2 py-3">Term</th>
-            <th className="px-2 py-3">Sections</th>
+            <th className="px-2 py-3">Groups</th>
           </tr>
         </thead>
         <tbody>
@@ -55,7 +55,7 @@ export function CourseList({ courses }: { courses: CourseLinkItem[] }) {
           <li key={course.id}>
             <Link className={secondaryButtonClass} href={`/courses/${course.id}`}>
               {course.title} · {course.code} · {course.academicYear} · {semesterLabel(course.semester)} ·{" "}
-              {course.sectionCount} section{course.sectionCount === 1 ? "" : "s"}
+              {course.sectionCount} group{course.sectionCount === 1 ? "" : "s"}
             </Link>
           </li>
         ))}

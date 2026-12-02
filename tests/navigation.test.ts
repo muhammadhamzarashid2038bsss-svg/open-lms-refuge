@@ -48,7 +48,6 @@ const FORBIDDEN: Record<RoleName, string[]> = {
     "/teacher/records",
     "/director",
     "/director/check-ins",
-    "/courses",
     "/handoff",
   ],
 };
@@ -98,7 +97,8 @@ describe("role navigation", () => {
     expect(navigationFor("CENTER_DIRECTOR").menuLabel).toBe("Reports");
     expect(navigationFor("CENTER_DIRECTOR").items.map((item) => item.label)).toEqual([
       "Home",
-      "Sections",
+      "Groups",
+      "Offerings",
       "People",
       "Check-ins",
       "Center performance",
@@ -108,15 +108,20 @@ describe("role navigation", () => {
       "Grant export",
       "Skill tags",
       "Courses",
+      "Timetable",
     ]);
     expect(navigationFor("ADMIN").items.map((item) => [item.label, item.href])).toEqual([
       ["Home", "/admin"],
       ["Accounts", "/admin#accounts"],
       ["Sections", "/admin#sections"],
+      ["Groups", "/sections"],
+      ["Courses", "/courses"],
+      ["Offerings", "/offerings"],
+      ["Timetable", "/manage/timetable"],
       ["Audit", "/audit"],
       ["Export", "/export"],
     ]);
-    expect(navigationFor("ADMIN").menuLabel).toBeNull();
+    expect(navigationFor("ADMIN").menuLabel).toBe("More");
   });
 
   it("does not link a role to a page that role cannot open", () => {

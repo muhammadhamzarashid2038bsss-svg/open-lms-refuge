@@ -53,12 +53,12 @@ export async function createAssignment(
   if (!actor.active || !isUuid(input.sectionId)) return { ok: false, message: NOT_YOUR_SECTION };
   const section = await prisma.section.findUnique({
     where: { id: input.sectionId },
-    select: { id: true, course: { select: { centerId: true } } },
+    select: { id: true, centerId: true },
   });
   if (!section) return { ok: false, message: NOT_YOUR_SECTION };
   const resolved = await resolveSectionOffering(section.id);
   if (!resolved.ok) return { ok: false, message: resolved.message };
-  if (!canEditAssignedRecords(actor, { id: section.id, centerId: section.course.centerId }, resolved.offering.id)) {
+  if (!canEditAssignedRecords(actor, { id: section.id, centerId: section.centerId }, resolved.offering.id)) {
     return { ok: false, message: NOT_YOUR_SECTION };
   }
   const created = await prisma.assignment.create({
@@ -85,7 +85,13 @@ export async function loadSectionGradebook(actor: Actor, sectionId: string): Pro
     select: {
       id: true,
       name: true,
-      course: { select: { title: true, centerId: true } },
+      centerId: true,
+      course: { select: { title: true } },
+      offerings: {
+        where: { id: { in: actor.assignedOfferingIds } },
+        select: { course: { select: { title: true } } },
+        orderBy: { course: { title: "asc" } },
+      },
       assignments: {
         where: { offeringId: { in: actor.assignedOfferingIds } },
         orderBy: [{ dueAt: "asc" }, { title: "asc" }],
@@ -99,7 +105,7 @@ export async function loadSectionGradebook(actor: Actor, sectionId: string): Pro
     },
   });
   if (!section || !actor.assignedOfferingIds.length) return null;
-  if (!canEditAssignedRecords(actor, { id: section.id, centerId: section.course.centerId })) return null;
+  if (!canEditAssignedRecords(actor, { id: section.id, centerId: section.centerId })) return null;
   const [grades, openConflicts, submissions] = await Promise.all([
     prisma.gradeEntry.findMany({
       where: { assignment: { sectionId: section.id, offeringId: { in: actor.assignedOfferingIds } } },
@@ -150,7 +156,13 @@ export async function loadSectionGradebook(actor: Actor, sectionId: string): Pro
   return {
     sectionId: section.id,
     sectionName: section.name,
-    courseTitle: section.course.title,
+    courseTitle: section.course?.title
+      ?? (section.offerings.length === 1
+        ? section.offerings[0]?.course.title
+        : section.offerings.length > 1
+          ? section.offerings.map((offering) => offering.course.title).join(", ")
+          : null)
+      ?? "No subject linked",
     learners: section.enrollments.map((enrollment) => enrollment.learner),
     assignments: section.assignments.map((assignment) => ({
       id: assignment.id,

@@ -15,8 +15,8 @@ export type LearnerSectionSummary = {
   id: string;
   name: string;
   courseTitle: string;
-  academicYear: number;
-  semester: string;
+  academicYear: number | null;
+  semester: string | null;
   downloadableCount: number;
 };
 
@@ -65,9 +65,11 @@ export function LearnerHome({
               >
                 <h3 className="min-w-0 break-words text-xl font-semibold">{section.name}</h3>
                 <p className="min-w-0 break-words text-lg">{section.courseTitle}</p>
-                <p className="text-lg">
-                  {section.academicYear} · {semesterLabel(section.semester)}
-                </p>
+                {section.academicYear != null && section.semester ? (
+                  <p className="text-lg">
+                    {section.academicYear} · {semesterLabel(section.semester)}
+                  </p>
+                ) : null}
                 <p className={`text-lg ${hasFiles ? "font-semibold" : ""}`}>
                   {hasFiles
                     ? `${section.downloadableCount} downloadable file${section.downloadableCount === 1 ? "" : "s"}.`

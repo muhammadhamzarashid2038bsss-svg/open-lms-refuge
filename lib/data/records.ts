@@ -191,6 +191,57 @@ export async function readLearnerContact(
   return { phone: row.contact?.phoneE164 ?? null };
 }
 
+function offeringMaterials(
+  actor: Actor,
+  centerId: string,
+  sectionId: string,
+  offerings: {
+    id: string;
+    course: {
+      sections: { id: string }[];
+      offerings: { id: string }[];
+      resources: {
+        id: string;
+        title: string;
+        resourceType: string;
+        externalUrl: string | null;
+        mimeType: string | null;
+        byteSize: number | null;
+        storageKey: string | null;
+        bodyText: string | null;
+        sectionId: string | null;
+        offeringId: string | null;
+        section: { name: string } | null;
+      }[];
+    };
+  }[],
+): ResourceView[] {
+  const seen = new Set<string>();
+  const rows: ResourceView[] = [];
+  for (const offering of offerings) {
+    const visible = offering.course.resources
+      .filter((resource) => resource.sectionId === null || resource.sectionId === sectionId)
+      .filter((resource) => resource.offeringId === null || resource.offeringId === offering.id)
+      .filter((resource) =>
+        canReadResource(actor, {
+          id: resource.id,
+          centerId,
+          sectionId: resource.sectionId,
+          offeringId: resource.offeringId,
+          courseSectionIds: offering.course.sections.map((section) => section.id),
+          courseOfferingIds: offering.course.offerings.map((item) => item.id),
+        }),
+      )
+      .map(toResourceView);
+    for (const resource of visible) {
+      if (seen.has(resource.id)) continue;
+      seen.add(resource.id);
+      rows.push(resource);
+    }
+  }
+  return rows;
+}
+
 export async function readSectionRecord(
   actor: Actor,
   sectionId: string,
@@ -201,7 +252,7 @@ export async function readSectionRecord(
     where: {
       AND: [
         { id: sectionId },
-        { course: { centerId: actor.centerId } },
+        { centerId: actor.centerId },
         ...(actor.role === "TEACHER" ? [{ id: { in: actor.assignedSectionIds } }] : []),
         ...(actor.role === "STUDENT"
           ? [{ enrollments: { some: { learnerId: actor.learnerId ?? "none", status: "ACTIVE" as const } } }]
@@ -211,6 +262,7 @@ export async function readSectionRecord(
     select: {
       id: true,
       name: true,
+      centerId: true,
       course: {
         select: {
           title: true,
@@ -224,6 +276,25 @@ export async function readSectionRecord(
           },
         },
       },
+      offerings: {
+        where: { active: true },
+        select: {
+          id: true,
+          course: {
+            select: {
+              title: true,
+              sections: { select: { id: true } },
+              offerings: { select: { id: true } },
+              resources: {
+                where: resourceReadFilter(actor),
+                select: resourceSelect,
+                orderBy: { title: "asc" },
+              },
+            },
+          },
+        },
+        orderBy: { course: { title: "asc" } },
+      },
       enrollments: {
         select: {
           status: true,
@@ -233,26 +304,32 @@ export async function readSectionRecord(
     },
   });
   if (!row) return null;
-  if (!canReadSection(actor, { id: row.id, centerId: row.course.centerId })) return null;
+  if (!canReadSection(actor, { id: row.id, centerId: row.centerId })) return null;
   if (actor.role === "TEACHER" && !actor.assignedSectionIds.includes(row.id)) return null;
 
-  const resources = row.course.resources
-    .filter((resource) =>
-      canReadResource(actor, {
-        id: resource.id,
-        centerId: row.course.centerId,
-        sectionId: resource.sectionId,
-        offeringId: resource.offeringId,
-        courseSectionIds: row.course.sections.map((section) => section.id),
-        courseOfferingIds: row.course.offerings.map((offering) => offering.id),
-      }),
-    )
-    .map(toResourceView);
+  const course = row.course;
+  const resources = course
+    ? course.resources
+        .filter((resource) =>
+          canReadResource(actor, {
+            id: resource.id,
+            centerId: row.centerId,
+            sectionId: resource.sectionId,
+            offeringId: resource.offeringId,
+            courseSectionIds: course.sections.map((section) => section.id),
+            courseOfferingIds: course.offerings.map((offering) => offering.id),
+          }),
+        )
+        .map(toResourceView)
+    : offeringMaterials(actor, row.centerId, row.id, row.offerings);
+  const courseTitle = course?.title
+    ?? (row.offerings.length === 1 ? row.offerings[0]?.course.title : null)
+    ?? (row.offerings.length > 1 ? row.offerings.map((offering) => offering.course.title).join(", ") : "No subject linked yet");
 
   return {
     id: row.id,
     name: row.name,
-    courseTitle: row.course.title,
+    courseTitle,
     resources,
     downloadableCount: countDownloadableResources(resources),
     learners:
@@ -357,16 +434,17 @@ export async function readCenterSummary(actor: Actor, db: Db = prisma) {
   if (!center) return null;
   const [learnerCount, sectionCount] = await Promise.all([
     db.learnerProfile.count({ where: { centerId: actor.centerId } }),
-    db.section.count({ where: { course: { centerId: actor.centerId } } }),
+    db.section.count({ where: { centerId: actor.centerId } }),
   ]);
   return { ...center, learnerCount, sectionCount };
 }
 
 export async function listAssignedSections(actor: Actor, db: Db = prisma) {
   if (!actor.active || actor.role !== "TEACHER") return [];
-  return db.section.findMany({
-    where: { id: { in: actor.assignedSectionIds }, course: { centerId: actor.centerId } },
+  const rows = await db.section.findMany({
+    where: { id: { in: actor.assignedSectionIds }, centerId: actor.centerId },
     select: { id: true, name: true, course: { select: { title: true } } },
     orderBy: { name: "asc" },
   });
+  return rows.map((row) => ({ id: row.id, name: row.name, course: { title: row.course?.title ?? "No subject yet" } }));
 }

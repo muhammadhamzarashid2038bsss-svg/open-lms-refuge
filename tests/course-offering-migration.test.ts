@@ -27,7 +27,9 @@ describe("course offering expand migration", () => {
         AND column_name IN ('courseId', 'centerId')
     `;
     const byName = new Map(columns.map((column) => [column.column_name, column.is_nullable]));
-    expect(byName.get("courseId")).toBe("NO");
+    // The column stays. A new learner group can leave it empty until a subject
+    // is linked, so the database now allows null. Existing rows still have it.
+    expect(byName.get("courseId")).toBe("YES");
     expect(byName.get("centerId")).toBe("NO");
 
     const attendanceOffering = await prisma.$queryRaw<Array<{ column_name: string }>>`
@@ -40,6 +42,7 @@ describe("course offering expand migration", () => {
     expect(attendanceOffering).toHaveLength(0);
 
     const sections = await prisma.section.findMany({
+      where: { center: { code: "DEMO" } },
       select: {
         id: true,
         courseId: true,
@@ -53,15 +56,15 @@ describe("course offering expand migration", () => {
     expect(sections.length).toBeGreaterThan(0);
     for (const section of sections) {
       expect(section.courseId).toBeTruthy();
-      expect(section.centerId).toBe(section.course.centerId);
+      expect(section.centerId).toBe(section.course?.centerId);
       expect(section.offerings).toHaveLength(1);
       expect(section.offerings[0]?.courseId).toBe(section.courseId);
       expect(section.offerings[0]?.legacySectionId).toBe(section.id);
       expect(section.offerings[0]?.active).toBe(true);
     }
 
-    const demoCourse = sections.find((section) => section.course.code === "ENG-NUM");
-    expect(demoCourse?.course.title).toBe("Demo English and Number Sense");
+    const demoCourse = sections.find((section) => section.course?.code === "ENG-NUM");
+    expect(demoCourse?.course?.title).toBe("Demo English and Number Sense");
   });
 
   it("copies morning and afternoon teacher assignments without choosing a primary", async () => {
@@ -279,7 +282,11 @@ describe("course offering expand migration", () => {
     `;
     const counts = Object.fromEntries(rows.map((row) => [row.label, Number(row.count)]));
     console.log(`BACKFILL_COUNTS ${JSON.stringify(counts)}`);
-    expect(counts.offerings).toBe(counts.sections);
+    const demoSections = await prisma.section.count({ where: { center: { code: "DEMO" } } });
+    const demoOfferings = await prisma.courseOffering.count({
+      where: { section: { center: { code: "DEMO" } } },
+    });
+    expect(demoOfferings).toBe(demoSections);
     expect(counts.offering_teachers).toBe(counts.section_teachers);
     expect(counts.sessions_with_offering).toBe(counts.sessions);
     expect(counts.assignments_with_offering).toBe(counts.assignments);
@@ -370,12 +377,12 @@ describe("course offering expand migration", () => {
     });
     await expect(
       prisma.courseOffering.create({
-        data: { sectionId: morning.id, courseId: morning.courseId, active: true },
+        data: { sectionId: morning.id, courseId: morning.courseId ?? "", active: true },
       }),
     ).rejects.toThrow();
     expect(
       await prisma.courseOffering.count({
-        where: { sectionId: morning.id, courseId: morning.courseId },
+        where: { sectionId: morning.id, courseId: morning.courseId ?? "" },
       }),
     ).toBe(1);
 
@@ -456,5 +463,23 @@ describe("course offering expand migration", () => {
         where: { clientEventId: "offering-expand-attendance-update" },
       }),
     ).toBe(0);
+  });
+
+  it("lets a new learner group start with no course and no offering", async () => {
+    const center = await prisma.center.findFirstOrThrow({ where: { code: "DEMO" }, select: { id: true } });
+    const name = `No course ${crypto.randomUUID().slice(0, 8)}`;
+    await expect(
+      prisma.$transaction(async (tx) => {
+        const created = await tx.section.create({
+          data: { centerId: center.id, name, courseId: null },
+          select: { id: true, courseId: true, centerId: true },
+        });
+        expect(created.courseId).toBeNull();
+        expect(created.centerId).toBe(center.id);
+        expect(await tx.courseOffering.count({ where: { sectionId: created.id } })).toBe(0);
+        throw new Error("rollback empty group");
+      }),
+    ).rejects.toThrow(/rollback empty group/);
+    expect(await prisma.section.findFirst({ where: { name } })).toBeNull();
   });
 });

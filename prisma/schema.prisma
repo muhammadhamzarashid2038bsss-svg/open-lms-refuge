@@ -525,11 +525,12 @@ model Course {
 
 model Section {
   id        String   @id @default(uuid()) @db.Uuid
-  /// Still required in this expand stage. The current app creates a section
-  /// under one course. A later stage removes this once every screen reads
-  /// CourseOffering instead.
-  courseId  String   @db.Uuid
-  course    Course   @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  /// Older groups were created under one course, and those rows keep that
+  /// course. A director can now create a learner group before any subject is
+  /// linked, so this is empty until an offering is the connection. The column
+  /// stays so existing screens and the Stage 1 backfill still have it.
+  courseId  String?  @db.Uuid
+  course    Course?  @relation(fields: [courseId], references: [id], onDelete: Restrict)
   /// The centre that owns this learner group. The database trigger copies it
   /// from the parent course when an older writer omits it, and rejects a
   /// mismatch. There is no SQL default expression: another table supplies it.

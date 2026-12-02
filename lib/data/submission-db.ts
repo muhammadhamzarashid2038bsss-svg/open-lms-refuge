@@ -89,7 +89,7 @@ const submissionSelect = {
       sectionId: true,
       offeringId: true,
       offering: { select: { sectionId: true, active: true } },
-      section: { select: { course: { select: { centerId: true } } } },
+      section: { select: { centerId: true } },
     },
   },
   fileQueueItem: { select: { attemptCount: true, lastErrorCode: true } },
@@ -115,7 +115,7 @@ function toRecord(row: SubmissionRow): SubmissionRecord {
     offeringId: row.assignment.offeringId,
     offeringActive: row.assignment.offering?.active ?? false,
     offeringSectionId: row.assignment.offering?.sectionId ?? null,
-    centerId: row.assignment.section.course.centerId,
+    centerId: row.assignment.section.centerId,
     attemptCount: row.fileQueueItem?.attemptCount ?? 0,
     lastErrorCode: row.fileQueueItem?.lastErrorCode ?? null,
   };
@@ -130,10 +130,10 @@ export function prismaSubmissionDb(db: typeof prisma = prisma): SubmissionDb {
     async assignment(id) {
       const row = await db.assignment.findUnique({
         where: { id },
-        select: { id: true, kind: true, sectionId: true, section: { select: { course: { select: { centerId: true } } } } },
+        select: { id: true, kind: true, sectionId: true, section: { select: { centerId: true } } },
       });
       if (!row) return null;
-      return { id: row.id, kind: row.kind, sectionId: row.sectionId, centerId: row.section.course.centerId };
+      return { id: row.id, kind: row.kind, sectionId: row.sectionId, centerId: row.section.centerId };
     },
     async learner(id) {
       return db.learnerProfile.findUnique({ where: { id }, select: { id: true, userId: true, centerId: true } });

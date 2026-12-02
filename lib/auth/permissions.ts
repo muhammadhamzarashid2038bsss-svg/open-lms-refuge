@@ -119,9 +119,16 @@ function sharesOffering(ids: string[], offeringIds: string[] | undefined): boole
 }
 
 export function canReadResource(actor: Actor, resource: ResourceScope): boolean {
-  if (!activeActor(actor) || !sharesCenter(actor, resource.centerId)) return false;
+  if (!activeActor(actor)) return false;
+  // An administrator can read a file or reading list that belongs to the whole
+  // subject. A resource tied to one learner group, or to one offering, stays
+  // with the director and the people assigned to that group. This does not
+  // open grades or private notes.
+  if (actor.role === "ADMIN") {
+    return resource.centerId.length > 0 && !resource.sectionId && !resource.offeringId;
+  }
+  if (!sharesCenter(actor, resource.centerId)) return false;
   if (actor.role === "CENTER_DIRECTOR") return true;
-  if (actor.role === "ADMIN") return false;
   if (resource.offeringId) {
     if (actor.role === "STUDENT") return actor.enrolledOfferingIds.includes(resource.offeringId);
     if (actor.role === "TEACHER") return actor.assignedOfferingIds.includes(resource.offeringId);
@@ -258,7 +265,13 @@ export function canManageCenterRisk(actor: Actor, centerId: string): boolean {
 }
 
 export function canManageResource(actor: Actor, resource: ResourceScope): boolean {
-  if (!activeActor(actor) || !sharesCenter(actor, resource.centerId)) return false;
+  if (!activeActor(actor)) return false;
+  // An administrator can add a file or a reading list for the whole subject.
+  // A file tied to one group stays with the director and the assigned teacher.
+  if (actor.role === "ADMIN") {
+    return resource.centerId.length > 0 && !resource.sectionId && !resource.offeringId;
+  }
+  if (!sharesCenter(actor, resource.centerId)) return false;
   if (actor.role === "CENTER_DIRECTOR") return true;
   if (actor.role !== "TEACHER") return false;
   if (resource.offeringId) return actor.assignedOfferingIds.includes(resource.offeringId);
@@ -275,6 +288,7 @@ export function canManageResource(actor: Actor, resource: ResourceScope): boolea
 // and canManageResource allows it when the teacher already teaches one of them.
 export function sectionsForMaterialUpload<T extends { id: string }>(actor: Actor, sections: T[]): T[] {
   if (!activeActor(actor)) return [];
+  if (actor.role === "ADMIN") return [];
   if (actor.role === "CENTER_DIRECTOR") return sections;
   if (actor.role !== "TEACHER") return [];
   const assigned = new Set(actor.assignedSectionIds);

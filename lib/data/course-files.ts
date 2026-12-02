@@ -2,7 +2,7 @@ import "server-only";
 
 import type { ResourceType } from "../../generated/prisma/client";
 import { assertSessionSecret } from "../auth/session-secret";
-import { canManageResource, type Actor } from "../auth/permissions";
+import { canManageCourse, canManageResource, type Actor } from "../auth/permissions";
 import { resolveSectionOffering } from "../auth/offering-access";
 import { prisma } from "../db";
 import { isUuid } from "../lms/timetable";
@@ -83,6 +83,11 @@ function hidden(): CourseFileResult {
   return fail(404, HIDDEN, "NOT_FOUND");
 }
 
+function courseVisible(actor: Actor, centerId: string): boolean {
+  if (actor.role === "ADMIN") return canManageCourse(actor, centerId);
+  return actor.centerId === centerId;
+}
+
 function scopeFor(course: CourseScope, sectionId: string | null, offeringId?: string) {
   return {
     id: course.id,
@@ -156,7 +161,7 @@ function readClaim(token: string, deps: CourseFileDeps): CourseUploadClaim | nul
 async function allowed(actor: Actor, deps: CourseFileDeps, claim: CourseUploadClaim): Promise<CourseScope | null> {
   if (!actor.active || actor.id !== claim.actorId || actor.centerId.length === 0) return null;
   const course = await deps.db.course(claim.courseId);
-  if (!course || course.centerId !== actor.centerId) return null;
+  if (!course || !courseVisible(actor, course.centerId)) return null;
   if (claim.sectionId && !course.sectionIds.includes(claim.sectionId)) return null;
   if (!(await authorizeUpload(actor, deps, course, claim.sectionId))) return null;
   return course;
@@ -187,7 +192,7 @@ export async function beginCourseUpload(
   if (!deps.storage || deps.secret.length < 32) return fail(503, UNAVAILABLE, "STORAGE_UNAVAILABLE");
 
   const course = await deps.db.course(courseId);
-  if (!course || course.centerId !== actor.centerId) return hidden();
+  if (!course || !courseVisible(actor, course.centerId)) return hidden();
   if (sectionId && !course.sectionIds.includes(sectionId)) return hidden();
   if (!(await authorizeUpload(actor, deps, course, sectionId))) return hidden();
 

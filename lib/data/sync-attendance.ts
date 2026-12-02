@@ -166,7 +166,7 @@ async function loadSession(sessionId: string) {
       id: true,
       sectionId: true,
       offeringId: true,
-      section: { select: { course: { select: { centerId: true } } } },
+      section: { select: { centerId: true } },
     },
   });
 }
@@ -174,7 +174,7 @@ async function loadSession(sessionId: string) {
 async function prepareEvent(actor: Actor, event: SyncWireEvent): Promise<EventResult | "ready"> {
   const session = await loadSession(event.classSessionId);
   if (!session || session.sectionId !== event.sectionId) return rejected(event.clientEventId, "unknown_class");
-  const centerId = session.section.course.centerId;
+  const centerId = session.section.centerId;
   if (centerId !== actor.centerId) return rejected(event.clientEventId, "wrong_center");
   const allowed = await offeringForStoredRow(actor, { offeringId: session.offeringId, sectionId: session.sectionId }, "attend");
   if (!allowed.ok) return rejected(event.clientEventId, "forbidden");

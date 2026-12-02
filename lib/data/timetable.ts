@@ -113,6 +113,8 @@ const sectionSelect = {
   id: true,
   name: true,
   courseId: true,
+  centerId: true,
+  center: { select: { timezone: true } },
   course: {
     select: {
       id: true,
@@ -122,6 +124,9 @@ const sectionSelect = {
       center: { select: { timezone: true } },
     },
   },
+  offerings: {
+    select: { id: true, courseId: true, course: { select: { title: true } } },
+  },
 } as const;
 
 async function loadSection(sectionId: string, db: Db) {
@@ -129,8 +134,8 @@ async function loadSection(sectionId: string, db: Db) {
   return db.section.findUnique({ where: { id: sectionId }, select: sectionSelect });
 }
 
-function sectionScope(section: { id: string; course: { centerId: string } }) {
-  return { id: section.id, centerId: section.course.centerId };
+function sectionScope(section: { id: string; centerId: string }) {
+  return { id: section.id, centerId: section.centerId };
 }
 
 type ResourceRow = {
@@ -246,7 +251,11 @@ async function assertLinkableResource(
       course: { select: { centerId: true, sections: { select: { id: true } } } },
     },
   });
-  if (!resource || resource.courseId !== section.courseId) {
+  // A group that still has a legacy course keeps that course's lessons.
+  // A group with no course uses the one subject linked through an offering.
+  // Two subjects are refused here so a lesson is not attached to the wrong one.
+  const linkCourseId = section.courseId ?? (section.offerings.length === 1 ? section.offerings[0]?.courseId ?? null : null);
+  if (!resource || !linkCourseId || resource.courseId !== linkCourseId) {
     return invalid("That lesson is not part of this section.");
   }
   if (resource.sectionId && resource.sectionId !== section.id) {
@@ -300,18 +309,20 @@ async function findOverlap(
 export async function listTimetableSections(actor: Actor, db: Db = prisma) {
   if (!actor.active) return [];
   if (actor.role === "TEACHER") {
-    return db.section.findMany({
-      where: { id: { in: actor.assignedSectionIds }, course: { centerId: actor.centerId } },
+    const rows = await db.section.findMany({
+      where: { id: { in: actor.assignedSectionIds }, centerId: actor.centerId },
       select: { id: true, name: true, course: { select: { title: true } } },
       orderBy: { name: "asc" },
     });
+    return rows.map((row) => ({ id: row.id, name: row.name, course: { title: row.course?.title ?? "No subject yet" } }));
   }
   if (actor.role === "CENTER_DIRECTOR") {
-    return db.section.findMany({
-      where: { course: { centerId: actor.centerId } },
+    const rows = await db.section.findMany({
+      where: { centerId: actor.centerId },
       select: { id: true, name: true, course: { select: { title: true } } },
-      orderBy: [{ course: { title: "asc" } }, { name: "asc" }],
+      orderBy: [{ name: "asc" }],
     });
+    return rows.map((row) => ({ id: row.id, name: row.name, course: { title: row.course?.title ?? "No subject yet" } }));
   }
   return [];
 }
@@ -326,7 +337,7 @@ export async function readWeeklyTimetable(
   if (!actor.active) return { kind: "hidden" };
   const section = await loadSection(sectionId, db);
   if (!section || !canReadSection(actor, sectionScope(section))) return { kind: "hidden" };
-  const timeZone = section.course.center.timezone;
+  const timeZone = section.center.timezone;
   if (!localDateOfInstant(now, timeZone)) return { kind: "invalid-timezone" };
 
   const requested = weekOf ? parseIsoDate(weekOf) : localDateOfInstant(now, timeZone);
@@ -336,7 +347,7 @@ export async function readWeeklyTimetable(
   if (!bounds) return { kind: "invalid-timezone" };
 
   const canManage = actor.role === "TEACHER" || actor.role === "CENTER_DIRECTOR";
-  const courseSectionIds = section.course.sections.map((row) => row.id);
+  const courseSectionIds = section.course?.sections.map((row) => row.id) ?? [];
   const rows = await db.classSession.findMany({
     where: {
       sectionId: section.id,
@@ -375,18 +386,19 @@ export async function readWeeklyTimetable(
       canManage,
       viewerIsLearner: actor.role === "STUDENT",
       sectionId: section.id,
-      courseId: section.courseId,
-      centerId: section.course.centerId,
+      courseId: section.courseId ?? "",
+      centerId: section.centerId,
       courseSectionIds,
       actor,
     });
     return view ? [view] : [];
   });
 
-  const resources = canManage
+  const linkCourseId = section.courseId ?? (section.offerings.length === 1 ? section.offerings[0]?.courseId ?? null : null);
+  const resources = canManage && linkCourseId
     ? await db.resource.findMany({
         where: {
-          courseId: section.courseId,
+          courseId: linkCourseId,
           ...resourceReadFilter(actor),
         },
         select: { id: true, title: true, resourceType: true },
@@ -410,8 +422,8 @@ export async function readWeeklyTimetable(
     timetable: {
       sectionId: section.id,
       sectionName: section.name,
-      courseId: section.courseId,
-      courseTitle: section.course.title,
+      courseId: section.courseId ?? "",
+      courseTitle: section.course?.title ?? (section.offerings.length === 1 ? section.offerings[0]?.course.title : null) ?? "No subject linked",
       timezone: timeZone,
       weekOf: formatCivilDate(monday),
       weekLabel: `${formatShortDate(monday)} to ${formatShortDate(sunday)}`,
@@ -448,7 +460,7 @@ async function prepareWrite(
   // A retired subject keeps its old meetings. It does not receive a new one,
   // even when it is the only subject on the group.
   if (!resolved.offering.active) return invalid(OFFERING_INACTIVE);
-  if (resolved.offering.centerId !== section.course.centerId) return denied();
+  if (resolved.offering.centerId !== section.centerId) return denied();
   if (actor.role === "TEACHER" && !actor.assignedOfferingIds.includes(resolved.offering.id)) return denied();
   if (actor.role === "CENTER_DIRECTOR" && actor.centerId !== resolved.offering.centerId) return denied();
   if (actor.role !== "TEACHER" && actor.role !== "CENTER_DIRECTOR") return denied();
@@ -456,7 +468,7 @@ async function prepareWrite(
   if (!parsed.ok) return invalid(parsed.message);
   const linked = await assertLinkableResource(actor, section, parsed.value.linkedResourceId, db);
   if (!linked.ok) return linked;
-  const instants = sessionInstants(parsed.value, section.course.center.timezone);
+  const instants = sessionInstants(parsed.value, section.center.timezone);
   if (!instants) return invalid("End time must be after the start time.");
   return { ok: true, section, value: parsed.value, offeringId: resolved.offering.id, ...instants };
 }
@@ -585,7 +597,7 @@ export async function listTodayClasses(actor: Actor, now = new Date(), db: Db = 
       ...storedOfferingFilter(actor),
       status: { not: "CANCELLED" },
       startsAt: { gte: bounds.start, lt: bounds.end },
-      section: { course: { centerId: actor.centerId } },
+      section: { centerId: actor.centerId },
     },
     select: {
       id: true,
@@ -608,12 +620,14 @@ export async function listTodayClasses(actor: Actor, now = new Date(), db: Db = 
       },
       attendanceRecords: { select: { id: true }, take: 1 },
       lessonProgress: { select: { id: true }, take: 1 },
+      offering: { select: { course: { select: { title: true } } } },
       section: {
         select: {
           id: true,
           name: true,
           courseId: true,
-          course: { select: { title: true, centerId: true, sections: { select: { id: true } } } },
+          centerId: true,
+          course: { select: { title: true, sections: { select: { id: true } } } },
         },
       },
     },
@@ -628,9 +642,9 @@ export async function listTodayClasses(actor: Actor, now = new Date(), db: Db = 
       canManage: false,
       viewerIsLearner: true,
       sectionId: row.section.id,
-      courseId: row.section.courseId,
-      centerId: row.section.course.centerId,
-      courseSectionIds: row.section.course.sections.map((section) => section.id),
+      courseId: row.section.courseId ?? "",
+      centerId: row.section.centerId,
+      courseSectionIds: row.section.course?.sections.map((section) => section.id) ?? [],
       actor,
     });
     if (!view) continue;
@@ -642,7 +656,7 @@ export async function listTodayClasses(actor: Actor, now = new Date(), db: Db = 
       title: view.title,
       startTime,
       endTime,
-      courseTitle: row.section.course.title,
+      courseTitle: row.offering?.course.title ?? row.section.course?.title ?? "No subject linked",
       sectionName: row.section.name,
       sectionId: row.section.id,
       deliveryMode: view.deliveryMode,
@@ -707,12 +721,13 @@ export async function listLearnerWeek(
       ...storedOfferingFilter(actor),
       status: { not: "CANCELLED" },
       startsAt: { gte: bounds.start, lt: bounds.end },
-      section: { course: { centerId: actor.centerId } },
+      section: { centerId: actor.centerId },
     },
     select: {
       id: true,
       startsAt: true,
-      section: { select: { name: true, course: { select: { id: true, title: true } } } },
+      offering: { select: { course: { select: { id: true, title: true } } } },
+      section: { select: { id: true, name: true } },
     },
     orderBy: { startsAt: "asc" },
   });
@@ -724,8 +739,8 @@ export async function listLearnerWeek(
     if (!startTime || !weekday) continue;
     sessions.push({
       id: row.id,
-      courseKey: row.section.course.id,
-      courseName: row.section.course.title,
+      courseKey: row.offering?.course.id ?? row.section.id,
+      courseName: row.offering?.course.title ?? "No subject linked",
       startTime,
       weekday,
       detail: row.section.name,

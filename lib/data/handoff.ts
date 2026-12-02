@@ -163,7 +163,7 @@ async function buildProfiles(
   reportId: string,
   section: {
     id: string;
-    course: { center: { timezone: string } };
+    center: { timezone: string };
   },
   now: Date,
 ): Promise<number> {
@@ -242,7 +242,7 @@ async function buildProfiles(
   const openIds = new Set(openConflicts.map((row) => row.gradeEntryId).filter((id): id is string => id !== null));
   const inputBase: Omit<PerformanceInput, "learners"> = {
     now,
-    timeZone: section.course.center.timezone,
+    timeZone: section.center.timezone,
     sectionId: section.id,
     sectionName: "",
     courseTitle: "",
@@ -364,16 +364,20 @@ async function writeReport(
     select: {
       id: true,
       name: true,
-      course: { select: { title: true, centerId: true, center: { select: { timezone: true } } } },
+      centerId: true,
+      center: { select: { timezone: true } },
+      offerings: { select: { id: true, course: { select: { title: true } } } },
     },
   });
   if (!section) throw new HandoffError("That section could not be prepared.");
   // A retired offering can still receive a handoff. The pack is a historical
   // snapshot for the next teacher, not a new class, mark, or material. A group
-  // with two subjects is still refused, because the pack cannot guess which one.
+  // with no subject, or with two subjects, is refused. The pack must not guess.
   const resolved = await resolveSectionOffering(section.id, tx);
   if (!resolved.ok) throw new HandoffError(resolved.message);
-  const centerId = section.course.centerId;
+  const courseTitle = section.offerings.find((offering) => offering.id === resolved.offering.id)?.course.title;
+  if (!courseTitle) throw new HandoffError("That section could not be prepared.");
+  const centerId = section.centerId;
   const explicit = input.explicitIncomingId
     ? await tx.user.findUnique({
         where: { id: input.explicitIncomingId },
@@ -411,7 +415,7 @@ async function writeReport(
       generatedAt: input.now,
       sourceKey: input.sourceKey,
       sectionNameSnapshot: section.name,
-      courseTitleSnapshot: section.course.title,
+      courseTitleSnapshot: courseTitle,
     },
     select: { id: true },
   });
@@ -460,8 +464,18 @@ function sameDayAssignmentConflict(error: Prisma.PrismaClientKnownRequestError):
   return text.includes("startsOn");
 }
 
-export function handoffFailureMessage(error: unknown, fallback: string): string {
+function handoffErrorMessage(error: unknown, depth = 0): string | null {
+  if (depth > 5) return null;
   if (error instanceof HandoffError) return error.message;
+  if (error instanceof Error && "cause" in error) return handoffErrorMessage(error.cause, depth + 1);
+  return null;
+}
+
+export function handoffFailureMessage(error: unknown, fallback: string): string {
+  // Prisma wraps an error thrown inside a transaction. The plain sentence is
+  // still the one the director should see. A database exception stays hidden.
+  const plain = handoffErrorMessage(error);
+  if (plain) return plain;
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" && sameDayAssignmentConflict(error)) {
     return SAME_DAY_ASSIGNMENT;
   }
@@ -506,12 +520,12 @@ export async function createDeactivationHandoffs(
       startsOn: true,
       endsOn: true,
       accessClosed: true,
-      section: { select: { course: { select: { centerId: true } } } },
+      section: { select: { centerId: true } },
     },
   });
   const currentRows = rows.filter(
     (row) =>
-      row.section.course.centerId === teacher.centerId &&
+      row.section.centerId === teacher.centerId &&
       isCurrentAssignment(row.startsOn, row.endsOn, now, row.accessClosed),
   );
   const sectionIds = [...new Set(currentRows.map((row) => row.sectionId))];
@@ -562,9 +576,9 @@ export async function reassignSectionTeacher(
     return await prisma.$transaction(async (tx) => {
       const section = await tx.section.findUnique({
         where: { id: input.sectionId },
-        select: { id: true, course: { select: { centerId: true } } },
+        select: { id: true, centerId: true },
       });
-      if (!section || !canReassignSection(actor, { id: section.id, centerId: section.course.centerId })) {
+      if (!section || !canReassignSection(actor, { id: section.id, centerId: section.centerId })) {
         return { status: "hidden" as const };
       }
       const openRows = await tx.sectionTeacher.findMany({
@@ -578,6 +592,10 @@ export async function reassignSectionTeacher(
       if (current.length !== 1) {
         return { status: "invalid" as const, message: "This teacher has more than one open assignment on that section." };
       }
+      // Check the subject before any row changes. A group with no offering, or
+      // with two, must not end the old assignment and then fail halfway.
+      const resolved = await resolveSectionOffering(section.id, tx);
+      if (!resolved.ok) return { status: "invalid" as const, message: resolved.message };
       const assignment = current[0];
       if (!assignment) return { status: "unchanged" as const };
       const today = utcDay(now);
@@ -598,7 +616,7 @@ export async function reassignSectionTeacher(
         });
         const choice = chooseHandoffRecipient({
           outgoingTeacherId: input.outgoingTeacherId,
-          sectionCenterId: section.course.centerId,
+          sectionCenterId: section.centerId,
           explicitIncoming: incoming,
           actingUser: null,
           directorIds: [],
@@ -636,6 +654,28 @@ export async function reassignSectionTeacher(
   }
 }
 
+function staffingSubject(section: {
+  name: string;
+  centerId: string;
+  center: { code: string };
+  course: { title: string } | null;
+  offerings: { course: { title: string } }[];
+}): { courseTitle: string; label: string; centerId: string; centerCode: string } {
+  const courseTitle = section.course?.title
+    ?? (section.offerings.length === 1
+      ? section.offerings[0]?.course.title
+      : section.offerings.length > 1
+        ? section.offerings.map((offering) => offering.course.title).sort().join(", ")
+        : null)
+    ?? "No subject linked";
+  return {
+    courseTitle,
+    label: `${courseTitle} · ${section.name}`,
+    centerId: section.centerId,
+    centerCode: section.center.code,
+  };
+}
+
 /// A section with no current active teacher can receive a new one. This does not
 /// reopen a closed row and does not build another handoff. A class left empty
 /// when a volunteer is switched off still needs someone who can take attendance.
@@ -646,11 +686,14 @@ export async function listUnstaffedSections(actor: Actor): Promise<{
   if (!actor.active || (actor.role !== "ADMIN" && actor.role !== "CENTER_DIRECTOR")) return null;
   const now = new Date();
   const sections = await prisma.section.findMany({
-    where: actor.role === "ADMIN" ? {} : { course: { centerId: actor.centerId } },
+    where: actor.role === "ADMIN" ? {} : { centerId: actor.centerId },
     select: {
       id: true,
       name: true,
-      course: { select: { title: true, centerId: true, center: { select: { code: true } } } },
+      centerId: true,
+      center: { select: { code: true } },
+      course: { select: { title: true } },
+      offerings: { select: { course: { select: { title: true } } } },
       teachers: {
         select: {
           startsOn: true,
@@ -660,7 +703,7 @@ export async function listUnstaffedSections(actor: Actor): Promise<{
         },
       },
     },
-    orderBy: [{ course: { title: "asc" } }, { name: "asc" }],
+    orderBy: [{ name: "asc" }],
   });
   const unstaffed = sections.flatMap((section) => {
     const staffed = section.teachers.some((row) =>
@@ -669,13 +712,14 @@ export async function listUnstaffedSections(actor: Actor): Promise<{
       isCurrentAssignment(row.startsOn, row.endsOn, now, row.accessClosed),
     );
     if (staffed) return [];
+    const subject = staffingSubject(section);
     return [{
       id: section.id,
-      label: `${section.course.title} · ${section.name}`,
-      courseTitle: section.course.title,
+      label: subject.label,
+      courseTitle: subject.courseTitle,
       sectionName: section.name,
-      centerId: section.course.centerId,
-      centerCode: section.course.center.code,
+      centerId: subject.centerId,
+      centerCode: subject.centerCode,
     }];
   });
   const teachers = await prisma.user.findMany({
@@ -708,11 +752,13 @@ export async function assignTeacherToUnstaffedSection(
       await tx.$queryRaw`SELECT id FROM "sections" WHERE id = ${input.sectionId}::uuid FOR UPDATE`;
       const section = await tx.section.findUnique({
         where: { id: input.sectionId },
-        select: { id: true, course: { select: { centerId: true } } },
+        select: { id: true, centerId: true },
       });
-      if (!section || !canReassignSection(actor, { id: section.id, centerId: section.course.centerId })) {
+      if (!section || !canReassignSection(actor, { id: section.id, centerId: section.centerId })) {
         return { status: "hidden" as const };
       }
+      const resolved = await resolveSectionOffering(section.id, tx);
+      if (!resolved.ok) return { status: "invalid" as const, message: resolved.message };
       const rows = await tx.sectionTeacher.findMany({
         where: { sectionId: section.id },
         select: {
@@ -733,7 +779,7 @@ export async function assignTeacherToUnstaffedSection(
         where: { id: input.teacherId },
         select: { id: true, active: true, role: true, centerId: true },
       });
-      if (!teacher || !teacher.active || teacher.role !== "TEACHER" || teacher.centerId !== section.course.centerId) {
+      if (!teacher || !teacher.active || teacher.role !== "TEACHER" || teacher.centerId !== section.centerId) {
         return { status: "invalid" as const, message: BAD_SECTION_TEACHER };
       }
       // A closed row that already starts today occupies the unique start date.
@@ -750,7 +796,7 @@ export async function assignTeacherToUnstaffedSection(
         action: "CREATE",
         entityType: "USER",
         entityId: teacher.id,
-        centerId: section.course.centerId,
+        centerId: section.centerId,
         metadata: { source: "section-assignment", sectionId: section.id },
       });
       return { status: "saved" as const };
@@ -778,11 +824,14 @@ export async function listReassignmentChoices(actor: Actor): Promise<{
   if (!actor.active || (actor.role !== "ADMIN" && actor.role !== "CENTER_DIRECTOR")) return null;
   const now = new Date();
   const sections = await prisma.section.findMany({
-    where: actor.role === "ADMIN" ? {} : { course: { centerId: actor.centerId } },
+    where: actor.role === "ADMIN" ? {} : { centerId: actor.centerId },
     select: {
       id: true,
       name: true,
-      course: { select: { title: true, centerId: true, center: { select: { code: true } } } },
+      centerId: true,
+      center: { select: { code: true } },
+      course: { select: { title: true } },
+      offerings: { select: { course: { select: { title: true } } } },
       teachers: {
         select: {
           teacherId: true,
@@ -793,7 +842,7 @@ export async function listReassignmentChoices(actor: Actor): Promise<{
         },
       },
     },
-    orderBy: [{ course: { title: "asc" } }, { name: "asc" }],
+    orderBy: [{ name: "asc" }],
   });
   const teachers = await prisma.user.findMany({
     where: {
@@ -814,13 +863,14 @@ export async function listReassignmentChoices(actor: Actor): Promise<{
       isCurrentAssignment(row.startsOn, row.endsOn, now, row.accessClosed),
     );
     if (current.length === 0) return [];
+    const subject = staffingSubject(section);
     return [{
       id: section.id,
-      label: `${section.course.title} · ${section.name}`,
-      courseTitle: section.course.title,
+      label: subject.label,
+      courseTitle: subject.courseTitle,
       sectionName: section.name,
-      centerId: section.course.centerId,
-      centerCode: section.course.center.code,
+      centerId: subject.centerId,
+      centerCode: subject.centerCode,
       // The same label is used in the account list, so a shared display name
       // stays recognisable when the director switches someone off.
       teachers: current.map((row) => ({
@@ -829,12 +879,12 @@ export async function listReassignmentChoices(actor: Actor): Promise<{
           id: row.teacherId,
           displayName: row.teacher.displayName,
           email: row.teacher.email,
-          centerCode: section.course.center.code,
+          centerCode: subject.centerCode,
         }, [{
           id: row.teacherId,
           displayName: row.teacher.displayName,
           email: row.teacher.email,
-          centerCode: section.course.center.code,
+          centerCode: subject.centerCode,
         }], showCentre),
       })),
     }];
@@ -846,7 +896,7 @@ export async function listHandoffReports(actor: Actor): Promise<HandoffListItem[
   if (!actor.active || (actor.role !== "TEACHER" && actor.role !== "CENTER_DIRECTOR")) return null;
   const rows = await prisma.handoffReport.findMany({
     where: actor.role === "CENTER_DIRECTOR"
-      ? { section: { course: { centerId: actor.centerId } } }
+      ? { section: { centerId: actor.centerId } }
       : {
           assignedToId: actor.id,
           OR: [
@@ -863,7 +913,7 @@ export async function listHandoffReports(actor: Actor): Promise<HandoffListItem[
       sectionNameSnapshot: true,
       courseTitleSnapshot: true,
       assignedTo: { select: { displayName: true } },
-      section: { select: { course: { select: { center: { select: { timezone: true } } } } } },
+      section: { select: { center: { select: { timezone: true } } } },
     },
   });
   return rows.map((row) => ({
@@ -871,7 +921,7 @@ export async function listHandoffReports(actor: Actor): Promise<HandoffListItem[
     sectionName: row.sectionNameSnapshot,
     courseTitle: row.courseTitleSnapshot,
     reasonLabel: reasonLabel(row.reason),
-    generatedAtLabel: formatWhen(row.generatedAt, row.section.course.center.timezone),
+    generatedAtLabel: formatWhen(row.generatedAt, row.section.center.timezone),
     recipientName: personName(row.assignedTo.displayName),
   }));
 }
@@ -1059,7 +1109,7 @@ export async function readHandoffReport(
       outgoingTeacher: { select: { displayName: true } },
       incomingTeacher: { select: { displayName: true } },
       assignedTo: { select: { displayName: true } },
-      section: { select: { id: true, course: { select: { centerId: true, center: { select: { name: true, timezone: true } } } } } },
+      section: { select: { id: true, centerId: true, center: { select: { name: true, timezone: true } } } },
       profiles: {
         orderBy: { learner: { learnerCode: "asc" } },
         select: {
@@ -1103,7 +1153,7 @@ export async function readHandoffReport(
     },
   });
   if (!row) return null;
-  const centerId = row.section.course.centerId;
+  const centerId = row.section.centerId;
   if (!canViewHandoff(actor, { centerId, sectionId: row.section.id, assignedToId: row.assignedToId, offeringId: row.offeringId })) return null;
   const noteIds = [...new Set(row.profiles.flatMap((profile) => profile.notes.filter((note) => note.progressNoteVersion?.body).map((note) => note.progressNoteId)))];
   try {
@@ -1125,14 +1175,14 @@ export async function readHandoffReport(
   } catch {
     throw new Error("The handoff view could not be recorded.");
   }
-  const timeZone = row.section.course.center.timezone;
+  const timeZone = row.section.center.timezone;
   const profiles = row.profiles.map((profile) => profileView(profile, timeZone));
   const summary = summarize(row.profiles);
   return {
     id: row.id,
     sectionName: row.sectionNameSnapshot,
     courseTitle: row.courseTitleSnapshot,
-    centerName: row.section.course.center.name,
+    centerName: row.section.center.name,
     outgoingName: personName(row.outgoingTeacher.displayName),
     incomingName: row.incomingTeacher ? personName(row.incomingTeacher.displayName) : null,
     recipientName: personName(row.assignedTo.displayName),

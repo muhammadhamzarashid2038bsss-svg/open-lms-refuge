@@ -20,14 +20,18 @@ function staffOrRedirect() {
 }
 
 export async function createCourseAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await staffOrRedirect();
+  const actor = await getActor();
+  if (!actor) redirect("/");
+  if (actor.role !== "CENTER_DIRECTOR" && actor.role !== "ADMIN") {
+    redirect(homeForRole(actor.role));
+  }
   const result = await createCourse(actor, {
     title: String(formData.get("title") ?? ""),
     code: String(formData.get("code") ?? ""),
     academicYear: Number(formData.get("academicYear") ?? new Date().getFullYear()),
     semester: String(formData.get("semester") ?? "SEMESTER_1") as Semester,
     summary: String(formData.get("summary") ?? "") || null,
-    firstSectionName: String(formData.get("firstSectionName") ?? "") || null,
+    centerId: String(formData.get("centerId") ?? "") || null,
   });
   if (!result.ok) return { error: result.message };
   redirect(`/courses/${result.courseId}`);

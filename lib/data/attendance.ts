@@ -86,7 +86,8 @@ const sessionSelect = {
     select: {
       id: true,
       name: true,
-      course: { select: { centerId: true, center: { select: { timezone: true } } } },
+      centerId: true,
+      center: { select: { timezone: true } },
     },
   },
 } as const;
@@ -196,7 +197,7 @@ export async function readAttendanceSheet(
   );
   if (!allowed.ok) return { kind: "hidden" };
 
-  const timeZone = session.section.course.center.timezone;
+  const timeZone = session.section.center.timezone;
   const [enrollments, facts] = await Promise.all([
     db.enrollment.findMany({
       where: { sectionId: session.section.id, status: "ACTIVE" },

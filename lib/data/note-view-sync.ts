@@ -101,7 +101,7 @@ async function applyEvent(tx: Tx, actor: Actor, deviceId: string, event: NoteVie
       id: true,
       sectionId: true,
       offeringId: true,
-      section: { select: { course: { select: { centerId: true } } } },
+      section: { select: { centerId: true } },
     },
   });
   // The note edit may still be waiting on this phone. Keep the view pending
@@ -111,7 +111,7 @@ async function applyEvent(tx: Tx, actor: Actor, deviceId: string, event: NoteVie
   // and a note with no offering fails closed for a teacher. The receipt does not
   // include the note text.
   const allowed = canViewProgressNote(actor, {
-    centerId: note.section.course.centerId,
+    centerId: note.section.centerId,
     sectionId: note.sectionId,
     offeringId: note.offeringId,
   });
