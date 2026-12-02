@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "ux:sweep": "tsx scripts/ux-sweep.ts",
     "test:url": "vitest run --config vitest.url.config.ts",
     "test:db": "tsx scripts/test-database-command.ts vitest",
     "db:test:verify": "tsx scripts/test-database-command.ts verify",
@@ -37,6 +38,7 @@
     "sharp": "0.35.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@serwist/cli": "^9.5.13",
     "@serwist/next": "^9.5.13",
     "@tailwindcss/turbopack": "^4",

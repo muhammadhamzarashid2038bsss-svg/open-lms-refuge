@@ -13,6 +13,9 @@
 # testing
 /coverage
 
+# Pictures from npm run ux:sweep. They are local and can be large.
+/ux-screenshots/
+
 # next.js
 /.next/
 /out/
