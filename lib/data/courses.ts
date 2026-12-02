@@ -6,11 +6,14 @@ import {
   canManageResource,
   canReadResource,
   canReadSection,
+  legacyMatchForLearner,
+  legacyMatchForTeacher,
   type Actor,
 } from "../auth/permissions";
 import { OFFERING_INACTIVE, resolveSectionOffering, resourceReadFilter } from "../auth/offering-access";
 import { countDownloadableResources, validateResourcePayload, type ResourceTypeName } from "../lms/resources";
-import { formatShortDate, localDateOfInstant } from "../lms/timetable";
+import { isCurrentAssignment } from "../auth/assignments";
+import { clockOfInstant, formatShortDate, localDateOfInstant } from "../lms/timetable";
 import { isCourseResourceKey } from "../storage/course-file-rules";
 import { storageFromEnv } from "../storage/s3";
 import type { StorageAdapter } from "../storage/types";
@@ -95,7 +98,8 @@ const resourceSelect = {
   bodyText: true,
   sectionId: true,
   offeringId: true,
-  section: { select: { name: true } },
+  courseId: true,
+  section: { select: { name: true, courseId: true } },
 } as const;
 
 function catalogueFilter(actor: Actor) {
@@ -176,6 +180,16 @@ export async function readCourse(actor: Actor, courseId: string, db: Db = prisma
         offeringId: resource.offeringId,
         courseSectionIds,
         courseOfferingIds,
+        legacyTeacherMatch: legacyMatchForTeacher({
+          sectionId: resource.sectionId,
+          offeringId: resource.offeringId,
+          courseOfferings: row.offerings.map((offering) => ({
+            id: offering.id,
+            sectionId: offering.section.id,
+            active: offering.active,
+          })),
+          assignedOfferingIds: actor.assignedOfferingIds,
+        }),
       }),
     )
     .map(toResourceRow);
@@ -583,7 +597,15 @@ export async function readResourceObject(actor: Actor, resourceId: string, db: D
       storageKey: true,
       sectionId: true,
       offeringId: true,
-      course: { select: { centerId: true, sections: { select: { id: true } }, offerings: { select: { id: true } } } },
+      courseId: true,
+      section: { select: { courseId: true } },
+      course: {
+        select: {
+          centerId: true,
+          sections: { select: { id: true } },
+          offerings: { select: { id: true, sectionId: true, active: true } },
+        },
+      },
     },
   });
   if (!row?.storageKey) return null;
@@ -595,6 +617,19 @@ export async function readResourceObject(actor: Actor, resourceId: string, db: D
       offeringId: row.offeringId,
       courseSectionIds: row.course.sections.map((section) => section.id),
       courseOfferingIds: row.course.offerings.map((offering) => offering.id),
+      legacyCourseMatch: legacyMatchForLearner({
+        sectionId: row.sectionId,
+        offeringId: row.offeringId,
+        resourceCourseId: row.courseId,
+        sectionCourseId: row.section?.courseId ?? null,
+        courseOfferings: row.course.offerings,
+      }),
+      legacyTeacherMatch: legacyMatchForTeacher({
+        sectionId: row.sectionId,
+        offeringId: row.offeringId,
+        courseOfferings: row.course.offerings,
+        assignedOfferingIds: actor.assignedOfferingIds,
+      }),
     })
   ) {
     return null;
@@ -629,7 +664,7 @@ function learnerCourseSelect(actor: Actor) {
     academicYear: true,
     semester: true,
     sections: { select: { id: true } },
-    offerings: { select: { id: true } },
+    offerings: { select: { id: true, sectionId: true, active: true } },
     resources: {
       where: resourceReadFilter(actor),
       select: resourceSelect,
@@ -643,7 +678,7 @@ type LearnerCourseBundle = {
   academicYear: number;
   semester: string;
   sections: { id: string }[];
-  offerings: { id: string }[];
+  offerings: { id: string; sectionId: string; active: boolean }[];
   resources: {
     id: string;
     title: string;
@@ -655,7 +690,8 @@ type LearnerCourseBundle = {
     bodyText: string | null;
     sectionId: string | null;
     offeringId: string | null;
-    section: { name: string } | null;
+    courseId: string;
+    section: { name: string; courseId: string | null } | null;
   }[];
 };
 
@@ -671,7 +707,12 @@ export type LearnerSectionView = {
   courseTitle: string;
   academicYear: number | null;
   semester: string | null;
-  activeOfferings: { id: string; courseTitle: string }[];
+  activeOfferings: {
+    id: string;
+    courseTitle: string;
+    teacherNames?: string[];
+    nextClassLabel?: string | null;
+  }[];
   resources: ResourceView[];
   downloadableCount: number;
 };
@@ -682,7 +723,7 @@ function resourcesForLearner(
   sectionId: string,
   resources: LearnerCourseBundle["resources"],
   courseSectionIds: string[],
-  courseOfferingIds: string[],
+  courseOfferings: LearnerCourseBundle["offerings"],
   restrictToSection: boolean,
 ): ResourceView[] {
   return resources
@@ -694,7 +735,14 @@ function resourcesForLearner(
         sectionId: resource.sectionId,
         offeringId: resource.offeringId,
         courseSectionIds,
-        courseOfferingIds,
+        courseOfferingIds: courseOfferings.map((offering) => offering.id),
+        legacyCourseMatch: legacyMatchForLearner({
+          sectionId: resource.sectionId,
+          offeringId: resource.offeringId,
+          resourceCourseId: resource.courseId,
+          sectionCourseId: resource.section?.courseId ?? null,
+          courseOfferings,
+        }),
       }),
     )
     .map(toResourceRow);
@@ -716,7 +764,7 @@ function offeringResources(
       sectionId,
       offering.course.resources.filter((resource) => resource.offeringId === null || resource.offeringId === offering.id),
       offering.course.sections.map((row) => row.id),
-      offering.course.offerings.map((row) => row.id),
+      offering.course.offerings,
       true,
     );
     for (const resource of visible) {
@@ -789,7 +837,7 @@ export async function listLearnerSections(actor: Actor, db: Db = prisma) {
           section.id,
           section.course.resources,
           section.course.sections.map((row) => row.id),
-          section.course.offerings.map((row) => row.id),
+          section.course.offerings,
           true,
         )
       : offeringResources(actor, section.centerId, section.id, section.offerings);
@@ -803,7 +851,33 @@ export async function listLearnerSections(actor: Actor, db: Db = prisma) {
   });
 }
 
-export async function readLearnerSection(actor: Actor, sectionId: string, db: Db = prisma) {
+function currentTeacherNames(
+  teachers: {
+    startsOn: Date;
+    endsOn: Date | null;
+    accessClosed: boolean;
+    teacher: { displayName: string | null; active: boolean };
+  }[],
+  now: Date,
+): string[] {
+  const names: string[] = [];
+  for (const row of teachers) {
+    if (!row.teacher.active || !row.teacher.displayName) continue;
+    if (!isCurrentAssignment(row.startsOn, row.endsOn, now, row.accessClosed)) continue;
+    names.push(row.teacher.displayName);
+  }
+  return names;
+}
+
+function nextClassLabel(startsAt: Date | undefined, timeZone: string): string | null {
+  if (!startsAt) return null;
+  const day = localDateOfInstant(startsAt, timeZone);
+  const clock = clockOfInstant(startsAt, timeZone);
+  if (!day || !clock) return null;
+  return `${formatShortDate(day)} at ${clock}`;
+}
+
+export async function readLearnerSection(actor: Actor, sectionId: string, db: Db = prisma, now = new Date()) {
   if (!actor.active || actor.role !== "STUDENT") return null;
   const section = await db.section.findFirst({
     where: {
@@ -815,9 +889,22 @@ export async function readLearnerSection(actor: Actor, sectionId: string, db: Db
       id: true,
       name: true,
       centerId: true,
+      center: { select: { timezone: true } },
       course: { select: learnerCourseSelect(actor) },
       offerings: {
-        select: { id: true, active: true, course: { select: learnerCourseSelect(actor) } },
+        select: {
+          id: true,
+          active: true,
+          course: { select: learnerCourseSelect(actor) },
+          teachers: {
+            select: {
+              startsOn: true,
+              endsOn: true,
+              accessClosed: true,
+              teacher: { select: { displayName: true, active: true } },
+            },
+          },
+        },
         orderBy: { course: { title: "asc" } },
       },
     },
@@ -832,15 +919,39 @@ export async function readLearnerSection(actor: Actor, sectionId: string, db: Db
         section.id,
         section.course.resources,
         section.course.sections.map((row) => row.id),
-        section.course.offerings.map((row) => row.id),
+        section.course.offerings,
         false,
       )
     : offeringResources(actor, section.centerId, section.id, section.offerings);
+
+  const activeIds = subject.activeOfferings.map((offering) => offering.id);
+  const upcoming = activeIds.length === 0
+    ? []
+    : await db.classSession.findMany({
+        where: {
+          sectionId: section.id,
+          offeringId: { in: activeIds },
+          status: { not: "CANCELLED" },
+          startsAt: { gte: now },
+        },
+        orderBy: { startsAt: "asc" },
+        select: { offeringId: true, startsAt: true },
+      });
+  const nextByOffering = new Map<string, Date>();
+  for (const row of upcoming) {
+    if (row.offeringId && !nextByOffering.has(row.offeringId)) nextByOffering.set(row.offeringId, row.startsAt);
+  }
+  const teachersByOffering = new Map(section.offerings.map((offering) => [offering.id, currentTeacherNames(offering.teachers, now)]));
 
   return {
     id: section.id,
     name: section.name,
     ...subject,
+    activeOfferings: subject.activeOfferings.map((offering) => ({
+      ...offering,
+      teacherNames: teachersByOffering.get(offering.id) ?? [],
+      nextClassLabel: nextClassLabel(nextByOffering.get(offering.id), section.center.timezone),
+    })),
     resources,
     downloadableCount: countDownloadableResources(resources),
   };

@@ -5,6 +5,8 @@ import {
   canReadLearner,
   canReadResource,
   canReadSection,
+  legacyMatchForLearner,
+  legacyMatchForTeacher,
   type Actor,
 } from "../auth/permissions";
 import { countDownloadableResources } from "../lms/resources";
@@ -106,7 +108,7 @@ const resourceSelect = {
   sectionId: true,
   offeringId: true,
   courseId: true,
-  section: { select: { name: true } },
+  section: { select: { name: true, courseId: true } },
 } as const;
 
 export async function readLearnerRecord(
@@ -199,7 +201,7 @@ function offeringMaterials(
     id: string;
     course: {
       sections: { id: string }[];
-      offerings: { id: string }[];
+      offerings: { id: string; sectionId: string; active: boolean }[];
       resources: {
         id: string;
         title: string;
@@ -211,7 +213,8 @@ function offeringMaterials(
         bodyText: string | null;
         sectionId: string | null;
         offeringId: string | null;
-        section: { name: string } | null;
+        courseId: string;
+        section: { name: string; courseId: string | null } | null;
       }[];
     };
   }[],
@@ -230,6 +233,19 @@ function offeringMaterials(
           offeringId: resource.offeringId,
           courseSectionIds: offering.course.sections.map((section) => section.id),
           courseOfferingIds: offering.course.offerings.map((item) => item.id),
+          legacyCourseMatch: legacyMatchForLearner({
+            sectionId: resource.sectionId,
+            offeringId: resource.offeringId,
+            resourceCourseId: resource.courseId,
+            sectionCourseId: resource.section?.courseId ?? null,
+            courseOfferings: offering.course.offerings,
+          }),
+          legacyTeacherMatch: legacyMatchForTeacher({
+            sectionId: resource.sectionId,
+            offeringId: resource.offeringId,
+            courseOfferings: offering.course.offerings,
+            assignedOfferingIds: actor.assignedOfferingIds,
+          }),
         }),
       )
       .map(toResourceView);
@@ -268,7 +284,7 @@ export async function readSectionRecord(
           title: true,
           centerId: true,
           sections: { select: { id: true } },
-          offerings: { select: { id: true } },
+          offerings: { select: { id: true, sectionId: true, active: true } },
           resources: {
             where: resourceReadFilter(actor),
             select: resourceSelect,
@@ -284,7 +300,7 @@ export async function readSectionRecord(
             select: {
               title: true,
               sections: { select: { id: true } },
-              offerings: { select: { id: true } },
+              offerings: { select: { id: true, sectionId: true, active: true } },
               resources: {
                 where: resourceReadFilter(actor),
                 select: resourceSelect,
@@ -318,6 +334,19 @@ export async function readSectionRecord(
             offeringId: resource.offeringId,
             courseSectionIds: course.sections.map((section) => section.id),
             courseOfferingIds: course.offerings.map((offering) => offering.id),
+            legacyCourseMatch: legacyMatchForLearner({
+              sectionId: resource.sectionId,
+              offeringId: resource.offeringId,
+              resourceCourseId: resource.courseId,
+              sectionCourseId: resource.section?.courseId ?? null,
+              courseOfferings: course.offerings,
+            }),
+            legacyTeacherMatch: legacyMatchForTeacher({
+              sectionId: resource.sectionId,
+              offeringId: resource.offeringId,
+              courseOfferings: course.offerings,
+              assignedOfferingIds: actor.assignedOfferingIds,
+            }),
           }),
         )
         .map(toResourceView)
@@ -380,7 +409,13 @@ async function loadResource(actor: Actor, resourceId: string, db: Db) {
     },
     select: {
       ...resourceSelect,
-      course: { select: { centerId: true, sections: { select: { id: true } }, offerings: { select: { id: true } } } },
+      course: {
+        select: {
+          centerId: true,
+          sections: { select: { id: true } },
+          offerings: { select: { id: true, sectionId: true, active: true } },
+        },
+      },
     },
   });
   if (!row) return null;
@@ -392,6 +427,19 @@ async function loadResource(actor: Actor, resourceId: string, db: Db) {
       offeringId: row.offeringId,
       courseSectionIds: row.course.sections.map((section) => section.id),
       courseOfferingIds: row.course.offerings.map((offering) => offering.id),
+      legacyCourseMatch: legacyMatchForLearner({
+        sectionId: row.sectionId,
+        offeringId: row.offeringId,
+        resourceCourseId: row.courseId,
+        sectionCourseId: row.section?.courseId ?? null,
+        courseOfferings: row.course.offerings,
+      }),
+      legacyTeacherMatch: legacyMatchForTeacher({
+        sectionId: row.sectionId,
+        offeringId: row.offeringId,
+        courseOfferings: row.course.offerings,
+        assignedOfferingIds: actor.assignedOfferingIds,
+      }),
     })
   ) {
     return null;

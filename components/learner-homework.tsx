@@ -343,7 +343,7 @@ export function LearnerHomework({
             <li key={assignment.id} className="flex flex-col gap-4 border-t-2 border-zinc-950 pt-4">
               <h2 className="text-xl font-semibold">{assignment.title}</h2>
               <p className="text-lg">
-                {assignment.sectionName} · {assignment.courseTitle}
+                {assignment.courseTitle} — {assignment.sectionName}
               </p>
               <p className="text-lg">{assignment.kind === "BOTH" ? "Both" : "Digital"} · Maximum {assignment.maxPoints}</p>
               {assignment.dueAt ? <p className="text-lg">Due {assignment.dueAt.slice(0, 10)}</p> : null}

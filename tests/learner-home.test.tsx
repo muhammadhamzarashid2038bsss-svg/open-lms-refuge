@@ -46,10 +46,7 @@ afterEach(() => {
   container.remove();
 });
 
-function renderHome(
-  today: { ok: true; classes: [] } | { ok: false; message: string } = { ok: true, classes: [] },
-  sections: LearnerSectionSummary[] = [withFiles, withoutFiles],
-) {
+function renderHome(sections: LearnerSectionSummary[] = [withFiles, withoutFiles]) {
   act(() => {
     root.render(
       <LearnerHome
@@ -57,24 +54,23 @@ function renderHome(
         attendanceCount={4}
         gradeCount={1}
         sections={sections}
-        today={today}
       />,
     );
   });
 }
 
 describe("learner home", () => {
-  it("keeps a today target when the center clock cannot be read", () => {
-    renderHome({ ok: false, message: "The center clock setting needs a fix before today's classes can be shown." });
-    const today = container.querySelector("#today");
-    expect(today?.textContent).toContain("Today's classes");
-    expect(today?.textContent).toContain("The center clock setting needs a fix");
+  it("does not repeat a separate today list beside the weekly timetable", () => {
+    renderHome();
+    expect(container.textContent).not.toContain("Today's classes");
+    expect(container.querySelector("#today")).toBeNull();
     expect(container.querySelector("#sections")).toBeTruthy();
   });
 
-  it("keeps a today target when there is no class", () => {
-    renderHome();
-    expect(container.querySelector("#today")?.textContent).toContain("No class today.");
+  it("explains an empty enrolment without inventing a subject", () => {
+    renderHome([]);
+    expect(container.textContent).toContain("You are not enrolled in a group right now.");
+    expect(container.textContent).not.toContain("Today's classes");
   });
 
   it("shows a file count on a section that has files, and a clear empty line otherwise", () => {

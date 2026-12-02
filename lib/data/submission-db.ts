@@ -11,6 +11,9 @@ export type AssignmentForUpload = {
   kind: "PAPER" | "DIGITAL" | "IN_CLASS_EXAM" | "BOTH";
   sectionId: string;
   centerId: string;
+  offeringId: string | null;
+  offeringActive: boolean;
+  offeringSectionId: string | null;
 };
 
 export type SubmissionRecord = {
@@ -130,10 +133,25 @@ export function prismaSubmissionDb(db: typeof prisma = prisma): SubmissionDb {
     async assignment(id) {
       const row = await db.assignment.findUnique({
         where: { id },
-        select: { id: true, kind: true, sectionId: true, section: { select: { centerId: true } } },
+        select: {
+          id: true,
+          kind: true,
+          sectionId: true,
+          offeringId: true,
+          offering: { select: { active: true, sectionId: true } },
+          section: { select: { centerId: true } },
+        },
       });
       if (!row) return null;
-      return { id: row.id, kind: row.kind, sectionId: row.sectionId, centerId: row.section.centerId };
+      return {
+        id: row.id,
+        kind: row.kind,
+        sectionId: row.sectionId,
+        centerId: row.section.centerId,
+        offeringId: row.offeringId,
+        offeringActive: row.offering?.active ?? false,
+        offeringSectionId: row.offering?.sectionId ?? null,
+      };
     },
     async learner(id) {
       return db.learnerProfile.findUnique({ where: { id }, select: { id: true, userId: true, centerId: true } });

@@ -24,16 +24,18 @@ function pointsText(value: Prisma.Decimal | string | number): string {
   return new Prisma.Decimal(value).toFixed(2);
 }
 
-export async function listLearnerHomework(actor: Actor): Promise<LearnerHomeworkItem[] | null> {
+export async function listLearnerHomework(actor: Actor, offeringId?: string): Promise<LearnerHomeworkItem[] | null> {
   if (!actor.active || actor.role !== "STUDENT" || !actor.learnerId) return null;
+  if (offeringId && !actor.enrolledOfferingIds.includes(offeringId)) return [];
   const rows = await prisma.assignment.findMany({
     where: {
       kind: { in: ["DIGITAL", "BOTH"] },
       // Homework follows the subject's offering. Sharing a learner group does
-      // not open another group's work. A group with no legacy course still
+      // not open another subject's work. A group with no legacy course still
       // shows the work of the offerings the learner attends. A row with no
       // offering stays hidden, because there is no subject to name.
-      offeringId: { in: actor.enrolledOfferingIds },
+      offeringId: offeringId ? offeringId : { in: actor.enrolledOfferingIds },
+      offering: { is: { active: true } },
       section: {
         centerId: actor.centerId,
         enrollments: { some: { learnerId: actor.learnerId, status: "ACTIVE" } },
@@ -46,7 +48,7 @@ export async function listLearnerHomework(actor: Actor): Promise<LearnerHomework
       kind: true,
       dueAt: true,
       maxPoints: true,
-      offering: { select: { course: { select: { title: true } } } },
+      offering: { select: { sectionId: true, course: { select: { title: true } } } },
       section: { select: { id: true, name: true } },
       submissions: {
         where: { learnerId: actor.learnerId },
@@ -58,6 +60,7 @@ export async function listLearnerHomework(actor: Actor): Promise<LearnerHomework
   });
   return rows.flatMap((row) => {
     if (row.kind !== "DIGITAL" && row.kind !== "BOTH") return [];
+    if (!row.offering || row.offering.sectionId !== row.section.id) return [];
     const latest = row.submissions[0];
     return [
       {

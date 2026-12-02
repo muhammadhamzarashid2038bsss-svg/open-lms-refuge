@@ -63,7 +63,6 @@ describe("role navigation", () => {
   it("shows the learner destinations", () => {
     expect(navigationFor("STUDENT").items.map((item) => [item.label, item.href])).toEqual([
       ["Home", "/student"],
-      ["Today's classes", "/student#today"],
       ["My sections", "/student#sections"],
       ["Homework", "/student/homework"],
       ["This phone", "/student#this-phone"],
@@ -139,7 +138,8 @@ describe("role navigation", () => {
     expect(currentDestinationId("TEACHER", "/sections/section-1/sessions/session-1/attendance", "")).toBe("attendance");
     expect(currentDestinationId("TEACHER", "/teacher/records", "")).toBe("records");
     expect(currentDestinationId("STUDENT", "/student/homework", "")).toBe("homework");
-    expect(currentDestinationId("STUDENT", "/student", "#today")).toBe("today");
+    expect(currentDestinationId("STUDENT", "/student", "#today")).toBe("home");
+    expect(currentDestinationId("STUDENT", "/student/offerings/offering-1", "")).toBe("sections");
     expect(currentDestinationId("CENTER_DIRECTOR", "/director/check-ins", "")).toBe("check-ins");
     expect(currentDestinationId("CENTER_DIRECTOR", "/handoff/report-1", "")).toBe("handoff");
     expect(currentDestinationId("ADMIN", "/export", "")).toBe("export");
@@ -155,7 +155,7 @@ describe("role navigation", () => {
     expect(currentDestinationId("TEACHER", "/teacher", "#attendance")).toBe("home");
     expect(currentDestinationId("TEACHER", "/teacher/records", "#sections")).toBe("records");
     expect(currentDestinationId("TEACHER", "/teacher/sections/section-1/gradebook", "#sections")).toBe("gradebook");
-    expect(currentDestinationId("STUDENT", "/student", "#today")).toBe("today");
+    expect(currentDestinationId("STUDENT", "/student", "#today")).toBe("home");
     expect(currentDestinationId("STUDENT", "/student", "#sections")).toBe("sections");
     expect(currentDestinationId("STUDENT", "/student", "#this-phone")).toBe("phone");
     expect(currentDestinationId("STUDENT", "/student/homework", "#today")).toBe("homework");

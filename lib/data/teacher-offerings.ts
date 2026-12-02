@@ -71,6 +71,8 @@ export async function readAssignedOffering(actor: Actor, offeringId: string): Pr
       OR: [
         { offeringId: null, sectionId: null },
         { offeringId: row.id },
+        // An older file for this group and this course, with no offering stored.
+        { offeringId: null, sectionId: row.sectionId },
       ],
     },
     orderBy: { title: "asc" },
@@ -107,7 +109,11 @@ export async function readAssignedOffering(actor: Actor, offeringId: string): Pr
       sectionId: material.sectionId,
       offeringId: material.offeringId,
       courseSectionIds: [],
-      courseOfferingIds: material.offeringId ? undefined : [row.id],
+      courseOfferingIds: material.sectionId ? undefined : [row.id],
+      legacyTeacherMatch:
+        material.sectionId && !material.offeringId
+          ? material.sectionId === row.sectionId && row.active && actor.assignedOfferingIds.includes(row.id)
+          : undefined,
     });
     return allowed ? [view] : [];
   });

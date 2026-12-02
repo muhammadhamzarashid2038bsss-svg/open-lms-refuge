@@ -83,7 +83,8 @@ export function WeekBoard({
   previousHref: string;
   nextHref: string;
   nowIso?: string;
-  /// Scroll target for Today's classes. The sidebar item is unchanged.
+  /// Optional jump to a schedule section on the same page. The learner home
+  /// uses this week board itself, so it does not pass a second today link.
   todayHref?: string;
   roleTone?: Tone;
 }) {

@@ -19,7 +19,6 @@ export type RoleNavigation = {
 
 const LEARNER: NavDestination[] = [
   { id: "home", label: "Home", href: "/student", placement: "always" },
-  { id: "today", label: "Today's classes", href: "/student#today", placement: "always" },
   { id: "sections", label: "My sections", href: "/student#sections", placement: "always" },
   { id: "homework", label: "Homework", href: "/student/homework", placement: "always" },
   { id: "phone", label: "This phone", href: "/student#this-phone", placement: "always" },
@@ -178,8 +177,8 @@ function isAttendance(path: string): boolean {
 
 function currentLearner(path: string, hash: string): string {
   if (path === "/student/homework") return "homework";
+  if (path.startsWith("/student/offerings/")) return "sections";
   if (path.startsWith("/student/sections/") || isTimetable(path)) return "sections";
-  if (path === "/student" && hash === "#today") return "today";
   if (path === "/student" && hash === "#sections") return "sections";
   if (path === "/student" && hash === "#this-phone") return "phone";
   if (path === "/student") return "home";

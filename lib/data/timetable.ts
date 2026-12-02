@@ -1,6 +1,6 @@
 import { Prisma, type DeliveryMode, type SessionStatus } from "../../generated/prisma/client";
 import { prisma } from "../db";
-import { canManageResource, canReadResource, canReadSection, type Actor } from "../auth/permissions";
+import { canManageResource, canReadResource, canReadSection, legacySectionCourseMatch, type Actor } from "../auth/permissions";
 import { authorizeOffering, OFFERING_INACTIVE, offeringForStoredRow, resolveSectionOffering, resourceReadFilter, storedOfferingFilter } from "../auth/offering-access";
 import type { WeekBoardSession } from "../lms/week-board";
 import {
@@ -146,6 +146,8 @@ type ResourceRow = {
   externalUrl: string | null;
   storageKey: string | null;
   sectionId: string | null;
+  offeringId: string | null;
+  courseId: string;
 };
 
 function materialHrefFor(
@@ -190,6 +192,9 @@ function toSessionView(input: {
   courseId: string;
   centerId: string;
   courseSectionIds: string[];
+  sectionCourseId: string | null;
+  activeOfferingCourseIds: string[];
+  sectionOfferings?: { id: string; courseId: string; active: boolean }[];
   actor: Actor;
 }): TimetableSessionView | null {
   const weekday = weekdayOfInstant(input.row.startsAt, input.timeZone);
@@ -204,10 +209,35 @@ function toSessionView(input: {
   let materialLabelText: string | null = null;
   const resource = input.row.linkedResource;
   if (!cancelled && resource) {
+    // Learners keep the offering and the old section-file match. A teacher link
+    // uses the same three file kinds: course-wide, this offering, or this group.
+    const legacyCourseMatch = input.viewerIsLearner && resource.sectionId && !resource.offeringId
+      ? legacySectionCourseMatch({
+          resourceCourseId: resource.courseId,
+          sectionCourseId: input.sectionCourseId,
+          matchingActiveOfferingCount: input.activeOfferingCourseIds.filter((courseId) => courseId === resource.courseId).length,
+        })
+      : undefined;
+    const offeringsHere = input.sectionOfferings ?? [];
+    const teacherCourseOfferingIds = input.actor.role === "TEACHER" && !resource.sectionId && !resource.offeringId
+      ? offeringsHere.filter((offering) => offering.active && offering.courseId === resource.courseId).map((offering) => offering.id)
+      : undefined;
     const allowed = canReadResource(input.actor, {
       id: resource.id,
       centerId: input.centerId,
       sectionId: resource.sectionId,
+      ...(input.viewerIsLearner ? { offeringId: resource.offeringId, legacyCourseMatch } : {}),
+      ...(input.actor.role === "TEACHER"
+        ? {
+            offeringId: resource.offeringId,
+            legacyTeacherMatch: resource.sectionId && !resource.offeringId
+              ? offeringsHere.some(
+                  (offering) => offering.active && offering.courseId === resource.courseId && input.actor.assignedOfferingIds.includes(offering.id),
+                )
+              : undefined,
+            ...(teacherCourseOfferingIds ? { courseOfferingIds: teacherCourseOfferingIds } : {}),
+          }
+        : {}),
       courseSectionIds: input.courseSectionIds,
     });
     if (allowed) {
@@ -384,6 +414,8 @@ export async function readWeeklyTimetable(
           externalUrl: true,
           storageKey: true,
           sectionId: true,
+          offeringId: true,
+          courseId: true,
         },
       },
       attendanceRecords: { select: { id: true }, take: 1 },
@@ -402,6 +434,13 @@ export async function readWeeklyTimetable(
       courseId: section.courseId ?? "",
       centerId: section.centerId,
       courseSectionIds,
+      sectionCourseId: section.courseId,
+      activeOfferingCourseIds: section.offerings.filter((offering) => offering.active).map((offering) => offering.courseId),
+      sectionOfferings: section.offerings.map((offering) => ({
+        id: offering.id,
+        courseId: offering.courseId,
+        active: offering.active,
+      })),
       actor,
     });
     return view ? [view] : [];
@@ -411,8 +450,17 @@ export async function readWeeklyTimetable(
   const resources = canManage && linkCourseId
     ? await db.resource.findMany({
         where: {
-          courseId: linkCourseId,
-          ...resourceReadFilter(actor),
+          AND: [
+            { courseId: linkCourseId },
+            resourceReadFilter(actor),
+            {
+              OR: [
+                { offeringId: null, sectionId: null },
+                ...(focus ? [{ offeringId: focus.id }] : []),
+                { offeringId: null, sectionId: section.id },
+              ],
+            },
+          ],
         },
         select: { id: true, title: true, resourceType: true },
         orderBy: { title: "asc" },
@@ -598,6 +646,59 @@ export async function deleteTimetableSession(
   return { ok: true };
 }
 
+/// A class saved before a subject was linked has no offering id. It can be
+/// shown only when that group now has exactly one offering, so the label is
+/// that subject. Two offerings means the class is left off the learner's
+/// week rather than assigned to the wrong subject.
+async function singleOfferingBySection(
+  actor: Actor,
+  db: Db,
+): Promise<Map<string, { courseId: string; courseTitle: string }>> {
+  const single = new Map<string, { courseId: string; courseTitle: string }>();
+  if (actor.role !== "STUDENT" || actor.enrolledSectionIds.length === 0) return single;
+  const rows = await db.courseOffering.findMany({
+    where: { sectionId: { in: actor.enrolledSectionIds } },
+    select: {
+      id: true,
+      sectionId: true,
+      active: true,
+      courseId: true,
+      course: { select: { title: true, centerId: true } },
+      section: { select: { centerId: true } },
+    },
+  });
+  const grouped = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const list = grouped.get(row.sectionId) ?? [];
+    list.push(row);
+    grouped.set(row.sectionId, list);
+  }
+  for (const [sectionId, list] of grouped) {
+    const only = list.length === 1 ? list[0] : null;
+    if (!only || !only.active || !actor.enrolledOfferingIds.includes(only.id)) continue;
+    if (only.course.centerId !== only.section.centerId || only.section.centerId !== actor.centerId) continue;
+    single.set(sectionId, { courseId: only.courseId, courseTitle: only.course.title });
+  }
+  return single;
+}
+
+function learnerSessionWhere(
+  actor: Actor,
+  singleSections: string[],
+  bounds: { start: Date; end: Date },
+): Prisma.ClassSessionWhereInput {
+  return {
+    sectionId: { in: actor.enrolledSectionIds },
+    status: { not: "CANCELLED" },
+    startsAt: { gte: bounds.start, lt: bounds.end },
+    section: { centerId: actor.centerId },
+    OR: [
+      { offeringId: { in: actor.enrolledOfferingIds } },
+      ...(singleSections.length > 0 ? [{ offeringId: null, sectionId: { in: singleSections } }] : []),
+    ],
+  };
+}
+
 export async function listTodayClasses(actor: Actor, now = new Date(), db: Db = prisma): Promise<TodayResult> {
   if (!actor.active || actor.role !== "STUDENT" || !actor.learnerId || actor.enrolledSectionIds.length === 0) {
     return { ok: true, classes: [] };
@@ -612,14 +713,9 @@ export async function listTodayClasses(actor: Actor, now = new Date(), db: Db = 
   const bounds = dayBounds(today, center.timezone);
   if (!bounds) return { ok: false, message: "The center clock setting needs a fix before today's classes can be shown." };
 
+  const single = await singleOfferingBySection(actor, db);
   const rows = await db.classSession.findMany({
-    where: {
-      sectionId: { in: actor.enrolledSectionIds },
-      ...storedOfferingFilter(actor),
-      status: { not: "CANCELLED" },
-      startsAt: { gte: bounds.start, lt: bounds.end },
-      section: { centerId: actor.centerId },
-    },
+    where: learnerSessionWhere(actor, [...single.keys()], bounds),
     select: {
       id: true,
       title: true,
@@ -637,6 +733,8 @@ export async function listTodayClasses(actor: Actor, now = new Date(), db: Db = 
           externalUrl: true,
           storageKey: true,
           sectionId: true,
+          offeringId: true,
+          courseId: true,
         },
       },
       attendanceRecords: { select: { id: true }, take: 1 },
@@ -649,6 +747,7 @@ export async function listTodayClasses(actor: Actor, now = new Date(), db: Db = 
           courseId: true,
           centerId: true,
           course: { select: { title: true, sections: { select: { id: true } } } },
+          offerings: { where: { active: true }, select: { courseId: true } },
         },
       },
     },
@@ -666,6 +765,8 @@ export async function listTodayClasses(actor: Actor, now = new Date(), db: Db = 
       courseId: row.section.courseId ?? "",
       centerId: row.section.centerId,
       courseSectionIds: row.section.course?.sections.map((section) => section.id) ?? [],
+      sectionCourseId: row.section.courseId,
+      activeOfferingCourseIds: row.section.offerings.map((offering) => offering.courseId),
       actor,
     });
     if (!view) continue;
@@ -677,7 +778,7 @@ export async function listTodayClasses(actor: Actor, now = new Date(), db: Db = 
       title: view.title,
       startTime,
       endTime,
-      courseTitle: row.offering?.course.title ?? row.section.course?.title ?? "No subject linked",
+      courseTitle: row.offering?.course.title ?? single.get(row.section.id)?.courseTitle ?? "No subject linked",
       sectionName: row.section.name,
       sectionId: row.section.id,
       deliveryMode: view.deliveryMode,
@@ -736,14 +837,9 @@ export async function listLearnerWeek(
     return { ok: true, timeZone: center.timezone, weekOf: week, previousWeek, nextWeek, sessions: [] };
   }
 
+  const single = await singleOfferingBySection(actor, db);
   const rows = await db.classSession.findMany({
-    where: {
-      sectionId: { in: actor.enrolledSectionIds },
-      ...storedOfferingFilter(actor),
-      status: { not: "CANCELLED" },
-      startsAt: { gte: bounds.start, lt: bounds.end },
-      section: { centerId: actor.centerId },
-    },
+    where: learnerSessionWhere(actor, [...single.keys()], bounds),
     select: {
       id: true,
       startsAt: true,
@@ -755,13 +851,16 @@ export async function listLearnerWeek(
 
   const sessions: WeekBoardSession[] = [];
   for (const row of rows) {
+    const courseId = row.offering?.course.id ?? single.get(row.section.id)?.courseId;
+    const courseName = row.offering?.course.title ?? single.get(row.section.id)?.courseTitle;
+    if (!courseId || !courseName) continue;
     const startTime = clockOfInstant(row.startsAt, center.timezone);
     const weekday = weekdayOfInstant(row.startsAt, center.timezone);
     if (!startTime || !weekday) continue;
     sessions.push({
       id: row.id,
-      courseKey: row.offering?.course.id ?? row.section.id,
-      courseName: row.offering?.course.title ?? "No subject linked",
+      courseKey: courseId,
+      courseName,
       startTime,
       weekday,
       detail: row.section.name,

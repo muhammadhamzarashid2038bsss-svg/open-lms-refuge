@@ -66,6 +66,8 @@ const morningFile: ResourceScope = {
   centerId: centerA,
   sectionId: "morning",
   courseSectionIds: ["morning", "afternoon"],
+  // The caller has already checked that this file's course matches the group.
+  legacyCourseMatch: true,
 };
 
 describe("role permission matrix", () => {
@@ -95,6 +97,7 @@ describe("role permission matrix", () => {
     expect(canReadSection(student, afternoon)).toBe(false);
     expect(canReadResource(student, morningFile)).toBe(true);
     expect(canReadResource(student, { ...morningFile, sectionId: "afternoon", id: "web" })).toBe(false);
+    expect(canReadResource(student, { ...morningFile, legacyCourseMatch: undefined, courseOfferingIds: ["offering-1"] })).toBe(false);
     expect(canReadResource(student, courseWide)).toBe(true);
     expect(canReadContact(student, learner)).toBe(false);
     expect(canListAccounts(student, centerA)).toBe(false);
@@ -105,8 +108,9 @@ describe("role permission matrix", () => {
     expect(canReadLearner(afternoonTeacher, learner)).toBe(false);
     expect(canReadSection(morningTeacher, morning)).toBe(true);
     expect(canReadSection(morningTeacher, afternoon)).toBe(false);
-    expect(canReadResource(morningTeacher, morningFile)).toBe(true);
-    expect(canReadResource(afternoonTeacher, morningFile)).toBe(false);
+    expect(canReadResource(morningTeacher, { ...morningFile, legacyTeacherMatch: true })).toBe(true);
+    expect(canReadResource(morningTeacher, { ...morningFile, courseOfferingIds: ["other-offering"] })).toBe(false);
+    expect(canReadResource(afternoonTeacher, { ...morningFile, legacyTeacherMatch: true })).toBe(false);
     expect(canReadResource(morningTeacher, courseWide)).toBe(true);
     expect(canResetPin(morningTeacher, learner)).toBe(true);
     expect(canResetPin(afternoonTeacher, learner)).toBe(false);

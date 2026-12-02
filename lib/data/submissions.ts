@@ -102,6 +102,16 @@ function failureStatus(code: FailureCode): number {
   return 409;
 }
 
+function learnerOfferingOpen(
+  actor: Actor,
+  facts: { sectionId: string; offeringId: string | null; offeringActive: boolean; offeringSectionId: string | null },
+): boolean {
+  if (!facts.offeringId || !facts.offeringActive) return false;
+  if (facts.offeringSectionId !== facts.sectionId) return false;
+  if (!actor.enrolledSectionIds.includes(facts.sectionId)) return false;
+  return actor.enrolledOfferingIds.includes(facts.offeringId);
+}
+
 async function learnerOwns(actor: Actor, db: SubmissionDb, learnerId: string): Promise<boolean> {
   if (!actor.active || actor.role !== "STUDENT" || actor.learnerId !== learnerId) return false;
   const learner = await db.learner(learnerId);
@@ -166,6 +176,7 @@ async function continueExisting(deps: SubmissionDeps, actor: Actor, row: Submiss
     });
   }
   if (row.uploadState === "STORED") return storedAck(row);
+  if (!learnerOfferingOpen(actor, row)) return HIDDEN;
   return issuePut(deps, row);
 }
 
@@ -190,6 +201,7 @@ export async function initiateSubmission(
     return fail(400, "PAPER_NOT_ALLOWED", "This assignment does not take a file.");
   }
   if (!(await deps.db.activeEnrollment(claim.learnerId, assignment.sectionId))) return HIDDEN;
+  if (!learnerOfferingOpen(actor, assignment)) return HIDDEN;
 
   const device = await deps.registerDevice(actor, claim.deviceId, deps.now);
   if (!device.ok) return { status: device.status, body: { error: device.error, acknowledged: false } };
@@ -267,6 +279,7 @@ export async function finalizeSubmission(actor: Actor | null, submissionId: stri
   if (!(await learnerOwns(actor, deps.db, row.learnerId)) || row.submittedById !== actor.id) return HIDDEN;
   if (!(await deps.db.activeEnrollment(row.learnerId, row.sectionId))) return HIDDEN;
   if (row.uploadState === "STORED") return storedAck(row);
+  if (!learnerOfferingOpen(actor, row)) return HIDDEN;
   if (!deps.storage) return rejectObject(deps, row, "STORAGE_UNAVAILABLE", "File storage is not available right now.", false);
 
   let head;

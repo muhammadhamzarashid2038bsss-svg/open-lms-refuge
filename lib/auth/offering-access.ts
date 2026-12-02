@@ -155,22 +155,36 @@ export async function authorizeOffering(
   return { ok: false, message: NOT_ASSIGNED };
 }
 
-/// Course-wide materials stay on the course. Restricted materials name one offering.
+/// Course-wide materials have no section and no offering. An offering id limits
+/// a file to that subject. A section id with no offering is an older group file
+/// and stays with that group. The course-match check then runs in canReadResource.
 export function resourceReadFilter(actor: Actor): Prisma.ResourceWhereInput {
   if (actor.role === "CENTER_DIRECTOR") return {};
   if (actor.role === "TEACHER") {
     return {
       OR: [
-        { offeringId: null, course: { offerings: { some: { id: { in: actor.assignedOfferingIds } } } } },
+        {
+          offeringId: null,
+          sectionId: null,
+          course: { offerings: { some: { id: { in: actor.assignedOfferingIds }, active: true } } },
+        },
         { offeringId: { in: actor.assignedOfferingIds } },
+        // An older group file stays with the groups this teacher is assigned to.
+        // The course match is checked again in canReadResource.
+        { offeringId: null, sectionId: { in: actor.assignedSectionIds } },
       ],
     };
   }
   if (actor.role === "STUDENT") {
     return {
       OR: [
-        { offeringId: null, course: { offerings: { some: { id: { in: actor.enrolledOfferingIds } } } } },
+        {
+          offeringId: null,
+          sectionId: null,
+          course: { offerings: { some: { id: { in: actor.enrolledOfferingIds }, active: true } } },
+        },
         { offeringId: { in: actor.enrolledOfferingIds } },
+        { offeringId: null, sectionId: { in: actor.enrolledSectionIds } },
       ],
     };
   }

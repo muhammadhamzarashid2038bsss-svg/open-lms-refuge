@@ -43,12 +43,68 @@ export type ResourceScope = {
   centerId: string;
   sectionId: string | null;
   courseSectionIds: string[];
-  /// Set when the material belongs to one offering. Empty means the whole course.
+  /// Set when the material belongs to one offering.
   offeringId?: string | null;
-  /// Offerings of the resource's course. When present, a course-wide file is
-  /// visible only to people assigned to one of those offerings.
+  /// Offerings of the resource's course. Used for a course-wide file, which has
+  /// neither a section nor an offering. It must not open a section-only file.
   courseOfferingIds?: string[];
+  /// A file with a section and no offering. True only when that section's stored
+  /// course is this file's course, or the section has exactly one active offering
+  /// of this file's course. Missing or false keeps the file closed for a learner.
+  legacyCourseMatch?: boolean;
+  /// The same old group file, for a teacher. True only when that teacher is
+  /// assigned to the active offering of this file's course on this exact group.
+  /// Missing or false keeps the file closed.
+  legacyTeacherMatch?: boolean;
 };
+
+/// A section-only file left over from before offerings. The section's own course
+/// is a match. Otherwise exactly one active offering of this file's course on
+/// that section is a match. Zero or several means we do not guess.
+export function legacySectionCourseMatch(input: {
+  resourceCourseId: string;
+  sectionCourseId: string | null;
+  matchingActiveOfferingCount: number;
+}): boolean {
+  if (input.sectionCourseId !== null && input.sectionCourseId === input.resourceCourseId) return true;
+  return input.matchingActiveOfferingCount === 1;
+}
+
+/// courseOfferings must belong to this file's course. A learner only reaches
+/// this when the file names a section and no offering.
+export function legacyMatchForLearner(input: {
+  sectionId: string | null;
+  offeringId: string | null;
+  resourceCourseId: string;
+  sectionCourseId: string | null;
+  courseOfferings: { sectionId: string; active: boolean }[];
+}): boolean | undefined {
+  if (input.offeringId || !input.sectionId) return undefined;
+  const matchingActiveOfferingCount = input.courseOfferings.filter(
+    (offering) => offering.active && offering.sectionId === input.sectionId,
+  ).length;
+  return legacySectionCourseMatch({
+    resourceCourseId: input.resourceCourseId,
+    sectionCourseId: input.sectionCourseId,
+    matchingActiveOfferingCount,
+  });
+}
+
+/// courseOfferings must belong to this file's course. A teacher reaches this
+/// only for a file that names a group and no offering. The assigned offering
+/// must be that course on that same group, and it must still be active.
+export function legacyMatchForTeacher(input: {
+  sectionId: string | null;
+  offeringId: string | null;
+  courseOfferings: { id: string; sectionId: string; active: boolean }[];
+  assignedOfferingIds: string[];
+}): boolean | undefined {
+  if (input.offeringId || !input.sectionId) return undefined;
+  return input.courseOfferings.some(
+    (offering) =>
+      offering.active && offering.sectionId === input.sectionId && input.assignedOfferingIds.includes(offering.id),
+  );
+}
 
 export type AccountScope = {
   id: string;
@@ -134,7 +190,21 @@ export function canReadResource(actor: Actor, resource: ResourceScope): boolean 
     if (actor.role === "TEACHER") return actor.assignedOfferingIds.includes(resource.offeringId);
     return false;
   }
-  if (resource.courseOfferingIds) {
+  // A section-only file is not course-wide. Another group studying the same
+  // course must not receive it, and a missing course match stays closed.
+  if (actor.role === "STUDENT" && resource.sectionId) {
+    if (!learnerHasSection(actor, resource.sectionId)) return false;
+    return resource.legacyCourseMatch === true;
+  }
+  // A teacher of the same course in another group does not receive the file.
+  // The assignment has to be the active offering of this course on this group.
+  if (actor.role === "TEACHER" && resource.sectionId) {
+    if (!teacherHasSection(actor, resource.sectionId)) return false;
+    return resource.legacyTeacherMatch === true;
+  }
+  // Course-wide files have no group. A person assigned to one active offering
+  // of that course can read them. This list must not open a group file.
+  if (!resource.sectionId && resource.courseOfferingIds) {
     if (actor.role === "STUDENT") return sharesOffering(actor.enrolledOfferingIds, resource.courseOfferingIds);
     if (actor.role === "TEACHER") return sharesOffering(actor.assignedOfferingIds, resource.courseOfferingIds);
     return false;
