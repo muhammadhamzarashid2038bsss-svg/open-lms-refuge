@@ -13,6 +13,14 @@ import { CenterClock } from "./center-clock";
 import { navOwnsPath, shellNavigation, type ShellNavItem } from "./nav-config";
 import { ROLE_TONE, toneClasses, cx } from "./tones";
 
+// Same 700 shades as the dashboard action buttons, so a submit matches the role.
+const roleAccentClass: Record<RoleName, string> = {
+  STUDENT: "[--role-accent:var(--color-sky-700)]",
+  TEACHER: "[--role-accent:var(--color-violet-700)]",
+  CENTER_DIRECTOR: "[--role-accent:var(--color-orange-700)]",
+  ADMIN: "[--role-accent:var(--color-teal-700)]",
+};
+
 function itemHash(href: string): string {
   const mark = href.split("#")[1];
   return mark ? `#${mark}` : "";
@@ -44,8 +52,11 @@ function ShellNav({
     }
   };
   return (
-    <nav aria-label="Main">
-      <ul className="flex flex-col gap-1">
+    <nav
+      aria-label="Main"
+      className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:[scrollbar-color:var(--color-slate-300)_transparent] lg:[scrollbar-width:thin]"
+    >
+      <ul className="flex flex-col gap-1 lg:gap-0.5">
         {items.map((item) => {
           const active = item.id === current;
           const Icon = item.icon;
@@ -56,7 +67,7 @@ function ShellNav({
                 aria-current={active ? "page" : undefined}
                 onClick={() => follow(item)}
                 className={cx(
-                  "flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-4 py-2.5 text-base font-medium leading-normal text-balance",
+                  "flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-4 py-2.5 text-base font-medium leading-normal text-balance lg:min-h-10 lg:px-3 lg:py-1.5",
                   active ? cx(tone.fill, tone.ink) : "text-ink hover:bg-ink/5",
                 )}
               >
@@ -145,12 +156,14 @@ export function AppShell({
   );
 
   return (
-    <div className="app-foundation min-h-dvh text-base leading-normal">
+    <div className={cx("app-foundation min-h-dvh text-base leading-normal", roleAccentClass[role])}>
       <div className="lg:grid lg:min-h-dvh lg:grid-cols-[16rem_minmax(0,1fr)]">
-        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-3 lg:overflow-y-auto lg:border-r lg:border-slate-200 lg:bg-page lg:px-3 lg:py-4">
-          <p className="min-w-0 break-words px-3 text-base font-semibold text-balance text-ink">{productName}</p>
+        {/* The column is the viewport height and does not scroll. Only the
+            link list scrolls, so the clock stays pinned on a short laptop. */}
+        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden lg:border-r lg:border-slate-200 lg:bg-page lg:px-3 lg:py-4">
+          <p className="min-w-0 shrink-0 break-words px-3 pb-3 text-base font-semibold text-balance text-ink">{productName}</p>
           <ShellNav role={role} pathname={pathname} hash={hash} onNavigate={close} />
-          <div className="mt-auto flex justify-center px-3 pt-3">
+          <div className="flex shrink-0 justify-center border-t border-slate-200 px-3 pt-3">
             <CenterClock timeZone={timeZone} role={role} variant="sidebar" />
           </div>
         </aside>

@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { createAssignmentAction, type FormState } from "@/app/actions/assignments";
 import { CREATABLE_ASSIGNMENT_KINDS, assignmentKindLabel, assignmentKindNote } from "@/lib/lms/gradebook";
 import { Alert } from "@/src/components/ui/alert";
+import { FormActions, FormCard, FormFields } from "@/src/components/ui/card";
 import { buttonClass, inputClass, labelClass } from "./ui";
 
 const initial: FormState = {};
@@ -11,9 +12,10 @@ const initial: FormState = {};
 export function CreateAssignmentForm({ sectionId }: { sectionId: string }) {
   const [state, action, pending] = useActionState(createAssignmentAction, initial);
   return (
-    <form action={action} className="flex flex-col gap-4 rounded-lg border-2 border-zinc-950 p-4">
+    <FormCard action={action}>
       <h2 className="text-xl font-semibold">New assignment</h2>
       <input type="hidden" name="sectionId" value={sectionId} />
+      <FormFields>
       <label className={labelClass}>
         Name
         <input className={inputClass} name="title" required minLength={2} maxLength={80} />
@@ -28,6 +30,11 @@ export function CreateAssignmentForm({ sectionId }: { sectionId: string }) {
           ))}
         </select>
       </label>
+      <label className={labelClass}>
+        Maximum mark
+        <input className={inputClass} name="maxPoints" inputMode="decimal" required placeholder="20" />
+      </label>
+      </FormFields>
       <ul className="flex flex-col gap-1 text-base leading-6 text-zinc-700">
         {CREATABLE_ASSIGNMENT_KINDS.map((kind) => (
           <li key={kind}>
@@ -36,14 +43,12 @@ export function CreateAssignmentForm({ sectionId }: { sectionId: string }) {
           </li>
         ))}
       </ul>
-      <label className={labelClass}>
-        Maximum mark
-        <input className={inputClass} name="maxPoints" inputMode="decimal" required placeholder="20" />
-      </label>
       {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
-      <button className={buttonClass} type="submit" disabled={pending}>
-        {pending ? "Saving…" : "Add assignment"}
-      </button>
-    </form>
+      <FormActions>
+        <button className={buttonClass} type="submit" disabled={pending}>
+          {pending ? "Saving…" : "Add assignment"}
+        </button>
+      </FormActions>
+    </FormCard>
   );
 }

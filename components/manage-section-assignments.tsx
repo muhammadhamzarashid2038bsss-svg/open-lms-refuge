@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { assignUnstaffedSectionAction, reassignSectionAction } from "@/app/actions/handoff";
 import type { ManagedSection } from "@/lib/lms/section-management";
 import { sectionAssignmentLabel } from "@/lib/lms/teacher-label";
+import { Card } from "@/src/components/ui/card";
 import { ConfirmDialog } from "@/src/components/ui/confirm-dialog";
 import { buttonClass, labelClass } from "./ui";
 
@@ -33,7 +34,7 @@ export function ManageSectionAssignments({
   }
 
   return (
-    <section className="flex flex-col gap-3">
+    <Card>
       <h2 className="text-xl font-semibold">Manage section assignments</h2>
       <p className="text-lg leading-7">
         Choose a section. If it has no teacher, assigning someone starts today and does not create a handoff report.
@@ -101,7 +102,7 @@ export function ManageSectionAssignments({
           )}
         </>
       ) : null}
-    </section>
+    </Card>
   );
 }
 

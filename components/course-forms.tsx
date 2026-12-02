@@ -15,6 +15,7 @@ import { MP3_MIME, MP3_MAX_BYTES, PDF_MIME, PDF_MAX_BYTES, sniffCourseMime } fro
 import { Alert } from "@/src/components/ui/alert";
 import { ConfirmDialog } from "@/src/components/ui/confirm-dialog";
 import { FormField } from "@/src/components/ui/form-field";
+import { FormActions, FormCard, FormFields } from "@/src/components/ui/card";
 import { buttonClass, inputClass, labelClass, secondaryButtonClass } from "./ui";
 
 const initial: FormState = {};
@@ -22,59 +23,65 @@ const initial: FormState = {};
 export function CreateCourseForm({ defaultYear }: { defaultYear: number }) {
   const [state, action, pending] = useActionState(createCourseAction, initial);
   return (
-    <form action={action} className="flex flex-col gap-4 rounded-lg border-2 border-zinc-950 p-4">
+    <FormCard action={action}>
       <h2 className="text-xl font-semibold">New course</h2>
-      <label className={labelClass}>
-        Course name
-        <input className={inputClass} name="title" required minLength={3} />
-      </label>
-      <label className={labelClass}>
-        Short code
-        <input className={inputClass} name="code" required minLength={2} maxLength={12} placeholder="ENG-101" />
-      </label>
-      <label className={labelClass}>
-        Academic year
-        <input className={inputClass} name="academicYear" type="number" required defaultValue={defaultYear} />
-      </label>
-      <label className={labelClass}>
-        Semester
-        <select className={inputClass} name="semester" defaultValue="SEMESTER_1">
-          <option value="SEMESTER_1">Semester 1</option>
-          <option value="SEMESTER_2">Semester 2</option>
-        </select>
-      </label>
-      <label className={labelClass}>
-        Short summary (optional)
-        <input className={inputClass} name="summary" maxLength={500} />
-      </label>
-      <label className={labelClass}>
-        First section name
-        <input className={inputClass} name="firstSectionName" placeholder="Morning Group" />
-      </label>
+      <FormFields>
+        <label className={labelClass}>
+          Course name
+          <input className={inputClass} name="title" required minLength={3} />
+        </label>
+        <label className={labelClass}>
+          Short code
+          <input className={inputClass} name="code" required minLength={2} maxLength={12} placeholder="ENG-101" />
+        </label>
+        <label className={labelClass}>
+          Academic year
+          <input className={inputClass} name="academicYear" type="number" required defaultValue={defaultYear} />
+        </label>
+        <label className={labelClass}>
+          Semester
+          <select className={inputClass} name="semester" defaultValue="SEMESTER_1">
+            <option value="SEMESTER_1">Semester 1</option>
+            <option value="SEMESTER_2">Semester 2</option>
+          </select>
+        </label>
+        <label className={labelClass}>
+          Short summary (optional)
+          <input className={inputClass} name="summary" maxLength={500} />
+        </label>
+        <label className={labelClass}>
+          First section name
+          <input className={inputClass} name="firstSectionName" placeholder="Morning Group" />
+        </label>
+      </FormFields>
       <p className="text-base leading-6 text-zinc-700">
         If you are a teacher, add at least one section so you stay assigned to the course you create.
       </p>
       {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
-      <button className={buttonClass} type="submit" disabled={pending}>
-        {pending ? "Saving…" : "Create course"}
-      </button>
-    </form>
+      <FormActions>
+        <button className={buttonClass} type="submit" disabled={pending}>
+          {pending ? "Saving…" : "Create course"}
+        </button>
+      </FormActions>
+    </FormCard>
   );
 }
 
 export function AddSectionForm({ courseId }: { courseId: string }) {
   return (
-    <form action={createSectionAction} className="flex flex-col gap-3 rounded-lg border-2 border-zinc-950 p-4">
+    <FormCard action={createSectionAction}>
       <h2 className="text-xl font-semibold">Add section</h2>
       <input type="hidden" name="courseId" value={courseId} />
       <label className={labelClass}>
         Section name
         <input className={inputClass} name="name" required minLength={2} />
       </label>
-      <button className={secondaryButtonClass} type="submit">
-        Add section
-      </button>
-    </form>
+      <FormActions>
+        <button className={secondaryButtonClass} type="submit">
+          Add section
+        </button>
+      </FormActions>
+    </FormCard>
   );
 }
 
@@ -200,9 +207,8 @@ export function AddResourceForm({
   }
 
   return (
-    <form
+    <FormCard
       action={fileType ? undefined : action}
-      className="flex flex-col gap-3 rounded-lg border-2 border-zinc-950 p-4"
       aria-busy={filePending}
       onSubmit={(event) => {
         if (!fileType) return;
@@ -290,10 +296,12 @@ export function AddResourceForm({
       {state.error && !fileType ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
       {fileMessage ? <Alert variant="success" title="Saved">{fileMessage}</Alert> : null}
       {filePending ? <Alert variant="info" title="Uploading">Uploading…</Alert> : null}
-      <button className={buttonClass} type="submit" disabled={pending || filePending}>
-        {filePending ? "Uploading…" : pending ? "Saving…" : "Add material"}
-      </button>
-    </form>
+      <FormActions>
+        <button className={buttonClass} type="submit" disabled={pending || filePending}>
+          {filePending ? "Uploading…" : pending ? "Saving…" : "Add material"}
+        </button>
+      </FormActions>
+    </FormCard>
   );
 }
 

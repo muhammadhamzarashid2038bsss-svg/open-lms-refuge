@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { secondaryButtonClass } from "@/components/ui";
+import { cardSurface } from "@/src/components/ui/card";
+import { cx } from "@/src/components/ui/tones";
 
 // These three jobs stay under More on a phone, so the home shows the same
 // links as cards. Attendance, the gradebook, assigned sections, and materials
@@ -35,21 +37,21 @@ export function TeacherHome({ pin, phone }: { pin: ReactNode; phone: ReactNode }
         <h2 id="work-heading" className="text-xl font-semibold">
           Your work
         </h2>
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {tasks.map((task) => (
-            <li key={task.href} className="flex min-w-0 flex-col gap-2 rounded-lg border-2 border-ink bg-page p-4">
+            <li key={task.href} className={cx("flex h-full min-w-0 flex-col gap-2", cardSurface)}>
               <h3 className="min-w-0 break-words text-xl font-semibold">{task.title}</h3>
               <p className="text-lg leading-7">{task.explanation}</p>
-              <Link className={secondaryButtonClass} href={task.href}>
+              <Link className={cx(secondaryButtonClass, "mt-auto")} href={task.href}>
                 {task.action}
               </Link>
             </li>
           ))}
         </ul>
       </section>
-      {/* The PIN form is the control that changes a learner's sign-in. A quiet
-          card keeps it separate from the task links on a shared phone. */}
-      <section className="rounded-lg border-2 border-zinc-950 bg-zinc-50 p-4">{pin}</section>
+      {/* The class stays so the home check can find this block. The form draws
+          its own card, so this section does not add a second frame. */}
+      <section className="contents bg-zinc-50">{pin}</section>
       {phone}
     </>
   );

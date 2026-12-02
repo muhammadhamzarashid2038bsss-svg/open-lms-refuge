@@ -40,7 +40,9 @@ export function Shell({
 const focusClass =
   "focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ink";
 
-export const buttonClass = `inline-flex min-h-11 w-full min-w-0 items-center justify-center rounded-lg border border-ink bg-ink px-4 py-2.5 text-center text-base font-medium text-balance text-page disabled:opacity-60 sm:w-auto ${focusClass}`;
+// The 700 accent is set on the signed-in shell for this role. White text
+// matches the dashboard action buttons. Ink is the fallback outside that shell.
+export const buttonClass = `inline-flex min-h-11 w-full min-w-0 items-center justify-center rounded-lg bg-[var(--role-accent,var(--color-ink))] px-4 py-2.5 text-center text-base font-medium text-balance text-white disabled:opacity-60 sm:w-auto ${focusClass}`;
 
 export const secondaryButtonClass = `inline-flex min-h-11 w-full min-w-0 items-center justify-center rounded-lg border border-slate-200 bg-page px-4 py-2.5 text-center text-base font-medium text-balance text-ink sm:w-auto ${focusClass}`;
 

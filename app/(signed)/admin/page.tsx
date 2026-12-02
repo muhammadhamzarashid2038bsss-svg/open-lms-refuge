@@ -10,6 +10,7 @@ import { Notice } from "@/components/notice";
 import { Shell } from "@/components/ui";
 import { BookOpen, Download, ScrollText, Users } from "lucide-react";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
+import { dashboardCardTones, ROLE_TONE } from "@/src/components/ui/tones";
 import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
@@ -35,6 +36,12 @@ async function AdminHome({ searchParams }: { searchParams: Promise<{ notice?: st
   const accounts = actor ? await listAccounts(actor) : null;
   const staffing = actor ? await listReassignmentChoices(actor) : null;
   const unstaffed = actor ? await listUnstaffedSections(actor) : null;
+  const [accountsTone, sectionsTone, auditTone, exportTone] = dashboardCardTones(ROLE_TONE.ADMIN, [
+    "teal",
+    "peach",
+    "sky",
+    "mint",
+  ]);
   return (
     <Shell
       title="Account management"
@@ -45,28 +52,28 @@ async function AdminHome({ searchParams }: { searchParams: Promise<{ notice?: st
         name={actor?.displayName ?? "Administrator"}
         lede="Accounts and sections. Grades and notes stay with teachers and the director."
       />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <WidgetCard tone="teal" title="Accounts" icon={Users}>
+      <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <WidgetCard tone={accountsTone} title="Accounts" icon={Users}>
           {accounts ? `${accounts.length} account${accounts.length === 1 ? "" : "s"} you can see.` : "Accounts are loading."}
-          <WidgetLink tone="teal" href="#accounts">
+          <WidgetLink tone={accountsTone} href="#accounts">
             Open accounts
           </WidgetLink>
         </WidgetCard>
-        <WidgetCard tone="peach" title="Sections" icon={BookOpen}>
+        <WidgetCard tone={sectionsTone} title="Sections" icon={BookOpen}>
           Reassign a section when a teacher leaves.
-          <WidgetLink tone="peach" href="#sections">
+          <WidgetLink tone={sectionsTone} href="#sections">
             Open sections
           </WidgetLink>
         </WidgetCard>
-        <WidgetCard tone="sky" title="Audit" icon={ScrollText}>
+        <WidgetCard tone={auditTone} title="Audit" icon={ScrollText}>
           Who viewed or changed a record.
-          <WidgetLink tone="sky" href="/audit">
+          <WidgetLink tone={auditTone} href="/audit">
             Open the audit log
           </WidgetLink>
         </WidgetCard>
-        <WidgetCard tone="mint" title="Export" icon={Download}>
+        <WidgetCard tone={exportTone} title="Export" icon={Download}>
           An aggregate report for a chosen centre.
-          <WidgetLink tone="mint" href="/export">
+          <WidgetLink tone={exportTone} href="/export">
             Open grant export
           </WidgetLink>
         </WidgetCard>
@@ -75,24 +82,18 @@ async function AdminHome({ searchParams }: { searchParams: Promise<{ notice?: st
         notice={notice ? <Notice tone="info">{notice}</Notice> : null}
         sections={
           staffing && unstaffed ? (
-            <div className="rounded-lg border-2 border-zinc-950 bg-white p-4">
-              <ManageSectionAssignments
-                sections={managedSections(staffing.sections, unstaffed.sections, true)}
-                teachers={staffing.teachers}
-                blankHint="Choose the teacher who is taking over. If you leave that blank, the report goes to the centre director only when that centre has exactly one active director. If it has none, or more than one, this change is refused. The app does not guess a teacher."
-                blankOptionLabel="No incoming teacher — only when this centre has one director"
-              />
-            </div>
+            <ManageSectionAssignments
+              sections={managedSections(staffing.sections, unstaffed.sections, true)}
+              teachers={staffing.teachers}
+              blankHint="Choose the teacher who is taking over. If you leave that blank, the report goes to the centre director only when that centre has exactly one active director. If it has none, or more than one, this change is refused. The app does not guess a teacher."
+              blankOptionLabel="No incoming teacher — only when this centre has one director"
+            />
           ) : null
         }
         accounts={
           <>
-            <div className="rounded-lg border-2 border-zinc-950 bg-zinc-50 p-4">
-              <PinResetForm showCenterCode />
-            </div>
-            <div className="rounded-lg border-2 border-zinc-950 bg-zinc-50 p-4">
-              <PasswordResetForm />
-            </div>
+            <PinResetForm showCenterCode />
+            <PasswordResetForm />
             {accounts ? (
               <AccountList
                 accounts={accounts}

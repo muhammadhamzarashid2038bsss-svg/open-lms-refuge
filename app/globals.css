@@ -125,8 +125,10 @@
   border-color: #e2e8f0;
 }
 
-.app-foundation form {
-  max-width: 42rem;
+/* Paragraphs inside a content card use the card width. The page rule of
+   65 characters is for loose text, and it left a half-empty card. */
+.app-foundation main .content-card p {
+  max-width: none;
 }
 
 /* The shared skip target uses a tall offset for the old fixed header.

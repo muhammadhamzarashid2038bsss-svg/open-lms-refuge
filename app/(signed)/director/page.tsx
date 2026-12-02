@@ -10,6 +10,7 @@ import { Notice } from "@/components/notice";
 import { Shell } from "@/components/ui";
 import { BookOpen, HeartHandshake, KeyRound, Users } from "lucide-react";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
+import { dashboardCardTones, ROLE_TONE } from "@/src/components/ui/tones";
 import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
@@ -38,6 +39,12 @@ async function DirectorHome({ searchParams }: { searchParams: Promise<{ notice?:
   const staffing = actor ? await listReassignmentChoices(actor) : null;
   const unstaffed = actor ? await listUnstaffedSections(actor) : null;
   const sections = actor ? await listTimetableSections(actor) : [];
+  const [learnersTone, sectionsTone, codeTone, checkInsTone] = dashboardCardTones(ROLE_TONE.CENTER_DIRECTOR, [
+    "peach",
+    "sky",
+    "butter",
+    "mint",
+  ]);
   return (
     <Shell title={summary?.name ?? "Center home"} lede="You see this center only.">
       <WelcomeBanner
@@ -46,22 +53,22 @@ async function DirectorHome({ searchParams }: { searchParams: Promise<{ notice?:
         lede={summary ? summary.name : "You see this center only."}
       />
       {summary ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <WidgetCard tone="peach" title="Learners" icon={Users}>
+        <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <WidgetCard tone={learnersTone} title="Learners" icon={Users}>
             {summary.learnerCount} learner{summary.learnerCount === 1 ? "" : "s"} at this centre.
           </WidgetCard>
-          <WidgetCard tone="sky" title="Sections" icon={BookOpen}>
+          <WidgetCard tone={sectionsTone} title="Sections" icon={BookOpen}>
             {summary.sectionCount} section{summary.sectionCount === 1 ? "" : "s"}.
-            <WidgetLink tone="sky" href="#timetables">
+            <WidgetLink tone={sectionsTone} href="#timetables">
               Open timetables
             </WidgetLink>
           </WidgetCard>
-          <WidgetCard tone="butter" title="Centre code" icon={KeyRound}>
+          <WidgetCard tone={codeTone} title="Centre code" icon={KeyRound}>
             <span className="break-all">{summary.code}</span>
           </WidgetCard>
-          <WidgetCard tone="mint" title="Check-ins" icon={HeartHandshake}>
+          <WidgetCard tone={checkInsTone} title="Check-ins" icon={HeartHandshake}>
             A person decides what to do with a suggestion.
-            <WidgetLink tone="mint" href="/director/check-ins">
+            <WidgetLink tone={checkInsTone} href="/director/check-ins">
               Open check-ins
             </WidgetLink>
           </WidgetCard>
@@ -87,21 +94,15 @@ async function DirectorHome({ searchParams }: { searchParams: Promise<{ notice?:
         people={
           <>
             {staffing && unstaffed ? (
-              <div className="rounded-lg border-2 border-zinc-950 bg-white p-4">
-                <ManageSectionAssignments
-                  sections={managedSections(staffing.sections, unstaffed.sections, false)}
-                  teachers={staffing.teachers}
-                  blankHint="Choose the teacher who is taking over. If you leave that blank, you receive the report. The app does not guess a teacher."
-                  blankOptionLabel="No incoming teacher — send the report to me"
-                />
-              </div>
+              <ManageSectionAssignments
+                sections={managedSections(staffing.sections, unstaffed.sections, false)}
+                teachers={staffing.teachers}
+                blankHint="Choose the teacher who is taking over. If you leave that blank, you receive the report. The app does not guess a teacher."
+                blankOptionLabel="No incoming teacher — send the report to me"
+              />
             ) : null}
-            <div className="rounded-lg border-2 border-zinc-950 bg-zinc-50 p-4">
-              <PinResetForm showCenterCode={false} />
-            </div>
-            <div className="rounded-lg border-2 border-zinc-950 bg-zinc-50 p-4">
-              <PasswordResetForm />
-            </div>
+            <PinResetForm showCenterCode={false} />
+            <PasswordResetForm />
             {accounts ? (
               <AccountList
                 accounts={accounts}

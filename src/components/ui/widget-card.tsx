@@ -20,7 +20,7 @@ export function WidgetLink({ href, tone, children }: { href: string; tone: Tone;
     <Link
       href={href}
       className={cx(
-        "mt-5 inline-flex min-h-11 w-auto items-center justify-center gap-2 self-start rounded-lg px-4 py-2.5 text-base font-medium text-balance text-white",
+        "inline-flex min-h-11 w-auto items-center justify-center gap-2 self-start rounded-lg px-4 py-2.5 text-base font-medium text-balance text-white",
         actionClass[tone],
       )}
     >
@@ -46,7 +46,7 @@ export function WidgetCard({
   const actions = items.filter((item) => isValidElement(item) && item.type === WidgetLink);
   const text = items.filter((item) => !(isValidElement(item) && item.type === WidgetLink));
   return (
-    <section className={cx("min-w-0 overflow-hidden rounded-2xl border border-slate-200 p-4 shadow-sm md:p-5", colors.fill)}>
+    <section className={cx("flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 p-4 shadow-sm md:p-5", colors.fill)}>
       <div className="flex min-w-0 flex-col gap-2">
         {title ? (
           <h2 className={cx("flex min-w-0 items-start gap-2 text-xl font-semibold leading-tight text-balance", colors.ink)}>
@@ -56,7 +56,7 @@ export function WidgetCard({
         ) : null}
         <div className={cx("min-w-0 break-words text-base leading-normal text-pretty", colors.ink)}>{text}</div>
       </div>
-      {actions.length > 0 ? <div className="flex flex-col items-start">{actions}</div> : null}
+      {actions.length > 0 ? <div className="mt-auto flex flex-col items-start pt-5">{actions}</div> : null}
     </section>
   );
 }

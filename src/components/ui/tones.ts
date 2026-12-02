@@ -22,6 +22,28 @@ export const ROLE_TONE: Record<RoleName, Tone> = {
   ADMIN: "teal",
 };
 
+// Rose is for errors only. A dashboard card uses one of these pastels, and
+// the dark ink paired with that fill stays readable in bright light.
+export const DASHBOARD_TONES = ["sky", "mint", "butter", "lavender", "peach", "teal"] as const satisfies readonly Tone[];
+
+// A card in the banner's colour looks like part of the banner. Keep every
+// other card as asked, and give a matching card the next pastel in
+// DASHBOARD_TONES that the banner and the cards beside it are not using.
+export function dashboardCardTones(banner: Tone, requested: readonly Tone[]): Tone[] {
+  const kept = requested.map((tone) => (tone !== banner && tone !== "rose" ? tone : null));
+  const used = new Set<Tone>();
+  for (const tone of kept) {
+    if (tone) used.add(tone);
+  }
+  return kept.map((tone) => {
+    if (tone) return tone;
+    const next = DASHBOARD_TONES.find((candidate) => candidate !== banner && !used.has(candidate));
+    const chosen = next ?? DASHBOARD_TONES.find((candidate) => candidate !== banner) ?? "mint";
+    used.add(chosen);
+    return chosen;
+  });
+}
+
 type ToneClasses = {
   fill: string;
   accentBg: string;

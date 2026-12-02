@@ -11,6 +11,7 @@ import {
   type SyncReport,
 } from "@/lib/sync/run";
 import { ATTENDANCE_SAVED_EVENT, ATTENDANCE_SYNC_EVENT, bindAttendanceSync } from "@/lib/sync/trigger";
+import { syncStripCompact } from "@/src/components/ui/sync-strip";
 
 function formatWhen(value: string | null): string | null {
   if (!value) return null;
@@ -71,20 +72,25 @@ export function AttendanceSyncPanel({
   const StatusIcon = problem ? CircleAlert : waitingSome ? TriangleAlert : CircleCheck;
   const headline = syncHeadline(report, syncing, waiting, rejected);
   return (
-    <section aria-busy={syncing} className={`flex min-w-0 flex-col gap-2 rounded-2xl border px-4 py-2.5 shadow-sm ${tone}`}>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <StatusIcon aria-hidden="true" className="size-5 shrink-0" />
-        <h2 className="sr-only">Attendance sync</h2>
-        <div className="min-w-0 flex-1">
-          <p aria-live="polite" className="max-w-none text-base leading-normal">
+    <section
+      aria-busy={syncing}
+      className={`flex min-w-0 flex-col gap-2 border shadow-sm ${syncStripCompact.radius} ${syncStripCompact.pad} md:rounded-2xl md:px-4 md:py-2.5 ${tone}`}
+    >
+      <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 md:flex md:flex-wrap">
+        <StatusIcon aria-hidden="true" className={`${syncStripCompact.icon} shrink-0 md:size-5`} />
+        <div className="min-w-0">
+          <h2 className="sr-only">Attendance sync</h2>
+          <p aria-live="polite" className={`max-w-none ${syncStripCompact.message} md:text-base md:font-normal md:leading-normal`}>
             {headline}
           </p>
           {lastSent ? (
-            <p className="max-w-none text-sm leading-normal text-slate-600">Last attendance confirmed by the server: {lastSent}.</p>
+            <p className={`max-w-none ${syncStripCompact.secondary} text-muted md:text-sm md:leading-normal md:text-slate-600`}>
+              Last attendance confirmed by the server: {lastSent}.
+            </p>
           ) : null}
         </div>
         <button
-          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-ink bg-ink px-4 py-2.5 text-base font-medium text-balance text-page focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ink disabled:opacity-60"
+          className={`inline-flex ${syncStripCompact.button} shrink-0 items-center justify-center rounded-lg border border-ink bg-ink font-medium text-balance text-page focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ink disabled:opacity-60 md:h-auto md:min-h-11 md:px-4 md:py-2.5 md:text-base`}
           type="button"
           onClick={onSync}
           disabled={syncing}

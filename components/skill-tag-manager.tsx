@@ -4,6 +4,8 @@ import { useActionState } from "react";
 import { createSkillTagAction, setSkillTagActiveAction, type SkillTagFormState } from "@/app/actions/skill-tags";
 import { SKILL_TAG_GUIDANCE } from "@/lib/lms/skill-tags";
 import { Alert } from "@/src/components/ui/alert";
+import { cardSurface, contentCardClass, FormCard } from "@/src/components/ui/card";
+import { cx } from "@/src/components/ui/tones";
 import { buttonClass, inputClass, labelClass, secondaryButtonClass } from "./ui";
 
 const initial: SkillTagFormState = {};
@@ -28,7 +30,7 @@ export function SkillTagManager({ tags }: { tags: { id: string; name: string; ac
   return (
     <div className="flex flex-col gap-6">
       <p className="text-lg">{SKILL_TAG_GUIDANCE}</p>
-      <form action={action} className="flex flex-col gap-3">
+      <FormCard action={action}>
         <label className={labelClass}>
           New skill tag
           <input className={inputClass} name="name" maxLength={40} required />
@@ -38,10 +40,10 @@ export function SkillTagManager({ tags }: { tags: { id: string; name: string; ac
         </button>
         {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
         {state.message ? <Alert variant="success" title="Saved">{state.message}</Alert> : null}
-      </form>
+      </FormCard>
       <ul className="flex flex-col gap-4">
         {tags.map((tag) => (
-          <li key={tag.id} className="flex flex-col gap-2 rounded-lg border-2 border-zinc-950 p-4">
+          <li key={tag.id} className={cx(contentCardClass, cardSurface, "gap-2")}>
             <p className="text-lg font-medium">
               {tag.name}
               {tag.active ? "" : " · off for new notes"}
