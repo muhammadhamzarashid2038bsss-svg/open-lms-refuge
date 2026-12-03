@@ -415,7 +415,9 @@ describe("student transition profiles and audit trail", () => {
     });
     expect(second.status).toBe("unchanged");
     expect(await prisma.handoffReport.count({ where: { sectionId: ids.move } })).toBe(1);
-    const endedMove = await prisma.sectionTeacher.findFirstOrThrow({ where: { sectionId: ids.move, teacherId: ids.out } });
+    const endedMove = await prisma.offeringTeacher.findFirstOrThrow({
+      where: { teacherId: ids.out, offering: { sectionId: ids.move } },
+    });
     const moveToday = utcDay(new Date());
     expect(endedMove.endsOn?.getTime()).toBe(dayBefore(moveToday).getTime());
     expect(endedMove.endsOn && endedMove.endsOn.getTime() >= endedMove.startsOn.getTime()).toBe(true);
@@ -480,7 +482,7 @@ describe("student transition profiles and audit trail", () => {
     expect(first.status).toBe("saved");
     if (first.status !== "saved") return;
     expect(first.sameDayAccess).toBe(true);
-    const ended = await prisma.sectionTeacher.findUniqueOrThrow({ where: { id: assignment.id } });
+    const ended = await prisma.offeringTeacher.findUniqueOrThrow({ where: { id: assignment.id } });
     expect(ended.endsOn?.getTime()).toBe(ended.startsOn.getTime());
     expect(ended.startsOn.getTime()).toBe(today.getTime());
     expect(ended.accessClosed).toBe(false);
@@ -489,7 +491,7 @@ describe("student transition profiles and audit trail", () => {
     const stillTeaching = await loadActor(sameDayTeacher.id);
     expect(stillTeaching?.assignedSectionIds.includes(section.id)).toBe(true);
     expect(await loadSectionGradebook(stillTeaching!, section.id)).not.toBeNull();
-    const listed = (await listReassignmentChoices(admin))?.sections.find((row) => row.id === section.id);
+    const listed = (await listReassignmentChoices(admin))?.sections.find((row) => row.sectionId === section.id);
     expect(listed?.teachers.some((teacher) => teacher.id === sameDayTeacher.id)).toBe(true);
     const reports = await prisma.handoffReport.findMany({ where: { sectionId: section.id } });
     expect(reports).toHaveLength(1);
@@ -506,11 +508,11 @@ describe("student transition profiles and audit trail", () => {
     expect(await prisma.handoffReport.count({ where: { sectionId: section.id } })).toBe(1);
     expect(await prisma.transitionProfile.count({ where: { handoffReportId: reports[0]?.id } })).toBe(1);
 
-    await expect(prisma.sectionTeacher.update({
+    await expect(prisma.offeringTeacher.update({
       where: { id: assignment.id },
       data: { endsOn: dayBefore(today) },
     })).rejects.toThrow();
-    const kept = await prisma.sectionTeacher.findUniqueOrThrow({ where: { id: assignment.id } });
+    const kept = await prisma.offeringTeacher.findUniqueOrThrow({ where: { id: assignment.id } });
     expect(kept.endsOn?.getTime()).toBe(today.getTime());
   });
 
@@ -929,8 +931,8 @@ describe("student transition profiles and audit trail", () => {
       expect(moveReport.incomingTeacherId).toBe(incoming.id);
       expect(moveReport.assignedToId).toBe(incoming.id);
       expect(moveReport.reason).toBe("SECTION_REASSIGNED");
-      const endedMove = await prisma.sectionTeacher.findFirstOrThrow({
-        where: { sectionId: moveSection.id, teacherId: outgoing.id },
+      const endedMove = await prisma.offeringTeacher.findFirstOrThrow({
+        where: { teacherId: outgoing.id, offering: { sectionId: moveSection.id } },
       });
       expect(endedMove.endsOn).not.toBeNull();
       expect(endedMove.accessClosed).toBe(false);
@@ -952,13 +954,13 @@ describe("student transition profiles and audit trail", () => {
       const link = await prisma.transitionProfileNote.findFirstOrThrow({ where: { progressNoteId: noteId } });
       expect(link.progressNoteVersionId).toBe(versionId);
 
-      const kept = await prisma.sectionTeacher.findUniqueOrThrow({ where: { id: keptAssignment.id } });
+      const kept = await prisma.offeringTeacher.findUniqueOrThrow({ where: { id: keptAssignment.id } });
       expect(kept.startsOn.getTime()).toBe(keptAssignment.startsOn.getTime());
       expect(kept.endsOn?.getTime()).toBe(reassignmentEndDate(keptAssignment.startsOn, new Date()).getTime());
       expect(kept.accessClosed).toBe(true);
       expect(isCurrentAssignment(kept.startsOn, kept.endsOn, new Date(), kept.accessClosed)).toBe(false);
-      const added = await prisma.sectionTeacher.findFirst({
-        where: { sectionId: section.id, teacherId: incoming.id },
+      const added = await prisma.offeringTeacher.findFirst({
+        where: { teacherId: incoming.id, offering: { sectionId: section.id } },
       });
       expect(added?.endsOn).toBeNull();
       expect(added?.accessClosed).toBe(false);
@@ -1091,13 +1093,13 @@ describe("student transition profiles and audit trail", () => {
     const switchedOff = await setAccountActive(director, outgoing.id, false, incoming.id);
     expect(switchedOff).toMatchObject({ status: "saved", handoff: "teacher" });
 
-    const closedPast = await prisma.sectionTeacher.findUniqueOrThrow({ where: { id: pastRow.id } });
+    const closedPast = await prisma.offeringTeacher.findUniqueOrThrow({ where: { id: pastRow.id } });
     expect(closedPast.startsOn.getTime()).toBe(pastRow.startsOn.getTime());
     expect(closedPast.endsOn?.getTime()).toBe(reassignmentEndDate(pastStart, new Date()).getTime());
     expect(closedPast.accessClosed).toBe(true);
     expect(isCurrentAssignment(closedPast.startsOn, closedPast.endsOn, new Date(), closedPast.accessClosed)).toBe(false);
 
-    const closedToday = await prisma.sectionTeacher.findUniqueOrThrow({ where: { id: todayRow.id } });
+    const closedToday = await prisma.offeringTeacher.findUniqueOrThrow({ where: { id: todayRow.id } });
     expect(closedToday.startsOn.getTime()).toBe(today.getTime());
     expect(closedToday.endsOn?.getTime()).toBe(today.getTime());
     expect(closedToday.endsOn && closedToday.endsOn.getTime() >= closedToday.startsOn.getTime()).toBe(true);
@@ -1119,8 +1121,8 @@ describe("student transition profiles and audit trail", () => {
     expect(returned?.assignedSectionIds.includes(todaySection.id)).toBe(false);
     expect(await loadSectionGradebook(returned!, todaySection.id)).toBeNull();
     expect(await loadSectionGradebook(returned!, pastSection.id)).toBeNull();
-    const pastAfter = await prisma.sectionTeacher.findUniqueOrThrow({ where: { id: pastRow.id } });
-    const todayAfter = await prisma.sectionTeacher.findUniqueOrThrow({ where: { id: todayRow.id } });
+    const pastAfter = await prisma.offeringTeacher.findUniqueOrThrow({ where: { id: pastRow.id } });
+    const todayAfter = await prisma.offeringTeacher.findUniqueOrThrow({ where: { id: todayRow.id } });
     expect(pastAfter.endsOn?.getTime()).toBe(closedPast.endsOn?.getTime());
     expect(pastAfter.accessClosed).toBe(true);
     expect(todayAfter.endsOn?.getTime()).toBe(today.getTime());
@@ -1128,7 +1130,7 @@ describe("student transition profiles and audit trail", () => {
     expect(await prisma.sectionTeacher.count({ where: { teacherId: outgoing.id } })).toBe(2);
 
     const choices = await listReassignmentChoices(director);
-    const todayChoice = choices?.sections.find((section) => section.id === todaySection.id);
+    const todayChoice = choices?.sections.find((section) => section.sectionId === todaySection.id);
     expect(todayChoice?.teachers.some((teacher) => teacher.id === outgoing.id)).toBe(false);
     expect(todayChoice?.teachers.some((teacher) => teacher.id === incoming.id)).toBe(true);
     const retry = await reassignSectionTeacher(director, {
@@ -1143,8 +1145,8 @@ describe("student transition profiles and audit trail", () => {
 
     const incomingStill = await loadActor(incoming.id);
     expect(incomingStill?.assignedSectionIds).toEqual(expect.arrayContaining([pastSection.id, todaySection.id]));
-    const incomingRows = await prisma.sectionTeacher.findMany({
-      where: { teacherId: incoming.id, sectionId: { in: [pastSection.id, todaySection.id] } },
+    const incomingRows = await prisma.offeringTeacher.findMany({
+      where: { teacherId: incoming.id, offering: { sectionId: { in: [pastSection.id, todaySection.id] } } },
     });
     expect(incomingRows).toHaveLength(2);
     expect(incomingRows.every((row) => row.endsOn === null && row.accessClosed === false)).toBe(true);
@@ -1157,13 +1159,13 @@ describe("student transition profiles and audit trail", () => {
     expect(putBackToday).toEqual({
       status: "invalid",
       message:
-        "This teacher already has an assignment for that section today. They can be assigned to it again on the next UTC day.",
+        "This teacher already has an assignment for that subject today. They can be assigned to it again on the next UTC day.",
     });
-    expect(await prisma.sectionTeacher.count({
-      where: { sectionId: todaySection.id, teacherId: outgoing.id },
+    expect(await prisma.offeringTeacher.count({
+      where: { teacherId: outgoing.id, offering: { sectionId: todaySection.id } },
     })).toBe(1);
-    const incomingToday = await prisma.sectionTeacher.findFirstOrThrow({
-      where: { sectionId: todaySection.id, teacherId: incoming.id },
+    const incomingToday = await prisma.offeringTeacher.findFirstOrThrow({
+      where: { teacherId: incoming.id, offering: { sectionId: todaySection.id } },
     });
     expect(incomingToday.endsOn).toBeNull();
     expect(incomingToday.accessClosed).toBe(false);
@@ -1174,11 +1176,11 @@ describe("student transition profiles and audit trail", () => {
       incomingTeacherId: outgoing.id,
     });
     expect(putBackPast.status).toBe("saved");
-    const restoredPast = await prisma.sectionTeacher.findFirst({
-      where: { sectionId: pastSection.id, teacherId: outgoing.id, endsOn: null, accessClosed: false },
+    const restoredPast = await prisma.offeringTeacher.findFirst({
+      where: { teacherId: outgoing.id, endsOn: null, accessClosed: false, offering: { sectionId: pastSection.id } },
     });
     expect(restoredPast).not.toBeNull();
-    const closedPastStill = await prisma.sectionTeacher.findUniqueOrThrow({ where: { id: pastRow.id } });
+    const closedPastStill = await prisma.offeringTeacher.findUniqueOrThrow({ where: { id: pastRow.id } });
     expect(closedPastStill.accessClosed).toBe(true);
     expect(closedPastStill.endsOn).not.toBeNull();
   });
@@ -1241,8 +1243,8 @@ describe("student transition profiles and audit trail", () => {
     expect(report.assignedToId).toBe(second.id);
     expect(report.assignedToId).not.toBe(ids.director);
     expect(report.incomingTeacherId).toBeNull();
-    const ended = await prisma.sectionTeacher.findFirstOrThrow({
-      where: { sectionId: section.id, teacherId: outgoing.id },
+    const ended = await prisma.offeringTeacher.findFirstOrThrow({
+      where: { teacherId: outgoing.id, offering: { sectionId: section.id } },
     });
     expect(ended.endsOn?.getTime()).toBe(reassignmentEndDate(start, new Date()).getTime());
 

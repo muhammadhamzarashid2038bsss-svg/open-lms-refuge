@@ -275,9 +275,9 @@ export function canViewProgressNote(
   return false;
 }
 
-/// The incoming teacher sees a pack only when it was assigned to them and they
-/// still teach that section. A director sees the center. An admin does not
-/// receive progress-note text through a handoff.
+/// The incoming teacher sees a pack only when it names one offering they still
+/// teach. An older pack with no offering is section-wide and is not guessed.
+/// A director sees the centre. An admin does not receive note text through a handoff.
 export function canViewHandoff(
   actor: Actor,
   report: { centerId: string; sectionId: string; assignedToId: string; offeringId?: string | null },
@@ -285,15 +285,14 @@ export function canViewHandoff(
   if (!activeActor(actor) || !sharesCenter(actor, report.centerId)) return false;
   if (actor.role === "CENTER_DIRECTOR") return true;
   if (actor.role === "TEACHER") {
-    if (report.offeringId === null) return false;
-    if (report.offeringId && !actor.assignedOfferingIds.includes(report.offeringId)) return false;
+    if (!report.offeringId || !actor.assignedOfferingIds.includes(report.offeringId)) return false;
     return actor.id === report.assignedToId && teacherHasSection(actor, report.sectionId);
   }
   return false;
 }
 
-/// Section staffing uses the existing SectionTeacher rows. Admins manage any
-/// center. A director manages only their own. This is not a second assignment list.
+/// Directors and administrators change who teaches a subject. Admins manage any
+/// centre. A director manages only their own. Teaching rows live on the offering.
 export function canReassignSection(actor: Actor, section: SectionScope): boolean {
   if (!activeActor(actor)) return false;
   if (actor.role === "ADMIN") return true;

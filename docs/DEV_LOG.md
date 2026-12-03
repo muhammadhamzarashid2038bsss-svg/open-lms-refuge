@@ -979,3 +979,18 @@ This section was added from the Git history on `main` at `e1cf2f65c325b407d5aa49
 - Package E, pull request #12 (`7f202ee`, merged as `e1cf2f6` on 30 November). Check-in suggestions are placed before the run and threshold forms. Switching an account off and reassigning a section each ask before the change. The **This phone** count says it includes practice records and attendance waiting to send, and not grades, notes, or homework. Audit rows are labelled in plain words. The stored codes are unchanged.
 
 A full validation reported for `e1cf2f6` passed 596 Vitest tests in 72 files, 67 pytest tests, ESLint, and the production build. This section did not re-run those commands. No centre feedback was added to `docs/USER_FEEDBACK.md`. No private pilot exists, and no successful database restore has been demonstrated.
+
+## Course offering architecture · December 2026
+
+This note was written with the implementation on branch `feat/course-offering-architecture`. It is not a numbered day of the original plan, and it does not record centre approval, a pilot, or a learner outcome. `package.json` remains 0.1.0.
+
+The original screens treated a section as one course's class. A learner group can study more than one subject, so the group and the subject are now different records.
+
+- Offering-based access. A teacher is allowed in through a current `OfferingTeacher` row on an active offering. A learner is allowed in through an active enrolment in the group, then only the active offerings of that group.
+- Director and administrator workflows. A group can be created before it has a subject. A director adds a course offering and assigns a teacher to that offering. An administrator does not receive section-only materials.
+- Teacher and learner experience. A teacher sees one workspace per assigned subject, not every subject that shares the group. A learner's group card lists every active subject. A retired offering is not shown as available. Course-wide materials stay shared. A file saved for one offering stays with that offering.
+- Timetable protection. There is still one weekly table. A save locks the offering, the group, and the teacher, then refuses an overlap of the same subject, the same group, or the same teacher. A non-cancelled class on a retired offering still occupies the teacher when the assignment covers that day.
+- Handoff and staffing. A transition pack is for one offering. Ending one assignment does not end another. Switching an account off closes that teacher's current offering rows and writes one pack for each. A replacement teacher is checked for a timetable clash before the new row is saved. An offering with no current teacher is listed with its subject and group. A group with no offering is not listed as a teaching post.
+- Legacy compatibility. `Section.courseId` and `SectionTeacher` are still in the schema. The seed and the one-offering mirror trigger still use `SectionTeacher`. New handoff and staffing paths do not. The two tables can disagree because a new offering assignment is not copied back. Older handoff packs with an empty offering id are not rewritten. Teachers cannot open them. Directors of that centre still can.
+
+The schema step is commit `dc4326c`. Authorization is `f19b0fa`. Director and administrator screens are `60c2dab`. Teacher workspaces are `03f00f1`. Learner subject visibility is `21b42d8`. Retired-subject timetable protection is `3900716`. The offering handoff, lesson links, and documentation follow those commits and were not given a commit in this note.

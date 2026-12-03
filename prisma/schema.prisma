@@ -1027,8 +1027,8 @@ model HandoffReport {
   id                 String        @id @default(uuid()) @db.Uuid
   sectionId          String        @db.Uuid
   section            Section       @relation(fields: [sectionId], references: [id], onDelete: Restrict)
-  /// The offering this pack belongs to. Snapshot text is not rewritten.
-  /// Nullable in this expand stage. Existing packs are backfilled.
+  /// The offering this pack belongs to. New packs always set this.
+  /// Older section-wide packs may be empty and are not given an offering later.
   offeringId         String?       @db.Uuid
   offering           CourseOffering? @relation(fields: [offeringId], references: [id], onDelete: Restrict)
   outgoingTeacherId  String        @db.Uuid
@@ -1044,7 +1044,7 @@ model HandoffReport {
   acknowledgedAt     DateTime?
   /// One real transition, shared by a retried request. A second tap must not
   /// build a second pack. Deactivation uses the teacher and the server time.
-  /// Reassignment uses the section-teacher row that was ended.
+  /// Reassignment uses the offering-teacher row that was ended.
   sourceKey          String
   /// Names at generation time, so a later rename does not rewrite the pack.
   sectionNameSnapshot String

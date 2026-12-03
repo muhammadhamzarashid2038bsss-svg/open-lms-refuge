@@ -3,6 +3,8 @@ Open-Source School Management System & LMS for In-Person and Hybrid Refugee Lear
 Status: Draft v2, re-scoped from v1 · Owner: project founder (Product Manager and Systems Architect) · Code generation: AI-assisted with Cursor, directed and tested by the owner
 1. How to read this document
 Version 1 described the whole vision as a single release. Version 2 keeps every requirement from version 1, but sorts the work into three phases so that each phase can be finished, tested, and actually used by a real center. Section 10 maps every version 1 item to its place here, so nothing has been dropped silently.
+
+Implementation note, December 2026. The requirements below still describe a section as the class of one course, and a handoff as one section-level pack. The built prototype extends that relationship. A course is the catalogue subject, a section is the learner group, and a course offering is one subject taught to that group. Teachers, classes, homework, grades, notes, and new handoff packs hang off the offering. Learners still enrol in the group, then open each active subject. Decision 15 records the first schema step. Decision 16 records why `Section.courseId` and `SectionTeacher` remain, and why an older section-wide handoff pack is not given an offering after the fact. This note does not change the original requirements.
 Phase
 Name
 When

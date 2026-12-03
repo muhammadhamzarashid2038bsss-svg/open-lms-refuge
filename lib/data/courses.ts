@@ -776,18 +776,10 @@ function offeringResources(
   return rows;
 }
 
-/// The card keeps the legacy course label when the group still has one.
-/// Otherwise the label comes from the active offerings. No offering is invented.
-function learnerSubject(course: LearnerCourseBundle | null, offerings: LearnerOfferingRow[]) {
+/// Subject names come from the active offerings. A leftover course on the group
+/// does not hide a second subject, and a retired offering is not listed.
+function learnerSubject(_course: LearnerCourseBundle | null, offerings: LearnerOfferingRow[]) {
   const active = offerings.filter((offering) => offering.active);
-  if (course) {
-    return {
-      courseTitle: course.title,
-      academicYear: course.academicYear,
-      semester: course.semester,
-      activeOfferings: active.map((offering) => ({ id: offering.id, courseTitle: offering.course.title })),
-    };
-  }
   if (active.length === 1) {
     const only = active[0];
     return {
@@ -830,17 +822,7 @@ export async function listLearnerSections(actor: Actor, db: Db = prisma) {
   return enrollments.flatMap(({ section }) => {
     if (!canReadSection(actor, { id: section.id, centerId: section.centerId })) return [];
     const subject = learnerSubject(section.course, section.offerings);
-    const resources = section.course
-      ? resourcesForLearner(
-          actor,
-          section.centerId,
-          section.id,
-          section.course.resources,
-          section.course.sections.map((row) => row.id),
-          section.course.offerings,
-          true,
-        )
-      : offeringResources(actor, section.centerId, section.id, section.offerings);
+    const resources = offeringResources(actor, section.centerId, section.id, section.offerings);
     return [{
       id: section.id,
       name: section.name,
@@ -912,17 +894,7 @@ export async function readLearnerSection(actor: Actor, sectionId: string, db: Db
   if (!section || !canReadSection(actor, { id: section.id, centerId: section.centerId })) return null;
 
   const subject = learnerSubject(section.course, section.offerings);
-  const resources = section.course
-    ? resourcesForLearner(
-        actor,
-        section.centerId,
-        section.id,
-        section.course.resources,
-        section.course.sections.map((row) => row.id),
-        section.course.offerings,
-        false,
-      )
-    : offeringResources(actor, section.centerId, section.id, section.offerings);
+  const resources = offeringResources(actor, section.centerId, section.id, section.offerings);
 
   const activeIds = subject.activeOfferings.map((offering) => offering.id);
   const upcoming = activeIds.length === 0

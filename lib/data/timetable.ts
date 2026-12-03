@@ -48,6 +48,7 @@ export type TimetableSessionView = {
   materialHref: string | null;
   materialLabel: string | null;
   linkedResourceId: string | null;
+  subjectLabel: string | null;
   inPersonNote: string | null;
   canDelete: boolean;
 };
@@ -82,6 +83,7 @@ export type WeeklyTimetable = {
 export type WeeklyTimetableResult =
   | { kind: "hidden" }
   | { kind: "invalid-timezone" }
+  | { kind: "choose-offering" }
   | { kind: "ok"; timetable: WeeklyTimetable };
 
 export type TodayClass = {
@@ -190,6 +192,7 @@ function toSessionView(input: {
   viewerIsLearner: boolean;
   sectionId: string;
   courseId: string;
+  subjectLabel?: string | null;
   centerId: string;
   courseSectionIds: string[];
   sectionCourseId: string | null;
@@ -260,6 +263,7 @@ function toSessionView(input: {
     materialHref,
     materialLabel: materialLabelText,
     linkedResourceId: input.row.linkedResourceId,
+    subjectLabel: input.subjectLabel ?? null,
     inPersonNote: !cancelled && mode === "IN_PERSON" ? "Come to class in person." : null,
     canDelete: input.row.attendanceRecords.length === 0 && input.row.lessonProgress.length === 0,
   };
@@ -268,6 +272,7 @@ function toSessionView(input: {
 async function assertLinkableResource(
   actor: Actor,
   section: NonNullable<Awaited<ReturnType<typeof loadSection>>>,
+  offering: { id: string; courseId: string },
   resourceId: string | null,
   db: Db,
 ): Promise<{ ok: true } | TimetableFailure> {
@@ -278,15 +283,18 @@ async function assertLinkableResource(
     select: {
       id: true,
       sectionId: true,
+      offeringId: true,
       courseId: true,
-      course: { select: { centerId: true, sections: { select: { id: true } } } },
+      course: { select: { centerId: true, sections: { select: { id: true } }, offerings: { select: { id: true } } } },
     },
   });
-  // A group that still has a legacy course keeps that course's lessons.
-  // A group with no course uses the one subject linked through an offering.
-  // Two subjects are refused here so a lesson is not attached to the wrong one.
-  const linkCourseId = section.courseId ?? (section.offerings.length === 1 ? section.offerings[0]?.courseId ?? null : null);
-  if (!resource || !linkCourseId || resource.courseId !== linkCourseId) {
+  // The open subject decides the course. A course-wide file of that course can
+  // be linked. A file saved for one offering can be linked only to that offering.
+  // An older group file must name this same group and this same course.
+  if (!resource || resource.courseId !== offering.courseId) {
+    return invalid("That lesson is not part of this section.");
+  }
+  if (resource.offeringId && resource.offeringId !== offering.id) {
     return invalid("That lesson is not part of this section.");
   }
   if (resource.sectionId && resource.sectionId !== section.id) {
@@ -296,7 +304,9 @@ async function assertLinkableResource(
     id: resource.id,
     centerId: resource.course.centerId,
     sectionId: resource.sectionId,
+    offeringId: resource.offeringId,
     courseSectionIds: resource.course.sections.map((row) => row.id),
+    courseOfferingIds: resource.course.offerings.map((row) => row.id),
   });
   if (!allowed) return invalid("That lesson is not part of this section.");
   return { ok: true };
@@ -559,10 +569,15 @@ export async function readWeeklyTimetable(
     if (actor.role === "STUDENT" && !actor.enrolledOfferingIds.includes(namedOffering.id)) return { kind: "hidden" };
   }
   const teacherRows = section.offerings.filter((row) => row.active && actor.assignedOfferingIds.includes(row.id));
-  const focus = namedOffering ?? (actor.role === "TEACHER" && teacherRows.length === 1 ? teacherRows[0] : null);
-  const canManage = actor.role === "CENTER_DIRECTOR"
-    ? true
-    : actor.role === "TEACHER" && Boolean(focus?.active) && actor.assignedOfferingIds.includes(focus?.id ?? "");
+  if (actor.role === "TEACHER" && !namedOffering && teacherRows.length !== 1) return { kind: "choose-offering" };
+  const soleDirectorOffering = actor.role === "CENTER_DIRECTOR" && !namedOffering && section.offerings.length === 1
+    ? section.offerings[0]
+    : null;
+  const focus = namedOffering ?? (actor.role === "TEACHER" ? teacherRows[0] : soleDirectorOffering);
+  const canManage = Boolean(focus?.active) && (
+    actor.role === "CENTER_DIRECTOR" ||
+    (actor.role === "TEACHER" && actor.assignedOfferingIds.includes(focus?.id ?? ""))
+  );
   const courseSectionIds = section.course?.sections.map((row) => row.id) ?? [];
   const rows = await db.classSession.findMany({
     where: {
@@ -580,6 +595,7 @@ export async function readWeeklyTimetable(
       meetingUrl: true,
       status: true,
       linkedResourceId: true,
+      offering: { select: { course: { select: { title: true } } } },
       linkedResource: {
         select: {
           id: true,
@@ -605,7 +621,8 @@ export async function readWeeklyTimetable(
       canManage,
       viewerIsLearner: actor.role === "STUDENT",
       sectionId: section.id,
-      courseId: section.courseId ?? "",
+      courseId: focus?.courseId ?? section.courseId ?? "",
+      subjectLabel: focus ? null : row.offering?.course.title ?? "No subject linked",
       centerId: section.centerId,
       courseSectionIds,
       sectionCourseId: section.courseId,
@@ -620,7 +637,7 @@ export async function readWeeklyTimetable(
     return view ? [view] : [];
   });
 
-  const linkCourseId = focus?.courseId ?? section.courseId ?? (section.offerings.length === 1 ? section.offerings[0]?.courseId ?? null : null);
+  const linkCourseId = focus?.courseId ?? null;
   const resources = canManage && linkCourseId
     ? await db.resource.findMany({
         where: {
@@ -708,7 +725,13 @@ async function prepareWrite(
   if (actor.role !== "TEACHER" && actor.role !== "CENTER_DIRECTOR") return denied();
   const parsed = validateTimetableInput(input);
   if (!parsed.ok) return invalid(parsed.message);
-  const linked = await assertLinkableResource(actor, section, parsed.value.linkedResourceId, db);
+  const linked = await assertLinkableResource(
+    actor,
+    section,
+    { id: resolved.offering.id, courseId: resolved.offering.courseId },
+    parsed.value.linkedResourceId,
+    db,
+  );
   if (!linked.ok) return linked;
   const instants = sessionInstants(parsed.value, section.center.timezone);
   if (!instants) return invalid("End time must be after the start time.");

@@ -186,6 +186,22 @@ This log describes the system on `main` at the start of Day 18, commit `0d2acd0`
 
 **Date:** 2 December 2026. The schema change is the expand migration `20261202160000_course_offering_expand`.
 
+## 16. CourseOffering is the teaching relationship
+
+**Decision:** `CourseOffering` is the record that says which subject a learner group is studying. `OfferingTeacher` is the record that says who teaches that subject, and for which dates. A handoff pack belongs to one offering. Staffing is counted per offering. A timetable lesson is checked against the offering that was opened. Learner group cards list each active offering. `Section.courseId` and `SectionTeacher` stay in the database. They are not the authority for those screens.
+
+**Why:** A group can study English and mathematics at the same time. A section-wide teacher row cannot say who teaches which subject, and a section-wide handoff would mix two subjects' grades and notes. Ending a teacher's English assignment must not remove their mathematics assignment. An older pack with an empty `offeringId` can contain more than one subject. Inventing an offering for that pack would hide the mix, so those packs are left unchanged. A teacher is not allowed to open one. A director of the centre still can.
+
+**What stays:** `Section.courseId` still supports course-page section creation, the centre and name rules, older material checks, and the migrations that already ran. `SectionTeacher` still receives the demo seed, and a trigger still copies a change on that table into `OfferingTeacher` when the section has exactly one offering. New offering assignments are not copied back, so the two tables can disagree. Dropping either structure now could lose rows that have not been compared. No migration in this stage drops them, and historical packs are not rewritten.
+
+**Timetable:** One weekly table remains. A save is refused when the same offering overlaps itself, when the same group overlaps itself, or when the teacher is already booked. A non-cancelled class on a retired offering still books the teacher when the assignment covers that day. Cancelled classes do not. The transaction locks the offering, the group, and the teacher. A replacement teacher goes through the same teacher check.
+
+**Alternatives considered:** Dropping `Section.courseId` and `SectionTeacher` in the same stage was rejected. Copying every new `OfferingTeacher` row back into `SectionTeacher` was rejected because a section row cannot represent two subjects. Assigning an offering id to old packs was rejected because the pack does not say which subject it was for.
+
+**Trade-offs:** A person reading only `SectionTeacher` will not see a teacher who was assigned from the new screens. The seed and the trigger remain, so a one-subject group created the old way still gets an offering assignment. A group with no offering has no subject handoff and is not listed as waiting for a teacher. It needs an offering first.
+
+**Date:** December 2026, on branch `feat/course-offering-architecture`. Stages 1 to 6 are commits `dc4326c`, `f19b0fa`, `60c2dab`, `03f00f1`, `21b42d8`, and `3900716`. This decision records the handoff, staffing, lesson-link, and learner-card work that follows them. It is not a production release.
+
 ## Related pages
 
 - `docs/architecture.md` — diagrams of the running system, and the places where an older sentence disagrees with the code.

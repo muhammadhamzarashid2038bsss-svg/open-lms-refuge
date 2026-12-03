@@ -95,7 +95,7 @@ describe("manage section assignments", () => {
   it("shows staffed and unstaffed sections, then the matching action", async () => {
     await renderForm();
     const text = container.textContent ?? "";
-    expect(text).toContain("Manage section assignments");
+    expect(text).toContain("Manage subject assignments");
     expect(sectionSelect().className).toContain("w-full");
     expect(sectionSelect().className).toContain("min-h-12");
     const options = [...sectionSelect().options].map((option) => option.textContent);
@@ -112,7 +112,7 @@ describe("manage section assignments", () => {
 
     await choose("one");
     expect(container.textContent).toContain("This transfers the assignment for Ada.");
-    expect([...container.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Reassign section"]);
+    expect([...container.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Reassign subject"]);
     const hidden = container.querySelector("input[name='assignment']");
     expect(hidden).toHaveProperty("value", "one|ada");
 
@@ -134,8 +134,8 @@ describe("manage section assignments", () => {
     });
 
     const open = () => {
-      const button = [...container.querySelectorAll("button")].find((item) => item.textContent === "Reassign section");
-      if (!(button instanceof HTMLButtonElement)) throw new Error("missing Reassign section");
+      const button = [...container.querySelectorAll("button")].find((item) => item.textContent === "Reassign subject");
+      if (!(button instanceof HTMLButtonElement)) throw new Error("missing Reassign subject");
       return button;
     };
     expect(open().type).toBe("button");
@@ -176,7 +176,7 @@ describe("manage section assignments", () => {
     await act(async () => {
       open().click();
     });
-    const confirm = dialogButton("Reassign section");
+    const confirm = dialogButton("Reassign subject");
     await act(async () => {
       confirm.click();
       confirm.click();

@@ -427,12 +427,16 @@ describe("course-less learner groups stay visible", () => {
   it("lists a course-less group for staffing and refuses a handoff that would guess the subject", async () => {
     const director = await actor(ids.director);
     const unstaffed = await listUnstaffedSections(director);
-    expect(unstaffed?.sections.some((section) => section.id === ids.emptyGroup && section.courseTitle === "No subject linked")).toBe(true);
-    expect(unstaffed?.sections.some((section) => section.id === ids.otherGroup)).toBe(false);
+    expect(unstaffed?.sections.some((section) => section.sectionId === ids.emptyGroup)).toBe(false);
+    expect(unstaffed?.sections.some((section) => section.sectionId === ids.otherGroup)).toBe(false);
+    const maths = unstaffed?.sections.find((section) => section.id === ids.mathsOffering);
+    expect(maths?.courseTitle).toBe("Centre Maths");
+    expect(maths?.sectionName).toBe("One Subject Group");
 
     const choices = await listReassignmentChoices(director);
-    const one = choices?.sections.find((section) => section.id === ids.oneGroup);
-    expect(one?.courseTitle).toBe("Centre English, Centre Maths");
+    const one = choices?.sections.find((section) => section.id === ids.englishOffering);
+    expect(one?.courseTitle).toBe("Centre English");
+    expect(choices?.sections.some((section) => section.id === ids.mathsOffering)).toBe(false);
     const moved = await reassignSectionTeacher(director, {
       sectionId: ids.twoGroup,
       outgoingTeacherId: ids.teacher,
@@ -448,7 +452,8 @@ describe("course-less learner groups stay visible", () => {
       incomingTeacherId: ids.teacherTwo,
       now,
     });
-    expect(saved.status).toBe("unchanged");
+    expect(saved.status).toBe("invalid");
+    if (saved.status === "invalid") expect(saved.message).toBe(MISSING_OFFERING);
     const refused = await assignTeacherToUnstaffedSection(director, {
       sectionId: ids.emptyGroup,
       teacherId: ids.teacher,

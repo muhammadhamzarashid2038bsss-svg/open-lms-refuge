@@ -35,18 +35,19 @@ export function ManageSectionAssignments({
 
   return (
     <Card>
-      <h2 className="text-xl font-semibold">Manage section assignments</h2>
+      <h2 className="text-xl font-semibold">Manage subject assignments</h2>
       <p className="text-lg leading-7">
-        Choose a section. If it has no teacher, assigning someone starts today and does not create a handoff report.
+        Choose a subject. If it has no teacher, assigning someone starts today and does not create a handoff report.
         Older assignments and reports stay as they are. If it has a teacher, ending that assignment prepares one
-        handoff. {blankHint} If the assignment started today, the outgoing teacher keeps the section until that UTC
-        day is over. A teacher who was switched off from this section today cannot take it again until the next UTC day.
+        handoff for that subject only. {blankHint} If the assignment started today, the outgoing teacher keeps this
+        subject until that UTC day is over. A teacher who was switched off from this subject today cannot take it
+        again until the next UTC day.
       </p>
-      {sections.length === 0 ? <p className="text-lg">No sections yet.</p> : null}
+      {sections.length === 0 ? <p className="text-lg">No subjects yet.</p> : null}
       {selected ? (
         <>
           <label className={labelClass}>
-            Section
+            Subject
             <select
               className="min-h-12 w-full rounded-lg border-2 border-zinc-950 bg-card px-3 text-lg"
               value={selected.id}
@@ -66,7 +67,7 @@ export function ManageSectionAssignments({
           </label>
           {selected.currentTeachers.length === 0 ? (
             <form key={selected.id} action={assignUnstaffedSectionAction} className="flex flex-col gap-3">
-              <p className="text-lg">No current teacher</p>
+              <p className="text-lg">No current teacher for this subject</p>
               {incoming.length === 0 ? (
                 <p className="text-lg">This centre has no active teacher to assign.</p>
               ) : (
@@ -202,13 +203,13 @@ function ReassignSectionForm({
         </select>
       </label>
       <button ref={openerRef} className={buttonClass} type="button" onClick={() => setConfirming(true)}>
-        Reassign section
+        Reassign subject
       </button>
     </form>
     <ConfirmDialog
       open={confirming}
       title={`Reassign ${sectionName} (${courseTitle}) from ${outgoingName}?`}
-        confirmLabel={pending ? "Reassigning…" : "Reassign section"}
+        confirmLabel={pending ? "Reassigning…" : "Reassign subject"}
         danger
         pending={pending}
         form={`reassign-${sectionId}`}

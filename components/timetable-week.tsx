@@ -85,7 +85,8 @@ export function TimetableWeek({ timetable, now = new Date() }: { timetable: Week
             {day.sessions.map((session) => (
               <article key={session.id} className="mt-3 border-t-2 border-zinc-950 pt-3">
                 <h3 className="text-lg font-medium">{session.title}</h3>
-                {timetable.offeringId ? <p className="text-lg">{timetable.courseTitle} — {timetable.sectionName}</p> : null}
+                {session.subjectLabel ? <p className="text-lg">{session.subjectLabel} — {timetable.sectionName}</p> : null}
+                {!session.subjectLabel && timetable.offeringId ? <p className="text-lg">{timetable.courseTitle} — {timetable.sectionName}</p> : null}
                 <p className="text-lg">
                   {session.startTime} to {session.endTime}
                 </p>

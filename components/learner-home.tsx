@@ -14,6 +14,7 @@ export type LearnerSectionSummary = {
   academicYear: number | null;
   semester: string | null;
   downloadableCount: number;
+  activeOfferings?: { id: string; courseTitle: string }[];
 };
 
 export function LearnerHome({
@@ -50,7 +51,19 @@ export function LearnerHome({
                 )}
               >
                 <h3 className="min-w-0 break-words text-xl font-semibold">{section.name}</h3>
-                <p className="min-w-0 break-words text-lg">{section.courseTitle}</p>
+                {section.activeOfferings && section.activeOfferings.length > 1 ? (
+                  <ul className="flex flex-col gap-1">
+                    {section.activeOfferings.map((offering) => (
+                      <li key={offering.id}>
+                        <Link className="text-lg underline" href={`/student/offerings/${offering.id}`}>
+                          {offering.courseTitle}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="min-w-0 break-words text-lg">{section.courseTitle}</p>
+                )}
                 {section.academicYear != null && section.semester ? (
                   <p className="text-lg">
                     {section.academicYear} · {semesterLabel(section.semester)}

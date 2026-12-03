@@ -192,8 +192,8 @@ describe("assign a teacher to an unstaffed section", () => {
     expect(choices?.teachers.every((teacher) => !teacher.name.includes("DAY20"))).toBe(true);
 
     const adminList = await listUnstaffedSections(admin);
-    expect(adminList?.sections.some((section) => section.id === ids.foreign)).toBe(true);
-    expect(adminList?.sections.some((section) => section.id === ids.staffed)).toBe(false);
+    expect(adminList?.sections.some((section) => section.sectionId === ids.foreign)).toBe(true);
+    expect(adminList?.sections.some((section) => section.sectionId === ids.staffed)).toBe(false);
     expect(adminList?.teachers.find((teacher) => teacher.id === ids.next)?.name).toBe("Day20 Next · DAY20A");
     expect(adminList?.teachers.filter((teacher) => teacher.name.startsWith("Day20 Twin")).map((teacher) => teacher.name).sort()).toEqual([
       "Day20 Twin · twin.one@day20.invalid · DAY20A",
@@ -202,14 +202,14 @@ describe("assign a teacher to an unstaffed section", () => {
     expect(adminList?.teachers.find((teacher) => teacher.id === ids.foreignTeacher)?.name).toContain("DAY20B");
 
     const staffed = await listReassignmentChoices(director);
-    const staffedRow = staffed?.sections.find((section) => section.id === ids.staffed);
+    const staffedRow = staffed?.sections.find((section) => section.sectionId === ids.staffed);
     expect(staffedRow?.teachers.map((teacher) => teacher.id).sort()).toEqual([ids.idle, ids.raceOne].sort());
-    expect(staffed?.sections.some((section) => section.id === ids.today)).toBe(false);
+    expect(staffed?.sections.some((section) => section.sectionId === ids.today)).toBe(false);
     expect(staffed?.teachers.every((teacher) => teacher.centerId === ids.center)).toBe(true);
   });
 
   it("refuses the teacher who was switched off from that section today and keeps the closed row", async () => {
-    const before = await prisma.sectionTeacher.findUniqueOrThrow({ where: { id: ids.todayRow } });
+    const before = await prisma.offeringTeacher.findUniqueOrThrow({ where: { id: ids.todayRow } });
     const returned = await setAccountActive(director, ids.left, true);
     expect(returned.status).toBe("saved");
     const refused = await assignTeacherToUnstaffedSection(director, {
@@ -218,9 +218,9 @@ describe("assign a teacher to an unstaffed section", () => {
     });
     expect(refused).toEqual({
       status: "invalid",
-      message: "This teacher already has an assignment for that section today. They can be assigned to it again on the next UTC day.",
+      message: "This teacher already has an assignment for that subject today. They can be assigned to it again on the next UTC day.",
     });
-    const after = await prisma.sectionTeacher.findUniqueOrThrow({ where: { id: ids.todayRow } });
+    const after = await prisma.offeringTeacher.findUniqueOrThrow({ where: { id: ids.todayRow } });
     expect(after.accessClosed).toBe(true);
     expect(after.startsOn.getTime()).toBe(before.startsOn.getTime());
     expect(after.endsOn?.getTime()).toBe(before.endsOn?.getTime());
@@ -241,12 +241,12 @@ describe("assign a teacher to an unstaffed section", () => {
     });
     expect(saved).toEqual({ status: "saved" });
 
-    const added = await prisma.sectionTeacher.findFirstOrThrow({
-      where: { sectionId: ids.today, teacherId: ids.next, endsOn: null },
+    const added = await prisma.offeringTeacher.findFirstOrThrow({
+      where: { teacherId: ids.next, endsOn: null, offering: { sectionId: ids.today } },
     });
     expect(added.accessClosed).toBe(false);
     expect(added.startsOn.getTime()).toBe(utcDay(new Date()).getTime());
-    const closed = await prisma.sectionTeacher.findUniqueOrThrow({ where: { id: ids.todayRow } });
+    const closed = await prisma.offeringTeacher.findUniqueOrThrow({ where: { id: ids.todayRow } });
     expect(closed.accessClosed).toBe(true);
     expect(closed.endsOn).not.toBeNull();
     expect(closed.teacherId).toBe(ids.left);
@@ -264,14 +264,14 @@ describe("assign a teacher to an unstaffed section", () => {
     expect(returned.status).toBe("saved");
     const oldTeacher = await loadActor(ids.left);
     expect(oldTeacher?.assignedSectionIds.includes(ids.today)).toBe(false);
-    const stillClosed = await prisma.sectionTeacher.findUniqueOrThrow({ where: { id: ids.todayRow } });
+    const stillClosed = await prisma.offeringTeacher.findUniqueOrThrow({ where: { id: ids.todayRow } });
     expect(stillClosed.accessClosed).toBe(true);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: ids.next } })).active).toBe(true);
 
     const audit = await prisma.auditLog.findFirstOrThrow({
       where: { entityId: ids.next, action: "CREATE", entityType: "USER" },
     });
-    expect(audit.metadata).toEqual({ source: "section-assignment", sectionId: ids.today });
+    expect(audit.metadata).toMatchObject({ source: "offering-assignment", sectionId: ids.today });
     expect(JSON.stringify(audit.metadata)).not.toContain(PRIVATE_NAME);
     expect(JSON.stringify(audit.metadata)).not.toContain("note");
   });
@@ -283,10 +283,10 @@ describe("assign a teacher to an unstaffed section", () => {
     });
     expect(repeat).toEqual({
       status: "invalid",
-      message: "This section already has a teacher. Use Manage section assignments to change who teaches it.",
+      message: "This subject already has a teacher. Use Manage subject assignments to change who teaches it.",
     });
-    expect(await prisma.sectionTeacher.count({
-      where: { sectionId: ids.today, endsOn: null },
+    expect(await prisma.offeringTeacher.count({
+      where: { endsOn: null, offering: { sectionId: ids.today } },
     })).toBe(1);
   });
 
@@ -296,9 +296,9 @@ describe("assign a teacher to an unstaffed section", () => {
       teacherId: ids.foreignTeacher,
     });
     expect(blocked.status).toBe("hidden");
-    expect(await prisma.sectionTeacher.count({ where: { sectionId: ids.past, endsOn: null } })).toBe(0);
+    expect(await prisma.offeringTeacher.count({ where: { endsOn: null, offering: { sectionId: ids.past } } })).toBe(0);
     const ownList = await listUnstaffedSections(director);
-    expect(ownList?.sections.some((section) => section.id === ids.foreign)).toBe(false);
+    expect(ownList?.sections.some((section) => section.sectionId === ids.foreign)).toBe(false);
   });
 
   it("lets an administrator assign a teacher from the section's centre and refuses one from another centre", async () => {
@@ -319,7 +319,7 @@ describe("assign a teacher to an unstaffed section", () => {
     const teaching = await loadActor(ids.foreignTeacher);
     expect(teaching?.assignedSectionIds).toContain(ids.foreign);
     const listed = await listUnstaffedSections(admin);
-    expect(listed?.sections.some((section) => section.id === ids.foreign)).toBe(false);
+    expect(listed?.sections.some((section) => section.sectionId === ids.foreign)).toBe(false);
     expect(listed?.teachers.some((teacher) => teacher.name.includes("DAY20B"))).toBe(true);
   });
 
@@ -340,7 +340,7 @@ describe("assign a teacher to an unstaffed section", () => {
     expect(inactive).toEqual({ status: "invalid", message });
     expect(learner).toEqual({ status: "invalid", message });
     expect(notTeacher).toEqual({ status: "invalid", message });
-    expect(await prisma.sectionTeacher.count({ where: { sectionId: ids.past, endsOn: null } })).toBe(0);
+    expect(await prisma.offeringTeacher.count({ where: { endsOn: null, offering: { sectionId: ids.past } } })).toBe(0);
   });
 
   it("rejects a section that already has an active teacher", async () => {
@@ -350,7 +350,7 @@ describe("assign a teacher to an unstaffed section", () => {
     });
     expect(refused).toEqual({
       status: "invalid",
-      message: "This section already has a teacher. Use Manage section assignments to change who teaches it.",
+      message: "This subject already has a teacher. Use Manage subject assignments to change who teaches it.",
     });
     const idleRow = await prisma.sectionTeacher.findFirstOrThrow({
       where: { sectionId: ids.staffed, teacherId: ids.idle },
@@ -369,19 +369,19 @@ describe("assign a teacher to an unstaffed section", () => {
   });
 
   it("allows only one of two simultaneous assignments and keeps the closed history", async () => {
-    const pastBefore = await prisma.sectionTeacher.findUniqueOrThrow({ where: { id: ids.pastRow } });
+    const pastBefore = await prisma.offeringTeacher.findUniqueOrThrow({ where: { id: ids.pastRow } });
     const [first, second] = await Promise.all([
       assignTeacherToUnstaffedSection(director, { sectionId: ids.past, teacherId: ids.raceOne }),
       assignTeacherToUnstaffedSection(admin, { sectionId: ids.past, teacherId: ids.raceTwo }),
     ]);
     const statuses = [first.status, second.status].sort();
     expect(statuses).toEqual(["invalid", "saved"]);
-    const open = await prisma.sectionTeacher.findMany({
-      where: { sectionId: ids.past, endsOn: null },
+    const open = await prisma.offeringTeacher.findMany({
+      where: { endsOn: null, offering: { sectionId: ids.past } },
     });
     expect(open).toHaveLength(1);
     expect([ids.raceOne, ids.raceTwo]).toContain(open[0]?.teacherId);
-    const pastAfter = await prisma.sectionTeacher.findUniqueOrThrow({ where: { id: ids.pastRow } });
+    const pastAfter = await prisma.offeringTeacher.findUniqueOrThrow({ where: { id: ids.pastRow } });
     expect(pastAfter.accessClosed).toBe(true);
     expect(pastAfter.startsOn.getTime()).toBe(pastBefore.startsOn.getTime());
     expect(pastAfter.endsOn?.getTime()).toBe(pastBefore.endsOn?.getTime());
