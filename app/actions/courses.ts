@@ -20,14 +20,18 @@ function staffOrRedirect() {
 }
 
 export async function createCourseAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await staffOrRedirect();
+  const actor = await getActor();
+  if (!actor) redirect("/");
+  if (actor.role !== "CENTER_DIRECTOR" && actor.role !== "ADMIN") {
+    redirect(homeForRole(actor.role));
+  }
   const result = await createCourse(actor, {
     title: String(formData.get("title") ?? ""),
     code: String(formData.get("code") ?? ""),
     academicYear: Number(formData.get("academicYear") ?? new Date().getFullYear()),
     semester: String(formData.get("semester") ?? "SEMESTER_1") as Semester,
     summary: String(formData.get("summary") ?? "") || null,
-    firstSectionName: String(formData.get("firstSectionName") ?? "") || null,
+    centerId: String(formData.get("centerId") ?? "") || null,
   });
   if (!result.ok) return { error: result.message };
   redirect(`/courses/${result.courseId}`);
@@ -45,10 +49,12 @@ export async function createResourceAction(_prev: FormState, formData: FormData)
   const actor = await staffOrRedirect();
   const courseId = String(formData.get("courseId") ?? "");
   const sectionRaw = String(formData.get("sectionId") ?? "").trim();
+  const offeringRaw = String(formData.get("offeringId") ?? "").trim();
   const resourceType = String(formData.get("resourceType") ?? "") as ResourceTypeName;
   const result = await createResource(actor, {
     courseId,
     sectionId: sectionRaw || null,
+    offeringId: offeringRaw || null,
     title: String(formData.get("title") ?? ""),
     resourceType,
     externalUrl: String(formData.get("externalUrl") ?? "") || null,
@@ -59,6 +65,7 @@ export async function createResourceAction(_prev: FormState, formData: FormData)
     checksumSha256: String(formData.get("checksumSha256") ?? "") || null,
   });
   if (!result.ok) return { error: result.message };
+  if (offeringRaw && actor.role === "TEACHER") redirect(`/teacher/offerings/${offeringRaw}`);
   redirect(`/courses/${courseId}`);
 }
 

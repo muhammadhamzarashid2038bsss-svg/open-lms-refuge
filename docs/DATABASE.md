@@ -47,13 +47,14 @@ erDiagram
   Center ||--o{ User : has
   User ||--o| LearnerProfile : "student account"
   Center ||--o{ Course : offers
-  Course ||--o{ Section : "splits into"
+  Course ||--o{ CourseOffering : "taught as"
+  Section ||--o{ CourseOffering : studies
   Section ||--o{ Enrollment : includes
   LearnerProfile ||--o{ Enrollment : joins
-  Section ||--o{ SectionTeacher : "staffed by"
-  User ||--o{ SectionTeacher : teaches
-  Course ||--o{ Resource : has
-  Section ||--o{ ClassSession : meets
+  CourseOffering ||--o{ OfferingTeacher : "staffed by"
+  User ||--o{ OfferingTeacher : teaches
+  Course ||--o{ Resource : "course-wide file"
+  CourseOffering ||--o{ ClassSession : meets
   ClassSession ||--o{ AttendanceRecord : records
   LearnerProfile ||--o{ AttendanceRecord : "marked for"
 ```
@@ -74,7 +75,8 @@ erDiagram
 
 ```mermaid
 erDiagram
-  Section ||--o{ HandoffReport : "handed over"
+  Section ||--o{ HandoffReport : "group of the pack"
+  CourseOffering |o--o{ HandoffReport : "subject of a new pack"
   HandoffReport ||--o{ TransitionProfile : "one page per learner"
   TransitionProfile ||--o{ TransitionProfileNote : cites
   ProgressNote ||--o{ TransitionProfileNote : cited
@@ -142,11 +144,21 @@ A phone or laptop that syncs. Its id is the name used inside a version vector. T
 
 ### Course
 
-A subject for one year and semester. The demo course is “Demo English and Number Sense” for 2026, semester 1.
+A subject in the centre catalogue for one year and semester. The demo course is “Demo English and Number Sense” for 2026, semester 1. A course is not a learner group.
 
 ### Section
 
-A group inside a course. The demo has Morning Group and Afternoon Group, with 15 learners each.
+A learner group. Learners enrol in a section. The group can study more than one subject. `courseId` is an older optional link kept for course-page section creation, the centre check, the section-name rule, and older materials. It is not the list of subjects a learner sees. The demo still has Morning Group and Afternoon Group, with 15 learners each, and those rows still point at the demo course.
+
+### CourseOffering
+
+One course taught to one section. A group with English and mathematics has two offerings. `active` false means the subject is retired: it is not offered as current work, and a retired subject's future class can still occupy a teacher. The pair of section and course is unique.
+
+### OfferingTeacher
+
+The teaching assignment for one offering, with a start date and an optional end date. An empty end date means the row is still open. More than one teacher may be open on the same offering. There is no primary-teacher column. `accessClosed` is set only when that teacher's account is switched off. A normal end leaves the flag false. Ending one offering does not end the same teacher's other offerings. New staffing and handoff writes go here. The row is kept. It is not deleted to make room for the next teacher.
+
+Switching a teacher off closes each current offering row for that teacher. A named replacement is a new row on each affected offering, and only when that offering is still active. The same timetable clash check used for classes runs before that new row is saved.
 
 ### Enrollment
 
@@ -154,15 +166,15 @@ The link between a learner and a section, with a start date and a status: active
 
 ### SectionTeacher
 
-Which teacher is responsible for a section, and between which dates. An empty end date means they are still assigned. `accessClosed` is set only when that teacher's account is switched off. Access stops at once, even when the end date is still today, and switching the account back on does not clear the flag. An ordinary section reassignment leaves the flag false, so an assignment that started today still includes the rest of that UTC day. The demo leaves Teacher One and Teacher Three on the morning group. Teacher Three’s afternoon assignment ends on 5 October 2026, and Teacher Two starts the next day. The database allows only one open assignment for the same teacher and section, and only one row for the same teacher, section, and start date. If that teacher was switched off from the section today, giving them the section again is refused with a clear message. They can be assigned to it on the next UTC day.
+The older section-level assignment table. It is still in the database. A database trigger copies a change on this table into `OfferingTeacher` when the section has exactly one offering, using the same row id. New handoff and staffing screens do not read or write this table. They use `OfferingTeacher`. A new offering assignment is not copied back, so the two tables can disagree. The table is kept so that older rows and the trigger history are not thrown away. Dropping it is a later decision, after those rows have been compared. The demo still creates these rows, and the trigger fills the matching offering assignment when the section has one offering.
 
 ### Resource
 
-Something attached to a course, or to one section. Types match the requirements: PDF, text, textbook link, audio, video link, and web link. Links store a URL. PDF and audio store a private storage key, size, MIME type, and checksum. The file itself is not in the database. A database rule checks that each type has the matching fields, and that a section-only resource belongs to the same course as that section.
+Something attached to a course, to one offering, or to one section. Types match the requirements: PDF, text, textbook link, audio, video link, and web link. Links store a URL. PDF and audio store a private storage key, size, MIME type, and checksum. The file itself is not in the database. A course-wide file has an empty section and an empty offering, so every offering of that course can use it. A file saved for one offering can be opened only with that offering. An older group file can still be authorized when `Section.courseId` matches the file's course, or when that section has an offering of the file's course even if `Section.courseId` is empty. A file for another offering is refused.
 
 ### ClassSession
 
-One meeting on the timetable: in person, live online, or pre-recorded. Live sessions may store a join link. Cancelled sessions stay in the table so the risk score can ignore them instead of treating them as absences. The demo has twelve Monday/Thursday sessions for each section across several weeks. One of those sessions is cancelled. One is live, with a fake `example.com` link. One is pre-recorded and points at a resource.
+One meeting on the timetable for one course offering: in person, live online, or pre-recorded. The section is the learner group that meets. The offering is the subject. A lesson link uses that offering's course. A course-wide file of that course can be linked. A file from another offering cannot. A section timetable address with no offering is not guessed when the group has several subjects. A teacher with one assigned subject is sent to that subject. A teacher with several is sent back to the subject list. Live sessions may store a join link. Cancelled sessions stay in the table so the risk score can ignore them instead of treating them as absences. The demo has twelve Monday/Thursday sessions for each section across several weeks. One of those sessions is cancelled. One is live, with a fake `example.com` link. One is pre-recorded and points at a resource.
 
 ## Attendance
 
@@ -237,7 +249,7 @@ Append-only history for notes. Same sync fields as `GradeEntryVersion`, plus the
 
 ### HandoffReport
 
-The section pack created when a teacher is deactivated or a section is reassigned. It points at the outgoing teacher, the recipient, and a named next teacher only when a director or administrator explicitly chose one. If a centre director names nobody, that director receives the pack. An administrator's blank choice uses the centre's only active director, and is refused when the centre has none or more than one. A co-teacher is not chosen automatically, and a newly arriving volunteer is not guessed. When a teacher is named during deactivation, they are added to each current section so they can open the pack. The previous teacher's assignment row is not deleted. Its end date is set, and `accessClosed` is set, so switching the account back on does not make that row current again, including later the same UTC day. An ordinary section reassignment does not set `accessClosed`. An assignment that started on the same UTC day then ends on that day and stays current until the day is over. A section with no current teacher can receive a new assignment row. That row starts today. The old rows and the existing handoff report are left as they are, and no second report is created.
+One transition pack for one course offering. A teacher who leaves two subjects gets two packs. Each new pack stores that offering's id. Meetings, homework, grades, and notes in the pack are limited to that offering. Learners are the learners enrolled in the group. A pack does not include another subject's grades or private notes. `offeringId` may be empty on a pack created before this change. Those packs are not given an offering later, because a section-wide pack can contain more than one subject and guessing would be wrong. A director of that centre can still open them. A teacher cannot open a pack that has no offering, even when they teach one subject in that group. If a centre director names nobody, that director receives the new pack. An administrator's blank choice uses the centre's only active director, and is refused when the centre has none or more than one. A co-teacher is not chosen automatically. The previous offering assignment is not deleted. Deactivation sets the end date and `accessClosed`. An ordinary reassignment sets the end date and leaves `accessClosed` false. An assignment that started on the same UTC day then ends on that day and stays current until the day is over. An offering with no current teacher can receive a new assignment row. That row starts today and does not create a pack. A group with no offering is not listed as a subject waiting for a teacher.
 
 The demo includes one report for the afternoon group, dated the day Teacher Two takes over from Teacher Three. Switching a teacher off, or ending their section assignment, now builds a report in the same database transaction. `sourceKey` makes a repeated request return the existing pack instead of a second one. The seed report uses the key `seed:afternoon-teacher-three`.
 

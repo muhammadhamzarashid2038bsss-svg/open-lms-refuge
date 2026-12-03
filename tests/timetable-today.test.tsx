@@ -9,6 +9,7 @@ const saturday = new Date("2026-11-28T12:00:00.000Z");
 function week(weekOf: string, timezone = "UTC"): WeeklyTimetable {
   return {
     sectionId: "section-1",
+    offeringId: null,
     sectionName: "Morning group",
     courseId: "course-1",
     courseTitle: "Literacy",

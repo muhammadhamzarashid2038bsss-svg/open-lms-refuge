@@ -5,10 +5,10 @@ import { useActionState, useEffect, useRef, useState, type FormEvent } from "rea
 import {
   createCourseAction,
   createResourceAction,
-  createSectionAction,
   deleteResourceAction,
   type FormState,
 } from "@/app/actions/courses";
+import { updateCourseAction } from "@/app/actions/manage";
 import { sha256Hex } from "@/lib/device/sha256";
 import { RESOURCE_TYPES, resourceTypeLabel } from "@/lib/lms/resources";
 import { MP3_MIME, MP3_MAX_BYTES, PDF_MIME, PDF_MAX_BYTES, sniffCourseMime } from "@/lib/storage/course-file-rules";
@@ -16,16 +16,39 @@ import { Alert } from "@/src/components/ui/alert";
 import { ConfirmDialog } from "@/src/components/ui/confirm-dialog";
 import { FormField } from "@/src/components/ui/form-field";
 import { FormActions, FormCard, FormFields } from "@/src/components/ui/card";
-import { buttonClass, inputClass, labelClass, secondaryButtonClass } from "./ui";
+import { buttonClass, inputClass, labelClass } from "./ui";
 
 const initial: FormState = {};
 
-export function CreateCourseForm({ defaultYear }: { defaultYear: number }) {
+export function CreateCourseForm({
+  defaultYear,
+  centres,
+}: {
+  defaultYear: number;
+  centres: { id: string; name: string }[];
+}) {
   const [state, action, pending] = useActionState(createCourseAction, initial);
   return (
     <FormCard action={action}>
       <h2 className="text-xl font-semibold">New course</h2>
+      <p className="text-base leading-6 text-zinc-700">
+        A course is a subject in the catalogue. It does not create a learner group. Link a subject to a group from Offerings.
+      </p>
       <FormFields>
+        {centres.length > 1 ? (
+          <label className={labelClass}>
+            Centre
+            <select className={inputClass} name="centerId" required defaultValue={centres[0]?.id}>
+              {centres.map((centre) => (
+                <option key={centre.id} value={centre.id}>
+                  {centre.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <input type="hidden" name="centerId" value={centres[0]?.id ?? ""} />
+        )}
         <label className={labelClass}>
           Course name
           <input className={inputClass} name="title" required minLength={3} />
@@ -49,14 +72,7 @@ export function CreateCourseForm({ defaultYear }: { defaultYear: number }) {
           Short summary (optional)
           <input className={inputClass} name="summary" maxLength={500} />
         </label>
-        <label className={labelClass}>
-          First section name
-          <input className={inputClass} name="firstSectionName" placeholder="Morning Group" />
-        </label>
       </FormFields>
-      <p className="text-base leading-6 text-zinc-700">
-        If you are a teacher, add at least one section so you stay assigned to the course you create.
-      </p>
       {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
       <FormActions>
         <button className={buttonClass} type="submit" disabled={pending}>
@@ -67,18 +83,45 @@ export function CreateCourseForm({ defaultYear }: { defaultYear: number }) {
   );
 }
 
-export function AddSectionForm({ courseId }: { courseId: string }) {
+export function EditCourseForm({
+  course,
+}: {
+  course: { id: string; title: string; code: string; academicYear: number; semester: string; summary: string | null };
+}) {
+  const [state, action, pending] = useActionState(updateCourseAction, initial);
   return (
-    <FormCard action={createSectionAction}>
-      <h2 className="text-xl font-semibold">Add section</h2>
-      <input type="hidden" name="courseId" value={courseId} />
-      <label className={labelClass}>
-        Section name
-        <input className={inputClass} name="name" required minLength={2} />
-      </label>
+    <FormCard action={action}>
+      <h2 className="text-xl font-semibold">Edit course</h2>
+      <input type="hidden" name="courseId" value={course.id} />
+      <FormFields>
+        <label className={labelClass}>
+          Course name
+          <input className={inputClass} name="title" required minLength={3} defaultValue={course.title} />
+        </label>
+        <label className={labelClass}>
+          Short code
+          <input className={inputClass} name="code" required minLength={2} maxLength={12} defaultValue={course.code} />
+        </label>
+        <label className={labelClass}>
+          Academic year
+          <input className={inputClass} name="academicYear" type="number" required defaultValue={course.academicYear} />
+        </label>
+        <label className={labelClass}>
+          Semester
+          <select className={inputClass} name="semester" defaultValue={course.semester}>
+            <option value="SEMESTER_1">Semester 1</option>
+            <option value="SEMESTER_2">Semester 2</option>
+          </select>
+        </label>
+        <label className={labelClass}>
+          Short summary (optional)
+          <input className={inputClass} name="summary" maxLength={500} defaultValue={course.summary ?? ""} />
+        </label>
+      </FormFields>
+      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
       <FormActions>
-        <button className={secondaryButtonClass} type="submit">
-          Add section
+        <button className={buttonClass} type="submit" disabled={pending}>
+          {pending ? "Saving…" : "Save course"}
         </button>
       </FormActions>
     </FormCard>
@@ -113,10 +156,12 @@ export function AddResourceForm({
   courseId,
   sections,
   allowWholeCourse = true,
+  offeringId = null,
 }: {
   courseId: string;
   sections: { id: string; name: string }[];
   allowWholeCourse?: boolean;
+  offeringId?: string | null;
 }) {
   const router = useRouter();
   const [state, action, pending] = useActionState(createResourceAction, initial);
@@ -160,7 +205,8 @@ export function AddResourceForm({
       const checksumSha256 = await sha256Hex(bytes);
       const started = await postUpload("/api/resources/uploads", {
         courseId,
-        sectionId,
+        sectionId: offeringId ? "" : sectionId,
+        offeringId: offeringId ?? "",
         title,
         resourceType,
         byteSize: chosen.size,
@@ -220,6 +266,7 @@ export function AddResourceForm({
     >
       <h2 className="text-xl font-semibold">Add material</h2>
       <input type="hidden" name="courseId" value={courseId} />
+      {offeringId ? <input type="hidden" name="offeringId" value={offeringId} /> : null}
       <label className={labelClass}>
         Title
         <input
@@ -253,17 +300,21 @@ export function AddResourceForm({
         A PDF can be up to 25 MB. An MP3 can be up to 20 MB. Only MP3 audio is accepted. The file appears in the list
         after the server has checked its size, type, and checksum.
       </p>
-      <label className={labelClass}>
-        {allowWholeCourse ? "Section (leave blank for whole course)" : "Section"}
-        <select className={inputClass} name="sectionId" value={sectionId} onChange={(event) => setSectionId(event.target.value)}>
-          {allowWholeCourse ? <option value="">Whole course</option> : null}
-          {sections.map((section) => (
-            <option key={section.id} value={section.id}>
-              {section.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {offeringId ? (
+        <p className="text-base leading-6 text-zinc-700">This material is saved for this subject only.</p>
+      ) : (
+        <label className={labelClass}>
+          {allowWholeCourse ? "Section (leave blank for whole course)" : "Section"}
+          <select className={inputClass} name="sectionId" value={sectionId} onChange={(event) => setSectionId(event.target.value)}>
+            {allowWholeCourse ? <option value="">Whole course</option> : null}
+            {sections.map((section) => (
+              <option key={section.id} value={section.id}>
+                {section.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {fileType ? (
         <FormField
           id="course-file"

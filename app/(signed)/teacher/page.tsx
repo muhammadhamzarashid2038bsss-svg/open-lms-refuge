@@ -36,7 +36,7 @@ async function TeacherPageContent() {
       <WelcomeBanner
         role="TEACHER"
         name={actor?.displayName ?? "Teacher"}
-        lede="You only see sections assigned to you."
+        lede="You only see subjects assigned to you."
       />
       <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <WidgetCard tone={attendanceTone} title="Attendance" icon={ClipboardCheck}>
@@ -46,7 +46,7 @@ async function TeacherPageContent() {
           </WidgetLink>
         </WidgetCard>
         <WidgetCard tone={gradebookTone} title="Gradebook" icon={GraduationCap}>
-          Open a section to record paper marks.
+          Open a subject to record paper marks.
           <WidgetLink tone={gradebookTone} href="/teacher/gradebook">
             Open the gradebook
           </WidgetLink>

@@ -11,7 +11,8 @@
 // server id is copied onto the new row. That row is never updated later.
 
 import { Prisma } from "../../generated/prisma/client";
-import { canRecordAttendance, type Actor } from "../auth/permissions";
+import type { Actor } from "../auth/permissions";
+import { offeringForStoredRow } from "../auth/offering-access";
 import { prisma } from "../db";
 import type { HttpResult } from "../http/records";
 import { isUuid } from "../lms/timetable";
@@ -164,7 +165,8 @@ async function loadSession(sessionId: string) {
     select: {
       id: true,
       sectionId: true,
-      section: { select: { course: { select: { centerId: true } } } },
+      offeringId: true,
+      section: { select: { centerId: true } },
     },
   });
 }
@@ -172,9 +174,10 @@ async function loadSession(sessionId: string) {
 async function prepareEvent(actor: Actor, event: SyncWireEvent): Promise<EventResult | "ready"> {
   const session = await loadSession(event.classSessionId);
   if (!session || session.sectionId !== event.sectionId) return rejected(event.clientEventId, "unknown_class");
-  const centerId = session.section.course.centerId;
+  const centerId = session.section.centerId;
   if (centerId !== actor.centerId) return rejected(event.clientEventId, "wrong_center");
-  if (!canRecordAttendance(actor, { id: session.sectionId, centerId })) return rejected(event.clientEventId, "forbidden");
+  const allowed = await offeringForStoredRow(actor, { offeringId: session.offeringId, sectionId: session.sectionId }, "attend");
+  if (!allowed.ok) return rejected(event.clientEventId, "forbidden");
 
   const enrollment = await prisma.enrollment.findFirst({
     where: { sectionId: session.sectionId, learnerId: event.learnerId, status: "ACTIVE" },

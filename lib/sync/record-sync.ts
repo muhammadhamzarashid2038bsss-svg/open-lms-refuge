@@ -48,6 +48,7 @@ function toWire(mutation: LocalRecordMutation): GradeMutation | NoteMutation | n
     skillGaps: mutation.content.skillGaps,
     customSkillLabel: mutation.content.customSkillLabel ?? null,
     customSkillTagId: "customSkillTagId" in mutation.content ? mutation.content.customSkillTagId : null,
+    ...("offeringId" in mutation.content && mutation.content.offeringId ? { offeringId: mutation.content.offeringId } : {}),
   };
 }
 

@@ -165,13 +165,14 @@ describe("navigation interaction", () => {
       await Promise.resolve();
     });
     expect(currentLabels()).toEqual(["Home, current page"]);
-    const today = [...document.body.querySelectorAll("a")].find((item) => item.getAttribute("href") === "#today");
-    expect(today).toBeTruthy();
+    const sections = [...document.body.querySelectorAll("a")].find((item) => item.getAttribute("href") === "#sections");
+    expect(sections).toBeTruthy();
+    expect([...document.body.querySelectorAll("a")].some((item) => item.textContent?.includes("Today's classes"))).toBe(false);
     await act(async () => {
-      today?.click();
+      sections?.click();
     });
-    expect(window.location.hash).toBe("#today");
-    expect(currentLabels()).toEqual(["Today's classes, current page"]);
+    expect(window.location.hash).toBe("#sections");
+    expect(currentLabels()).toEqual(["My sections, current page"]);
   });
 
   it("keeps attendance and the gradebook as different destinations", () => {

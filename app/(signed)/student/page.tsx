@@ -5,17 +5,15 @@ import { PhoneTools } from "@/components/phone-tools";
 import { WeekBoard } from "@/components/week-board";
 import { WorkToDoCard } from "@/components/work-to-do";
 import { Shell } from "@/components/ui";
-import { BookOpen, FileText, NotebookPen } from "lucide-react";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
 import { Alert } from "@/src/components/ui/alert";
 import { dashboardCardTones, ROLE_TONE } from "@/src/components/ui/tones";
-import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
 import { listLearnerSections } from "@/lib/data/courses";
 import { listLearnerHomework } from "@/lib/data/learner-homework";
 import { readLearnerRecord } from "@/lib/data/records";
-import { listLearnerWeek, listTodayClasses } from "@/lib/data/timetable";
+import { listLearnerWeek } from "@/lib/data/timetable";
 import type { WorkSource } from "@/lib/lms/work-to-do";
 
 export const instant = false;
@@ -41,15 +39,8 @@ async function StudentHome({ searchParams }: { searchParams: Promise<StudentSear
   const nowIso = new Date().toISOString();
   const record = actor?.learnerId ? await readLearnerRecord(actor, actor.learnerId) : null;
   const sections = actor ? await listLearnerSections(actor) : [];
-  const today = actor ? await listTodayClasses(actor) : { ok: true as const, classes: [] };
   const homework = actor ? await listLearnerHomework(actor) : null;
   const week = actor ? await listLearnerWeek(actor, weekValue, new Date(nowIso)) : null;
-  const [sectionsTone, recordTone, homeworkTone] = dashboardCardTones(ROLE_TONE.STUDENT, [
-    "mint",
-    "butter",
-    "lavender",
-  ]);
-  // Peach is the orange family, beside the sky greeting. Sections stays mint.
   const [workTone] = dashboardCardTones(ROLE_TONE.STUDENT, ["peach"]);
   const workItems: WorkSource[] = (homework ?? []).map((item) => ({
     id: item.id,
@@ -90,7 +81,6 @@ async function StudentHome({ searchParams }: { searchParams: Promise<StudentSear
               previousHref={`/student?week=${week.previousWeek}`}
               nextHref={`/student?week=${week.nextWeek}`}
               nowIso={nowIso}
-              todayHref="#today"
               roleTone={ROLE_TONE.STUDENT}
             />
           ) : (
@@ -98,30 +88,11 @@ async function StudentHome({ searchParams }: { searchParams: Promise<StudentSear
               {week && !week.ok ? week.message : "This week could not be opened."}
             </Alert>
           )}
-          <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <WidgetCard tone={sectionsTone} title="Sections" icon={BookOpen}>
-              {sections.length} section{sections.length === 1 ? "" : "s"}.
-              <WidgetLink tone={sectionsTone} href="#sections">
-                Open your sections
-              </WidgetLink>
-            </WidgetCard>
-            <WidgetCard tone={recordTone} title="Your record" icon={NotebookPen}>
-              {record.attendanceCount} attendance mark{record.attendanceCount === 1 ? "" : "s"}. {record.gradeCount}{" "}
-              grade{record.gradeCount === 1 ? "" : "s"}. These numbers are not a score.
-            </WidgetCard>
-            <WidgetCard tone={homeworkTone} title="Homework" icon={FileText}>
-              Files you can send from this phone.
-              <WidgetLink tone={homeworkTone} href="/student/homework">
-                Homework files
-              </WidgetLink>
-            </WidgetCard>
-          </div>
           <LearnerHome
             learnerCode={record.learnerCode}
             attendanceCount={record.attendanceCount}
             gradeCount={record.gradeCount}
             sections={sections}
-            today={today}
           />
         </>
       ) : (

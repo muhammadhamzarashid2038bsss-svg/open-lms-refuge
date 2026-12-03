@@ -188,3 +188,15 @@ Five packages were merged. They change how existing jobs are shown. They do not 
 - Package E, pull request #12 (`7f202ee`, merged as `e1cf2f6`, 30 November 2026). Check-in suggestions are shown before the run form and the Watch and High form. Switching an account off, and reassigning a section, each ask for confirmation before the change. The **This phone** count says it is practice records plus attendance waiting to send, and that grades, notes, and homework are not in that count. The audit log shows plain labels such as **Viewed** and **Check-in suggestion**. The stored codes are unchanged.
 
 A full validation reported for `e1cf2f6` passed 596 Vitest tests in 72 files, 67 pytest tests, ESLint, and the production build. This changelog entry did not re-run those commands. It is not a release, and it is not a claim that the project is ready for a real centre.
+
+## December 2026 · Course offering architecture
+
+This work is on branch `feat/course-offering-architecture`. It is not merged here as a release, and `package.json` stays at 0.1.0. No centre has piloted it.
+
+- A course stays the catalogue subject. A section is the learner group. A course offering is one subject taught to that group. Teachers are dated rows on the offering. Learners still enrol in the group and then open each active subject.
+- Directors and administrators create offerings, assign teachers to an offering, and retire a subject without deleting its history.
+- Teachers open one workspace for each subject they teach. Learners see each active subject, including a second subject when an older course link is still stored on the group. A retired subject is not listed as available.
+- The weekly timetable keeps one table. A class is refused when it overlaps the same subject, the same group, or the same teacher. A class that remains on a retired subject can still occupy the teacher. Cancelled classes do not.
+- A handoff pack is one subject. Switching a teacher off closes that teacher's current offering assignments and writes one pack per offering. Assigning a replacement uses the same teacher double-booking check. A group with no subject is not treated as a subject waiting for a teacher.
+- `Section.courseId` and `SectionTeacher` are still in the database. New handoff and staffing screens use the offering. Older handoff packs that do not name an offering are left unchanged. A teacher cannot open those packs. A director of the centre still can.
+- Decision 15 and Decision 16 in `docs/DECISIONS.md` record the choice. The original requirements in `docs/PRD.md` were not rewritten.

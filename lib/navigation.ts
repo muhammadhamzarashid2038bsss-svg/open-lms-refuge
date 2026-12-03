@@ -19,7 +19,6 @@ export type RoleNavigation = {
 
 const LEARNER: NavDestination[] = [
   { id: "home", label: "Home", href: "/student", placement: "always" },
-  { id: "today", label: "Today's classes", href: "/student#today", placement: "always" },
   { id: "sections", label: "My sections", href: "/student#sections", placement: "always" },
   { id: "homework", label: "Homework", href: "/student/homework", placement: "always" },
   { id: "phone", label: "This phone", href: "/student#this-phone", placement: "always" },
@@ -39,7 +38,8 @@ const TEACHER: NavDestination[] = [
 
 const DIRECTOR: NavDestination[] = [
   { id: "home", label: "Home", href: "/director", placement: "always" },
-  { id: "sections", label: "Sections", href: "/director#timetables", placement: "always" },
+  { id: "sections", label: "Groups", href: "/sections", placement: "always" },
+  { id: "offerings", label: "Offerings", href: "/offerings", placement: "always" },
   { id: "people", label: "People", href: "/director#people", placement: "always" },
   { id: "check-ins", label: "Check-ins", href: "/director/check-ins", placement: "always" },
   { id: "performance", label: "Center performance", href: "/director/performance", placement: "menu" },
@@ -49,12 +49,17 @@ const DIRECTOR: NavDestination[] = [
   { id: "export", label: "Grant export", href: "/export", placement: "menu" },
   { id: "skill-tags", label: "Skill tags", href: "/director/skill-tags", placement: "menu" },
   { id: "courses", label: "Courses", href: "/courses", placement: "menu" },
+  { id: "timetable", label: "Timetable", href: "/manage/timetable", placement: "menu" },
 ];
 
 const ADMIN: NavDestination[] = [
   { id: "home", label: "Home", href: "/admin", placement: "always" },
   { id: "accounts", label: "Accounts", href: "/admin#accounts", placement: "always" },
   { id: "sections", label: "Sections", href: "/admin#sections", placement: "always" },
+  { id: "groups", label: "Groups", href: "/sections", placement: "wide" },
+  { id: "courses", label: "Courses", href: "/courses", placement: "wide" },
+  { id: "offerings", label: "Offerings", href: "/offerings", placement: "wide" },
+  { id: "timetable", label: "Timetable", href: "/manage/timetable", placement: "menu" },
   { id: "audit", label: "Audit", href: "/audit", placement: "always" },
   { id: "export", label: "Export", href: "/export", placement: "always" },
 ];
@@ -63,7 +68,7 @@ const MENUS: Record<RoleName, string | null> = {
   STUDENT: null,
   TEACHER: "More",
   CENTER_DIRECTOR: "Reports",
-  ADMIN: null,
+  ADMIN: "More",
 };
 
 // Paths the nav is allowed to name. Hash targets are the same page.
@@ -88,11 +93,14 @@ const ALLOWED_PATHS: Record<RoleName, readonly string[]> = {
     "/director/notes",
     "/director/skill-tags",
     "/courses",
+    "/sections",
+    "/offerings",
+    "/manage/timetable",
     "/handoff",
     "/audit",
     "/export",
   ],
-  ADMIN: ["/admin", "/audit", "/export"],
+  ADMIN: ["/admin", "/audit", "/export", "/courses", "/sections", "/offerings", "/manage/timetable"],
 };
 
 export function roleLabel(role: RoleName): string {
@@ -169,8 +177,8 @@ function isAttendance(path: string): boolean {
 
 function currentLearner(path: string, hash: string): string {
   if (path === "/student/homework") return "homework";
+  if (path.startsWith("/student/offerings/")) return "sections";
   if (path.startsWith("/student/sections/") || isTimetable(path)) return "sections";
-  if (path === "/student" && hash === "#today") return "today";
   if (path === "/student" && hash === "#sections") return "sections";
   if (path === "/student" && hash === "#this-phone") return "phone";
   if (path === "/student") return "home";
@@ -182,6 +190,8 @@ function currentTeacher(path: string, hash: string): string {
   if (path === "/teacher/attendance") return "attendance";
   if (path === "/teacher/gradebook") return "gradebook";
   if (path === "/teacher/sections") return "sections";
+  if (/^\/teacher\/offerings\/[^/]+\/gradebook$/.test(path)) return "gradebook";
+  if (path.startsWith("/teacher/offerings/")) return "sections";
   if (/^\/teacher\/sections\/[^/]+\/gradebook$/.test(path)) return "gradebook";
   if (path.startsWith("/teacher/sections/") && path.includes("/performance")) return "sections";
   if (isTimetable(path) || isAttendance(path)) return "attendance";
@@ -202,6 +212,9 @@ function currentDirector(path: string, hash: string): string {
   if (path === "/export") return "export";
   if (path === "/director/skill-tags") return "skill-tags";
   if (path === "/courses" || path.startsWith("/courses/")) return "courses";
+  if (path === "/sections" || path.startsWith("/sections/")) return "sections";
+  if (path === "/offerings" || path.startsWith("/offerings/")) return "offerings";
+  if (path === "/manage/timetable") return "timetable";
   if (isTimetable(path) || isAttendance(path)) return "sections";
   if (path === "/director" && hash === "#timetables") return "sections";
   if (path === "/director" && hash === "#people") return "people";
@@ -212,6 +225,10 @@ function currentDirector(path: string, hash: string): string {
 function currentAdmin(path: string, hash: string): string {
   if (path === "/audit") return "audit";
   if (path === "/export") return "export";
+  if (path === "/courses" || path.startsWith("/courses/")) return "courses";
+  if (path === "/sections" || path.startsWith("/sections/")) return "groups";
+  if (path === "/offerings" || path.startsWith("/offerings/")) return "offerings";
+  if (path === "/manage/timetable") return "timetable";
   if (path === "/admin" && hash === "#accounts") return "accounts";
   if (path === "/admin" && hash === "#sections") return "sections";
   if (path === "/admin") return "home";

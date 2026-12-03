@@ -53,7 +53,13 @@ export async function loadLearnerPerformance(
   const learner = section?.learners.find((item) => item.id === learnerId);
   if (!section || !learner) return null;
   const grades = await db.gradeEntry.findMany({
-    where: { learnerId, assignment: { sectionId } },
+    where: {
+      learnerId,
+      assignment: {
+        sectionId,
+        ...(actor.role === "TEACHER" ? { offeringId: { in: actor.assignedOfferingIds } } : {}),
+      },
+    },
     select: { id: true },
   });
   try {
@@ -74,9 +80,9 @@ export async function loadLearnerPerformance(
 export async function loadCenterPerformance(actor: Actor, now = new Date(), db: Db = prisma): Promise<CenterPerformance | null> {
   if (!actor.active || actor.role !== "CENTER_DIRECTOR") return null;
   const rows = await db.section.findMany({
-    where: { course: { centerId: actor.centerId } },
+    where: { centerId: actor.centerId },
     select: { id: true },
-    orderBy: [{ course: { title: "asc" } }, { name: "asc" }],
+    orderBy: [{ name: "asc" }],
   });
   return { sections: await readSections(actor, rows.map((row) => row.id), now, db) };
 }
@@ -91,11 +97,13 @@ async function readSections(actor: Actor, sectionIds: string[], now: Date, db: D
   if (sectionIds.length === 0) return [];
   const [rows, conflicts] = await Promise.all([
     db.section.findMany({
-      where: { id: { in: sectionIds }, course: { centerId: actor.centerId } },
+      where: { id: { in: sectionIds }, centerId: actor.centerId },
       select: {
         id: true,
         name: true,
-        course: { select: { title: true, centerId: true, center: { select: { timezone: true } } } },
+        centerId: true,
+        center: { select: { timezone: true } },
+        course: { select: { title: true } },
         enrollments: {
           where: { status: "ACTIVE" },
           orderBy: { learner: { learnerCode: "asc" } },
@@ -107,6 +115,7 @@ async function readSections(actor: Actor, sectionIds: string[], now: Date, db: D
         },
         assignments: {
           select: {
+            offeringId: true,
             id: true,
             title: true,
             kind: true,
@@ -119,6 +128,7 @@ async function readSections(actor: Actor, sectionIds: string[], now: Date, db: D
         },
         sessions: {
           select: {
+            offeringId: true,
             id: true,
             title: true,
             startsAt: true,
@@ -146,9 +156,28 @@ async function readSections(actor: Actor, sectionIds: string[], now: Date, db: D
   const openIds = new Set(conflicts.map((conflict) => conflict.gradeEntryId).filter((id): id is string => id !== null));
   const order = new Map(sectionIds.map((id, index) => [id, index]));
   return rows
-    .filter((row) => canViewPerformance(actor, { id: row.id, centerId: row.course.centerId }))
+    .filter((row) => canViewPerformance(actor, { id: row.id, centerId: row.centerId }))
     .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
-    .map((row) => buildSectionPerformance(toInput(row, openIds, now)));
+    .map((row) => {
+      const assignments = actor.role === "TEACHER"
+        ? row.assignments.filter((item) => item.offeringId !== null && actor.assignedOfferingIds.includes(item.offeringId))
+        : row.assignments;
+      const sessions = actor.role === "TEACHER"
+        ? row.sessions.filter((item) => item.offeringId !== null && actor.assignedOfferingIds.includes(item.offeringId))
+        : row.sessions;
+      return buildSectionPerformance(
+        toInput(
+          {
+            ...row,
+            course: { title: row.course?.title ?? row.name, center: { timezone: row.center.timezone } },
+            assignments,
+            sessions,
+          },
+          openIds,
+          now,
+        ),
+      );
+    });
 }
 
 function toInput(

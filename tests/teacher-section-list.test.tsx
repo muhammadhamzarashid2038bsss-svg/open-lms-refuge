@@ -3,7 +3,7 @@
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NO_ASSIGNED_SECTIONS, TeacherSectionList } from "@/components/teacher-section-list";
+import { NO_ASSIGNED_SUBJECTS, TeacherSectionList } from "@/components/teacher-section-list";
 
 vi.mock("next/link", () => ({
   default: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => (
@@ -13,7 +13,13 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-const morning = { id: "section-morning", name: "Morning Group", course: { title: "Demo English and Number Sense" } };
+const morning = {
+  id: "offering-english",
+  sectionId: "section-morning",
+  label: "Demo English and Number Sense — Morning Group",
+  courseTitle: "Demo English and Number Sense",
+  sectionName: "Morning Group",
+};
 
 let root: Root;
 let container: HTMLDivElement;
@@ -30,39 +36,42 @@ afterEach(() => {
   container.remove();
 });
 
-function renderList(mode: "sections" | "attendance" | "gradebook", sections = [morning]) {
+function renderList(mode: "sections" | "attendance" | "gradebook", offerings = [morning]) {
   act(() => {
-    root.render(<TeacherSectionList sections={sections} mode={mode} />);
+    root.render(<TeacherSectionList offerings={offerings} mode={mode} />);
   });
 }
 
-describe("teacher section destinations", () => {
-  it("shows the assigned section and its existing tools", () => {
+describe("teacher subject destinations", () => {
+  it("shows one subject and its teaching tools", () => {
     renderList("sections");
+    expect(container.textContent).toContain("Demo English and Number Sense — Morning Group");
     expect(container.textContent).toContain("Morning Group");
-    expect(container.textContent).toContain("Demo English and Number Sense");
-    expect(container.querySelector("a[href='/sections/section-morning/timetable']")?.textContent).toBe("Timetable");
-    expect(container.querySelector("a[href='/teacher/sections/section-morning/gradebook']")?.textContent).toBe("Gradebook");
-    expect(container.querySelector("a[href='/teacher/sections/section-morning/performance']")?.textContent).toBe(
+    expect(container.querySelector("a[href='/teacher/offerings/offering-english']")?.textContent).toBe("Open subject");
+    expect(container.querySelector("a[href='/sections/section-morning/timetable?offeringId=offering-english']")?.textContent).toBe(
+      "Timetable",
+    );
+    expect(container.querySelector("a[href='/teacher/offerings/offering-english/gradebook']")?.textContent).toBe("Gradebook");
+    expect(container.querySelector("a[href='/teacher/offerings/offering-english/performance']")?.textContent).toBe(
       "Performance",
     );
   });
 
-  it("links attendance to the existing timetable", () => {
+  it("links attendance to that subject's timetable", () => {
     renderList("attendance");
     const links = [...container.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href")]);
-    expect(links).toEqual([["Open timetable", "/sections/section-morning/timetable"]]);
+    expect(links).toEqual([["Take attendance", "/sections/section-morning/timetable?offeringId=offering-english"]]);
   });
 
-  it("links a gradebook card to the existing gradebook", () => {
+  it("links a gradebook card to that subject's gradebook", () => {
     renderList("gradebook");
     const links = [...container.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href")]);
-    expect(links).toEqual([["Open gradebook", "/teacher/sections/section-morning/gradebook"]]);
+    expect(links).toEqual([["Open gradebook", "/teacher/offerings/offering-english/gradebook"]]);
   });
 
-  it("tells a teacher with no sections, and shows no actions", () => {
+  it("tells a teacher with no subjects, and shows no actions", () => {
     renderList("attendance", []);
-    expect(container.textContent).toContain(NO_ASSIGNED_SECTIONS);
+    expect(container.textContent).toContain(NO_ASSIGNED_SUBJECTS);
     expect(container.querySelectorAll("a")).toHaveLength(0);
   });
 });

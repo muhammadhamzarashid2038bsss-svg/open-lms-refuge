@@ -1,10 +1,8 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { LearnerPerformanceView } from "@/components/performance-dashboard";
-import { Shell } from "@/components/ui";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
-import { loadLearnerPerformance } from "@/lib/data/dashboard";
+import { listAssignedOfferings } from "@/lib/data/teacher-offerings";
 
 export const instant = false;
 
@@ -25,17 +23,8 @@ async function TeacherLearner({ params }: { params: Promise<{ sectionId: string;
   const actor = await getActor();
   const guard = pageGuard(actor, "TEACHER");
   if (!guard.ok) redirect(guard.redirectTo);
-  const page = actor ? await loadLearnerPerformance(actor, sectionId, learnerId) : null;
-  if (!page) redirect("/teacher");
-  return (
-    <Shell wide="performance" title={page.learner.displayName} lede="Settled marks, file submissions, and attendance for this learner.">
-      <LearnerPerformanceView
-        sectionName={page.sectionName}
-        courseTitle={page.courseTitle}
-        learner={page.learner}
-        backHref={`/teacher/sections/${page.sectionId}/performance`}
-        backLabel="Back to section performance"
-      />
-    </Shell>
-  );
+  const offerings = actor ? (await listAssignedOfferings(actor)).filter((offering) => offering.sectionId === sectionId) : [];
+  if (offerings.length === 1) redirect(`/teacher/offerings/${offerings[0].id}/performance/${learnerId}`);
+  redirect("/teacher/sections");
+  return null;
 }

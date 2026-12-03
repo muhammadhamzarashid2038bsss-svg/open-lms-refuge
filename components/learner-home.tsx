@@ -1,23 +1,20 @@
 import Link from "next/link";
-import { TodayClasses } from "@/components/today-classes";
 import { secondaryButtonClass } from "@/components/ui";
-import { Alert } from "@/src/components/ui/alert";
 import { Card, cardSurface } from "@/src/components/ui/card";
 import { cx } from "@/src/components/ui/tones";
-import type { TodayResult } from "@/lib/data/timetable";
 import { semesterLabel } from "@/lib/lms/resources";
 
-// A learner on a shared phone opens this page to find today's class first.
-// The menu scrolls to #today. That target has to stay when the center clock
-// cannot be read, or the menu item looks frozen.
+// The weekly timetable on the home page is the learner's schedule. A second
+// "today" list repeated the same classes and made a shared phone longer to scroll.
 
 export type LearnerSectionSummary = {
   id: string;
   name: string;
   courseTitle: string;
-  academicYear: number;
-  semester: string;
+  academicYear: number | null;
+  semester: string | null;
   downloadableCount: number;
+  activeOfferings?: { id: string; courseTitle: string }[];
 };
 
 export function LearnerHome({
@@ -25,29 +22,19 @@ export function LearnerHome({
   attendanceCount,
   gradeCount,
   sections,
-  today,
 }: {
   learnerCode: string;
   attendanceCount: number;
   gradeCount: number;
   sections: LearnerSectionSummary[];
-  today: TodayResult;
 }) {
   return (
     <>
-      {today.ok ? (
-        <TodayClasses classes={today.classes} />
-      ) : (
-        <section id="today" data-nav-target="" aria-labelledby="today-heading" className="flex flex-col gap-3">
-          <h2 id="today-heading" className="text-xl font-semibold">
-            Today&apos;s classes
-          </h2>
-          <Alert variant="error" title="Not opened">{today.message}</Alert>
-        </section>
-      )}
       <section id="sections" data-nav-target="" className="flex flex-col gap-3">
         <h2 className="text-xl font-semibold">Your sections</h2>
-        {sections.length === 0 ? <p className="text-lg">No section yet.</p> : null}
+        {sections.length === 0 ? (
+          <p className="text-lg">You are not enrolled in a group right now. Ask your centre director if this looks wrong.</p>
+        ) : null}
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {sections.map((section) => {
             const hasFiles = section.downloadableCount > 0;
@@ -64,10 +51,24 @@ export function LearnerHome({
                 )}
               >
                 <h3 className="min-w-0 break-words text-xl font-semibold">{section.name}</h3>
-                <p className="min-w-0 break-words text-lg">{section.courseTitle}</p>
-                <p className="text-lg">
-                  {section.academicYear} · {semesterLabel(section.semester)}
-                </p>
+                {section.activeOfferings && section.activeOfferings.length > 1 ? (
+                  <ul className="flex flex-col gap-1">
+                    {section.activeOfferings.map((offering) => (
+                      <li key={offering.id}>
+                        <Link className="text-lg underline" href={`/student/offerings/${offering.id}`}>
+                          {offering.courseTitle}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="min-w-0 break-words text-lg">{section.courseTitle}</p>
+                )}
+                {section.academicYear != null && section.semester ? (
+                  <p className="text-lg">
+                    {section.academicYear} · {semesterLabel(section.semester)}
+                  </p>
+                ) : null}
                 <p className={`text-lg ${hasFiles ? "font-semibold" : ""}`}>
                   {hasFiles
                     ? `${section.downloadableCount} downloadable file${section.downloadableCount === 1 ? "" : "s"}.`

@@ -47,6 +47,9 @@ export async function timetableResponse(
   if (!actor) return unauthorized();
   const result = await readWeeklyTimetable(actor, sectionId, weekOf);
   if (result.kind === "hidden") return hidden();
+  if (result.kind === "choose-offering") {
+    return { status: 400, body: { error: "This group has more than one subject. Open the subject you mean." } };
+  }
   if (result.kind === "invalid-timezone") {
     return { status: 400, body: { error: "The center clock setting needs a fix before the timetable can be shown." } };
   }

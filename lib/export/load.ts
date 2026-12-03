@@ -30,8 +30,10 @@ export async function loadExportFacts(
     select: { learnerId: true, sectionId: true, status: true, enrolledOn: true, withdrawnOn: true, completedOn: true },
   });
   const sessions = await tx.classSession.findMany({
-    where: { section: { course: { centerId: input.centerId } } },
-    select: { id: true, sectionId: true, startsAt: true, status: true },
+    // A learner group can exist before a subject is linked. Centre ownership
+    // is the section's own centre, so those meetings stay in the grant numbers.
+    where: { section: { centerId: input.centerId } },
+    select: { id: true, sectionId: true, offeringId: true, startsAt: true, status: true },
   });
   const sessionIds = sessions.map((session) => session.id);
   const attendance = sessionIds.length
@@ -50,8 +52,8 @@ export async function loadExportFacts(
       })
     : [];
   const assignments = await tx.assignment.findMany({
-    where: { section: { course: { centerId: input.centerId } } },
-    select: { id: true, sectionId: true, kind: true, dueAt: true, maxPoints: true },
+    where: { section: { centerId: input.centerId } },
+    select: { id: true, sectionId: true, offeringId: true, kind: true, dueAt: true, maxPoints: true },
   });
   const assignmentIds = assignments.map((assignment) => assignment.id);
   const grades = assignmentIds.length

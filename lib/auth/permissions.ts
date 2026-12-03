@@ -1,9 +1,10 @@
 // Least privilege for a learning center (SYS-1).
-// Learners see their own records and the materials for sections they attend.
-// Teachers see the sections they are assigned to now, including learners there.
-// Directors see their own center, including the optional phone number.
-// Admins manage accounts. They do not get a back door into grades or notes.
-// A switched-off account cannot do any of this, even if an old cookie remains.
+// Learners see their own records and the materials for offerings they attend.
+// Teachers see the course offerings assigned to them now, not every subject
+// taught to the same learner group. Directors see their own center, including
+// the optional phone number. Admins manage accounts and the catalogue. They
+// do not get a back door into grades or notes. A switched-off account cannot
+// do any of this, even if an old cookie remains.
 
 export const ROLES = ["STUDENT", "TEACHER", "CENTER_DIRECTOR", "ADMIN"] as const;
 export type RoleName = (typeof ROLES)[number];
@@ -15,8 +16,14 @@ export type Actor = {
   active: boolean;
   displayName: string;
   learnerId: string | null;
+  /// Sections of the offerings this teacher is assigned to now. Not a second
+  /// permission to every subject in that group.
   assignedSectionIds: string[];
+  /// Offerings this teacher may teach now. Dates and accessClosed are already applied.
+  assignedOfferingIds: string[];
   enrolledSectionIds: string[];
+  /// Active offerings of the sections this learner attends.
+  enrolledOfferingIds: string[];
 };
 
 export type LearnerScope = {
@@ -36,7 +43,68 @@ export type ResourceScope = {
   centerId: string;
   sectionId: string | null;
   courseSectionIds: string[];
+  /// Set when the material belongs to one offering.
+  offeringId?: string | null;
+  /// Offerings of the resource's course. Used for a course-wide file, which has
+  /// neither a section nor an offering. It must not open a section-only file.
+  courseOfferingIds?: string[];
+  /// A file with a section and no offering. True only when that section's stored
+  /// course is this file's course, or the section has exactly one active offering
+  /// of this file's course. Missing or false keeps the file closed for a learner.
+  legacyCourseMatch?: boolean;
+  /// The same old group file, for a teacher. True only when that teacher is
+  /// assigned to the active offering of this file's course on this exact group.
+  /// Missing or false keeps the file closed.
+  legacyTeacherMatch?: boolean;
 };
+
+/// A section-only file left over from before offerings. The section's own course
+/// is a match. Otherwise exactly one active offering of this file's course on
+/// that section is a match. Zero or several means we do not guess.
+export function legacySectionCourseMatch(input: {
+  resourceCourseId: string;
+  sectionCourseId: string | null;
+  matchingActiveOfferingCount: number;
+}): boolean {
+  if (input.sectionCourseId !== null && input.sectionCourseId === input.resourceCourseId) return true;
+  return input.matchingActiveOfferingCount === 1;
+}
+
+/// courseOfferings must belong to this file's course. A learner only reaches
+/// this when the file names a section and no offering.
+export function legacyMatchForLearner(input: {
+  sectionId: string | null;
+  offeringId: string | null;
+  resourceCourseId: string;
+  sectionCourseId: string | null;
+  courseOfferings: { sectionId: string; active: boolean }[];
+}): boolean | undefined {
+  if (input.offeringId || !input.sectionId) return undefined;
+  const matchingActiveOfferingCount = input.courseOfferings.filter(
+    (offering) => offering.active && offering.sectionId === input.sectionId,
+  ).length;
+  return legacySectionCourseMatch({
+    resourceCourseId: input.resourceCourseId,
+    sectionCourseId: input.sectionCourseId,
+    matchingActiveOfferingCount,
+  });
+}
+
+/// courseOfferings must belong to this file's course. A teacher reaches this
+/// only for a file that names a group and no offering. The assigned offering
+/// must be that course on that same group, and it must still be active.
+export function legacyMatchForTeacher(input: {
+  sectionId: string | null;
+  offeringId: string | null;
+  courseOfferings: { id: string; sectionId: string; active: boolean }[];
+  assignedOfferingIds: string[];
+}): boolean | undefined {
+  if (input.offeringId || !input.sectionId) return undefined;
+  return input.courseOfferings.some(
+    (offering) =>
+      offering.active && offering.sectionId === input.sectionId && input.assignedOfferingIds.includes(offering.id),
+  );
+}
 
 export type AccountScope = {
   id: string;
@@ -101,20 +169,64 @@ export function canViewPerformance(actor: Actor, section: SectionScope): boolean
   return false;
 }
 
+function sharesOffering(ids: string[], offeringIds: string[] | undefined): boolean {
+  if (!offeringIds || offeringIds.length === 0) return false;
+  return offeringIds.some((offeringId) => ids.includes(offeringId));
+}
+
 export function canReadResource(actor: Actor, resource: ResourceScope): boolean {
-  if (!activeActor(actor) || !sharesCenter(actor, resource.centerId)) return false;
+  if (!activeActor(actor)) return false;
+  // An administrator can read a file or reading list that belongs to the whole
+  // subject. A resource tied to one learner group, or to one offering, stays
+  // with the director and the people assigned to that group. This does not
+  // open grades or private notes.
+  if (actor.role === "ADMIN") {
+    return resource.centerId.length > 0 && !resource.sectionId && !resource.offeringId;
+  }
+  if (!sharesCenter(actor, resource.centerId)) return false;
   if (actor.role === "CENTER_DIRECTOR") return true;
-  if (actor.role === "ADMIN") return false;
+  if (resource.offeringId) {
+    if (actor.role === "STUDENT") return actor.enrolledOfferingIds.includes(resource.offeringId);
+    if (actor.role === "TEACHER") return actor.assignedOfferingIds.includes(resource.offeringId);
+    return false;
+  }
+  // A section-only file is not course-wide. Another group studying the same
+  // course must not receive it, and a missing course match stays closed.
+  if (actor.role === "STUDENT" && resource.sectionId) {
+    if (!learnerHasSection(actor, resource.sectionId)) return false;
+    return resource.legacyCourseMatch === true;
+  }
+  // A teacher of the same course in another group does not receive the file.
+  // The assignment has to be the active offering of this course on this group.
+  if (actor.role === "TEACHER" && resource.sectionId) {
+    if (!teacherHasSection(actor, resource.sectionId)) return false;
+    return resource.legacyTeacherMatch === true;
+  }
+  // Course-wide files have no group. A person assigned to one active offering
+  // of that course can read them. This list must not open a group file.
+  if (!resource.sectionId && resource.courseOfferingIds) {
+    if (actor.role === "STUDENT") return sharesOffering(actor.enrolledOfferingIds, resource.courseOfferingIds);
+    if (actor.role === "TEACHER") return sharesOffering(actor.assignedOfferingIds, resource.courseOfferingIds);
+    return false;
+  }
   const sectionIds = resource.sectionId ? [resource.sectionId] : resource.courseSectionIds;
   if (actor.role === "STUDENT") return sectionIds.some((sectionId) => learnerHasSection(actor, sectionId));
   if (actor.role === "TEACHER") return sectionIds.some((sectionId) => teacherHasSection(actor, sectionId));
   return false;
 }
 
-// LMS-1: teachers change materials only for sections they staff; directors cover the center.
+/// Creating a course, a learner group, or an offering is catalogue work.
+/// Directors do it for their own centre. Administrators do it for the centres
+/// they already administer. Teachers do not.
 export function canManageCourse(actor: Actor, centerId: string): boolean {
-  if (!activeActor(actor) || !sharesCenter(actor, centerId)) return false;
-  return actor.role === "TEACHER" || actor.role === "CENTER_DIRECTOR";
+  if (!activeActor(actor) || centerId.length === 0) return false;
+  if (actor.role === "ADMIN") return true;
+  return actor.role === "CENTER_DIRECTOR" && sharesCenter(actor, centerId);
+}
+
+export function canBrowseCourses(actor: Actor): boolean {
+  if (!activeActor(actor)) return false;
+  return actor.role === "ADMIN" || actor.role === "CENTER_DIRECTOR" || actor.role === "TEACHER";
 }
 
 // Teachers edit the timetable only for sections they are assigned to now.
@@ -134,39 +246,53 @@ export function canRecordAttendance(actor: Actor, section: SectionScope): boolea
 // Grades and progress notes belong to the teacher assigned to that section now.
 // A director, an admin, or a learner is not given this job only because they
 // can sign in. Conflict review uses the same rule.
-export function canEditAssignedRecords(actor: Actor, section: SectionScope): boolean {
+export function canEditAssignedRecords(
+  actor: Actor,
+  section: SectionScope,
+  offeringId?: string | null,
+): boolean {
   if (!activeActor(actor) || actor.role !== "TEACHER") return false;
   if (!sharesCenter(actor, section.centerId)) return false;
+  if (offeringId) return actor.assignedOfferingIds.includes(offeringId);
+  if (offeringId === null) return false;
   return teacherHasSection(actor, section.id);
 }
 
 // Reading a progress note is separate from editing one. The assigned teacher
 // and the center director can read. A director does not gain the edit or
 // conflict-resolution job through this check. Admins and learners do not.
-export function canViewProgressNote(actor: Actor, note: { centerId: string; sectionId: string }): boolean {
+export function canViewProgressNote(
+  actor: Actor,
+  note: { centerId: string; sectionId: string; offeringId?: string | null },
+): boolean {
   if (!activeActor(actor) || !sharesCenter(actor, note.centerId)) return false;
   if (actor.role === "CENTER_DIRECTOR") return true;
-  if (actor.role === "TEACHER") return teacherHasSection(actor, note.sectionId);
+  if (actor.role === "TEACHER") {
+    if (note.offeringId) return actor.assignedOfferingIds.includes(note.offeringId);
+    if (note.offeringId === null) return false;
+    return teacherHasSection(actor, note.sectionId);
+  }
   return false;
 }
 
-/// The incoming teacher sees a pack only when it was assigned to them and they
-/// still teach that section. A director sees the center. An admin does not
-/// receive progress-note text through a handoff.
+/// The incoming teacher sees a pack only when it names one offering they still
+/// teach. An older pack with no offering is section-wide and is not guessed.
+/// A director sees the centre. An admin does not receive note text through a handoff.
 export function canViewHandoff(
   actor: Actor,
-  report: { centerId: string; sectionId: string; assignedToId: string },
+  report: { centerId: string; sectionId: string; assignedToId: string; offeringId?: string | null },
 ): boolean {
   if (!activeActor(actor) || !sharesCenter(actor, report.centerId)) return false;
   if (actor.role === "CENTER_DIRECTOR") return true;
   if (actor.role === "TEACHER") {
+    if (!report.offeringId || !actor.assignedOfferingIds.includes(report.offeringId)) return false;
     return actor.id === report.assignedToId && teacherHasSection(actor, report.sectionId);
   }
   return false;
 }
 
-/// Section staffing uses the existing SectionTeacher rows. Admins manage any
-/// center. A director manages only their own. This is not a second assignment list.
+/// Directors and administrators change who teaches a subject. Admins manage any
+/// centre. A director manages only their own. Teaching rows live on the offering.
 export function canReassignSection(actor: Actor, section: SectionScope): boolean {
   if (!activeActor(actor)) return false;
   if (actor.role === "ADMIN") return true;
@@ -208,9 +334,19 @@ export function canManageCenterRisk(actor: Actor, centerId: string): boolean {
 }
 
 export function canManageResource(actor: Actor, resource: ResourceScope): boolean {
-  if (!activeActor(actor) || !sharesCenter(actor, resource.centerId)) return false;
+  if (!activeActor(actor)) return false;
+  // An administrator can add a file or a reading list for the whole subject.
+  // A file tied to one group stays with the director and the assigned teacher.
+  if (actor.role === "ADMIN") {
+    return resource.centerId.length > 0 && !resource.sectionId && !resource.offeringId;
+  }
+  if (!sharesCenter(actor, resource.centerId)) return false;
   if (actor.role === "CENTER_DIRECTOR") return true;
   if (actor.role !== "TEACHER") return false;
+  if (resource.offeringId) return actor.assignedOfferingIds.includes(resource.offeringId);
+  if (!resource.sectionId && resource.courseOfferingIds) {
+    return sharesOffering(actor.assignedOfferingIds, resource.courseOfferingIds);
+  }
   const sectionIds = resource.sectionId ? [resource.sectionId] : resource.courseSectionIds;
   return sectionIds.some((sectionId) => teacherHasSection(actor, sectionId));
 }
@@ -221,6 +357,7 @@ export function canManageResource(actor: Actor, resource: ResourceScope): boolea
 // and canManageResource allows it when the teacher already teaches one of them.
 export function sectionsForMaterialUpload<T extends { id: string }>(actor: Actor, sections: T[]): T[] {
   if (!activeActor(actor)) return [];
+  if (actor.role === "ADMIN") return [];
   if (actor.role === "CENTER_DIRECTOR") return sections;
   if (actor.role !== "TEACHER") return [];
   const assigned = new Set(actor.assignedSectionIds);

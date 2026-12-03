@@ -1,5 +1,6 @@
 // The lists a teacher needs to save a grade or a note on the phone.
-// Only sections assigned to that teacher are included.
+// A learner group can study more than one subject. The phone receives marks
+// and notes only for subjects this teacher is assigned to now.
 
 import { Prisma } from "../../generated/prisma/client";
 import type { Actor } from "../auth/permissions";
@@ -8,6 +9,8 @@ import { parseVersionVector, type VersionVector } from "../sync/version-vector";
 
 export type CatalogSection = {
   id: string;
+  sectionId: string;
+  offeringId: string;
   name: string;
   assignments: { id: string; title: string; maxPoints: string }[];
   learners: { id: string; learnerCode: string; displayName: string }[];
@@ -28,6 +31,7 @@ export type CatalogGrade = {
 export type CatalogNote = {
   id: string;
   sectionId: string;
+  offeringId: string | null;
   learnerId: string;
   skillGaps: string[];
   customSkillTagId: string | null;
@@ -51,24 +55,35 @@ function pointsText(value: Prisma.Decimal | string | number): string {
 export async function loadRecordCatalog(actor: Actor): Promise<RecordCatalog | null> {
   if (!actor.active || actor.role !== "TEACHER") return null;
   const sectionIds = actor.assignedSectionIds;
-  if (sectionIds.length === 0) return { sections: [], grades: [], notes: [], skillTags: [] };
-  const [sections, grades, notes, openConflicts, skillTags] = await Promise.all([
-    prisma.section.findMany({
-      where: { id: { in: sectionIds } },
-      orderBy: { name: "asc" },
+  const offeringIds = actor.assignedOfferingIds;
+  if (sectionIds.length === 0 || offeringIds.length === 0) return { sections: [], grades: [], notes: [], skillTags: [] };
+  const [offerings, grades, notes, openConflicts, skillTags] = await Promise.all([
+    prisma.courseOffering.findMany({
+      where: { id: { in: offeringIds }, active: true, section: { centerId: actor.centerId } },
+      orderBy: [{ course: { title: "asc" } }, { section: { name: "asc" } }],
       select: {
         id: true,
-        name: true,
-        assignments: { orderBy: { title: "asc" }, select: { id: true, title: true, maxPoints: true } },
-        enrollments: {
-          where: { status: "ACTIVE" },
-          orderBy: { learner: { learnerCode: "asc" } },
-          select: { learner: { select: { id: true, learnerCode: true, displayName: true } } },
+        sectionId: true,
+        course: { select: { title: true } },
+        section: {
+          select: {
+            name: true,
+            assignments: {
+              where: { offeringId: { in: offeringIds } },
+              orderBy: { title: "asc" },
+              select: { id: true, title: true, maxPoints: true, offeringId: true },
+            },
+            enrollments: {
+              where: { status: "ACTIVE" },
+              orderBy: { learner: { learnerCode: "asc" } },
+              select: { learner: { select: { id: true, learnerCode: true, displayName: true } } },
+            },
+          },
         },
       },
     }),
     prisma.gradeEntry.findMany({
-      where: { assignment: { sectionId: { in: sectionIds } } },
+      where: { assignment: { sectionId: { in: sectionIds }, offeringId: { in: offeringIds } } },
       select: {
         id: true,
         assignmentId: true,
@@ -79,10 +94,11 @@ export async function loadRecordCatalog(actor: Actor): Promise<RecordCatalog | n
       },
     }),
     prisma.progressNote.findMany({
-      where: { sectionId: { in: sectionIds } },
+      where: { sectionId: { in: sectionIds }, offeringId: { in: offeringIds } },
       select: {
         id: true,
         sectionId: true,
+        offeringId: true,
         learnerId: true,
         skillGaps: true,
         customSkillTagId: true,
@@ -94,8 +110,8 @@ export async function loadRecordCatalog(actor: Actor): Promise<RecordCatalog | n
       where: {
         state: "OPEN",
         OR: [
-          { gradeEntry: { assignment: { sectionId: { in: sectionIds } } } },
-          { progressNote: { sectionId: { in: sectionIds } } },
+          { gradeEntry: { assignment: { sectionId: { in: sectionIds }, offeringId: { in: offeringIds } } } },
+          { progressNote: { sectionId: { in: sectionIds }, offeringId: { in: offeringIds } } },
         ],
       },
       select: { gradeEntryId: true, progressNoteId: true },
@@ -114,6 +130,7 @@ export async function loadRecordCatalog(actor: Actor): Promise<RecordCatalog | n
     return [{
       id: note.id,
       sectionId: note.sectionId,
+      offeringId: note.offeringId,
       learnerId: note.learnerId,
       skillGaps: [...note.skillGaps],
       customSkillTagId: note.customSkillTagId,
@@ -126,15 +143,19 @@ export async function loadRecordCatalog(actor: Actor): Promise<RecordCatalog | n
   // Loading this list is not opening a note, so it writes no view record.
   // The note text stays on the server until one note is requested.
   return {
-    sections: sections.map((section) => ({
-      id: section.id,
-      name: section.name,
-      assignments: section.assignments.map((assignment) => ({
-        id: assignment.id,
-        title: assignment.title,
-        maxPoints: pointsText(assignment.maxPoints),
-      })),
-      learners: section.enrollments.map((enrollment) => enrollment.learner),
+    sections: offerings.map((offering) => ({
+      id: offering.id,
+      sectionId: offering.sectionId,
+      offeringId: offering.id,
+      name: `${offering.course.title} — ${offering.section.name}`,
+      assignments: offering.section.assignments
+        .filter((assignment) => assignment.offeringId === offering.id)
+        .map((assignment) => ({
+          id: assignment.id,
+          title: assignment.title,
+          maxPoints: pointsText(assignment.maxPoints),
+        })),
+      learners: offering.section.enrollments.map((enrollment) => enrollment.learner),
     })),
     grades: grades.flatMap((grade) => {
       const versionVector = parseVersionVector(grade.versionVector);

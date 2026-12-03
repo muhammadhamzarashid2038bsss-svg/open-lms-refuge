@@ -1,15 +1,14 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { ResourceList } from "@/components/resource-list";
-import { Shell } from "@/components/ui";
-import { SectionTabs } from "@/src/components/ui/section-tabs";
+import { secondaryButtonClass, Shell } from "@/components/ui";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
 import { readLearnerSection } from "@/lib/data/courses";
-import { semesterLabel } from "@/lib/lms/resources";
 
 export const instant = false;
+
+const NO_SUBJECTS = "No subjects are currently available for this group.";
 
 export default function StudentSectionPage({ params }: { params: Promise<{ sectionId: string }> }) {
   return (
@@ -28,43 +27,28 @@ async function StudentSection({ params }: { params: Promise<{ sectionId: string 
   if (!section) redirect("/student");
 
   return (
-    <Shell
-      title={section.name}
-      lede={`${section.courseTitle} · ${section.academicYear} · ${semesterLabel(section.semester)}`}
-    >
-      <SectionTabs
-        label="Section"
-        tabs={[
-          {
-            id: "materials",
-            label: "Materials",
-            panel: <ResourceList resources={section.resources} downloadableCount={section.downloadableCount} />,
-          },
-          {
-            id: "links",
-            label: "This section",
-            panel: (
-              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <li>
-                  <Link className="inline-flex min-h-12 items-center underline" href="/student">
-                    Back to learner home
-                  </Link>
-                </li>
-                <li>
-                  <Link className="inline-flex min-h-12 items-center underline" href={`/sections/${section.id}/timetable`}>
-                    Weekly timetable
-                  </Link>
-                </li>
-                <li>
-                  <Link className="inline-flex min-h-12 items-center underline" href="/student/homework">
-                    Homework files
-                  </Link>
-                </li>
-              </ul>
-            ),
-          },
-        ]}
-      />
+    <Shell title={section.name} lede="Choose a subject in this group.">
+      {section.activeOfferings.length === 0 ? <p className="text-lg">{NO_SUBJECTS}</p> : null}
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {section.activeOfferings.map((offering) => (
+          <li key={offering.id} className="flex flex-col gap-2 rounded-lg border-2 border-zinc-950 p-3">
+            <h2 className="text-xl font-semibold">{offering.courseTitle}</h2>
+            <p className="text-lg">{offering.courseTitle} — {section.name}</p>
+            {offering.teacherNames && offering.teacherNames.length > 0 ? (
+              <p className="text-lg">Teacher: {offering.teacherNames.join(", ")}</p>
+            ) : null}
+            {offering.nextClassLabel ? <p className="text-lg">Next class: {offering.nextClassLabel}</p> : null}
+            <Link className={secondaryButtonClass} href={`/student/offerings/${offering.id}`}>
+              Open {offering.courseTitle}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="text-lg">
+        <Link className="underline" href="/student">
+          Back to learner home
+        </Link>
+      </p>
     </Shell>
   );
 }

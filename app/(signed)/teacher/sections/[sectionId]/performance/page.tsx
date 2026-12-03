@@ -1,10 +1,8 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { SectionPerformanceView } from "@/components/performance-dashboard";
-import { Shell } from "@/components/ui";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
-import { loadSectionPerformance } from "@/lib/data/dashboard";
+import { listAssignedOfferings } from "@/lib/data/teacher-offerings";
 
 export const instant = false;
 
@@ -21,16 +19,8 @@ async function TeacherPerformance({ params }: { params: Promise<{ sectionId: str
   const actor = await getActor();
   const guard = pageGuard(actor, "TEACHER");
   if (!guard.ok) redirect(guard.redirectTo);
-  const model = actor ? await loadSectionPerformance(actor, sectionId) : null;
-  if (!model) redirect("/teacher");
-  return (
-    <Shell wide="performance" title={`${model.sectionName} performance`} lede={`${model.courseTitle}. Grades, files, and attendance stay in separate columns.`}>
-      <SectionPerformanceView
-        model={model}
-        backHref="/teacher"
-        backLabel="Back to teacher home"
-        learnerHref={(learnerId) => `/teacher/sections/${model.sectionId}/performance/${learnerId}`}
-      />
-    </Shell>
-  );
+  const offerings = actor ? (await listAssignedOfferings(actor)).filter((offering) => offering.sectionId === sectionId) : [];
+  if (offerings.length === 1) redirect(`/teacher/offerings/${offerings[0].id}/performance`);
+  redirect("/teacher/sections");
+  return null;
 }

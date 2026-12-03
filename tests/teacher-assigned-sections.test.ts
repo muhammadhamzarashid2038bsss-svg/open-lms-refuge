@@ -11,7 +11,9 @@ function actor(role: Actor["role"], assignedSectionIds: string[] = []): Actor {
     displayName: "Test",
     learnerId: null,
     assignedSectionIds,
+    assignedOfferingIds: [],
     enrolledSectionIds: [],
+    enrolledOfferingIds: [],
   };
 }
 
@@ -53,7 +55,7 @@ describe("teacher landing access", () => {
     expect(sections.map((section) => section.id)).toEqual(["section-morning"]);
     expect(where).toEqual({
       id: { in: ["section-morning"] },
-      course: { centerId: "center-a" },
+      centerId: "center-a",
     });
   });
 });

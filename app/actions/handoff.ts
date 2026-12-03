@@ -9,16 +9,16 @@ export async function reassignSectionAction(formData: FormData): Promise<void> {
   if (!actor) redirect("/");
   const home = actor.role === "ADMIN" ? "/admin" : "/director";
   const raw = String(formData.get("assignment") ?? "");
-  const [sectionId, outgoingTeacherId] = raw.split("|");
+  const [offeringId, outgoingTeacherId] = raw.split("|");
   const incomingRaw = String(formData.get("incomingTeacherId") ?? "").trim();
   const result = await reassignSectionTeacher(actor, {
-    sectionId: sectionId ?? "",
+    offeringId: offeringId ?? "",
     outgoingTeacherId: outgoingTeacherId ?? "",
     incomingTeacherId: incomingRaw.length > 0 ? incomingRaw : null,
   });
   if (result.status === "saved") {
     const notice = result.sameDayAccess
-      ? "The handoff report is ready. This assignment started today, so the outgoing teacher still has the section through the end of this UTC day."
+      ? "The handoff report is ready. This assignment started today, so the outgoing teacher still has this subject through the end of this UTC day."
       : "The handoff report is ready for the recipient.";
     redirect(`${home}?notice=${encodeURIComponent(notice)}`);
   }
@@ -34,14 +34,14 @@ export async function assignUnstaffedSectionAction(formData: FormData): Promise<
   if (!actor) redirect("/");
   const home = actor.role === "ADMIN" ? "/admin" : "/director";
   const raw = String(formData.get("assignment") ?? "");
-  const [sectionId, teacherId] = raw.split("|");
+  const [offeringId, teacherId] = raw.split("|");
   const result = await assignTeacherToUnstaffedSection(actor, {
-    sectionId: sectionId ?? "",
+    offeringId: offeringId ?? "",
     teacherId: teacherId ?? "",
   });
   if (result.status === "saved") {
     redirect(`${home}?notice=${encodeURIComponent(
-      "The teacher is assigned to that section from today. No new handoff report was created.",
+      "The teacher is assigned to that subject from today. No new handoff report was created.",
     )}`);
   }
   if (result.status === "invalid") redirect(`${home}?notice=${encodeURIComponent(result.message)}`);

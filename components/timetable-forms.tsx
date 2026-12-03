@@ -116,10 +116,12 @@ export function AddSessionForm({
   sectionId,
   weekOf,
   resources,
+  offeringId = null,
 }: {
   sectionId: string;
   weekOf: string;
   resources: ResourceOption[];
+  offeringId?: string | null;
 }) {
   const [state, action, pending] = useActionState(createTimetableAction, initial);
   const [deliveryMode, setDeliveryMode] = useState("IN_PERSON");
@@ -128,6 +130,7 @@ export function AddSessionForm({
       <h2 className="text-xl font-semibold">Add a class</h2>
       <input type="hidden" name="sectionId" value={sectionId} />
       <input type="hidden" name="weekOf" value={weekOf} />
+      {offeringId ? <input type="hidden" name="offeringId" value={offeringId} /> : null}
       <SessionFields deliveryMode={deliveryMode} resources={resources} onMode={setDeliveryMode} />
       {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
       <button className={buttonClass} type="submit" disabled={pending}>
@@ -142,10 +145,12 @@ export function EditSessionForm({
   weekOf,
   resources,
   session,
+  offeringId = null,
 }: {
   sectionId: string;
   weekOf: string;
   resources: ResourceOption[];
+  offeringId?: string | null;
   session: {
     id: string;
     title: string;
@@ -168,6 +173,7 @@ export function EditSessionForm({
         <input type="hidden" name="sectionId" value={sectionId} />
         <input type="hidden" name="sessionId" value={session.id} />
         <input type="hidden" name="weekOf" value={weekOf} />
+        {offeringId ? <input type="hidden" name="offeringId" value={offeringId} /> : null}
         <SessionFields
           title={session.title}
           weekday={session.weekday}

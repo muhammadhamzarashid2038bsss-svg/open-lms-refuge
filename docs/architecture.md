@@ -1,6 +1,6 @@
 # Architecture
 
-This page describes the system that is built on `main` at the start of Day 18 (commit `0d2acd0`, 2026-11-16). It was checked against the Prisma schema, the phone storage code, the sync and export modules, and the tests named under each diagram. The private-file notes below were updated on 27 November 2026, after Backblaze B2 was connected. The rest of this page is still that Day 18 picture.
+This page describes the system that is built on `main` at the start of Day 18 (commit `0d2acd0`, 2026-11-16). It was checked against the Prisma schema, the phone storage code, the sync and export modules, and the tests named under each diagram. The private-file notes below were updated on 27 November 2026, after Backblaze B2 was connected. The teaching relationships in Diagram 5 were updated in December 2026 for course offerings. Sync, storage, and export descriptions stay the Day 18 picture unless a later sentence says otherwise. This page is not a release note.
 
 A feature that appears in `docs/PRD.md` is included here only when the code does it. Planned work is named as planned. The table guide in `docs/DATABASE.md` still explains each table. The three diagrams on that page are a subset. This page is the full picture.
 
@@ -318,7 +318,7 @@ These names in the requirements are not separate models:
 - Attendance history is more rows in `AttendanceRecord`. A correction inserts a new row. `clientEventId` is unique. There is no version vector on attendance.
 - Version history for editable records is `GradeEntryVersion` and `ProgressNoteVersion`.
 - Submission metadata is columns on `Submission`: size, MIME type, SHA-256 checksum, private storage key, and upload state. The bytes are not in PostgreSQL. `FileUploadQueueItem` is the server retry row. It has no link to `JsonSyncBatch`.
-- The timetable is `ClassSession`. There is no second weekly table. Weekday and clock time are read from `startsAt` and `endsAt` in the center timezone. Saved instants stay in UTC. A donor export uses that same timezone when it turns the reporting period and those instants into calendar dates.
+- The timetable is `ClassSession`. There is no second weekly table. A meeting belongs to one course offering. Weekday and clock time are read from `startsAt` and `endsAt` in the center timezone. Saved instants stay in UTC. A donor export uses that same timezone when it turns the reporting period and those instants into calendar dates. Three checks refuse a clash: the same subject cannot overlap itself, the same learner group cannot be in two classes at once, and one teacher cannot be booked twice, including a class that remains on a retired subject when that assignment still covers the day and the class was not cancelled. The save locks the offering, the group, and the teacher for that transaction. Adjacent classes are allowed. A cancelled class does not block.
 - `JsonSyncItem.entityId` and `AuditLog.entityId` are identifiers copied onto the row. They are not foreign keys, so the diagram does not draw them as relationships.
 - `LessonProgress`, handoff reports, risk flags, skill tags, and login throttles are real tables. They are listed after the diagram so this picture can stay on the sync, teaching, and export relationships.
 
@@ -336,7 +336,7 @@ erDiagram
 
   User ||--o| LearnerProfile : "student account"
   User ||--o{ AuthSession : "signs in"
-  User ||--o{ SectionTeacher : "teaches"
+  User ||--o{ OfferingTeacher : "teaches"
   User ||--o{ AttendanceRecord : "records"
   User ||--o{ GradeEntry : "records mark"
   User ||--o{ Submission : "submits"
@@ -355,14 +355,17 @@ erDiagram
   LearnerProfile ||--o{ Submission : "uploads"
   LearnerProfile ||--o{ ProgressNote : "noted about"
 
-  Course ||--o{ Section : "splits into"
-  Course ||--o{ Resource : "has"
-  Section ||--o{ Enrollment : "includes"
-  Section ||--o{ SectionTeacher : "staffed by"
-  Section ||--o{ ClassSession : "meets"
-  Section ||--o{ Assignment : "sets"
-  Section ||--o{ ProgressNote : "context"
-  Resource }o--o| Section : "optional section"
+  Course ||--o{ CourseOffering : "taught as"
+  Section ||--o{ CourseOffering : "studies"
+  Section ||--o{ Enrollment : "includes learners"
+  CourseOffering ||--o{ OfferingTeacher : "staffed by"
+  CourseOffering ||--o{ ClassSession : "meets"
+  CourseOffering ||--o{ Assignment : "sets work"
+  CourseOffering ||--o{ ProgressNote : "notes"
+  CourseOffering |o--o{ HandoffReport : "one transition pack"
+  Course ||--o{ Resource : "course-wide file"
+  CourseOffering |o--o{ Resource : "optional subject file"
+  Section |o--o{ Resource : "older group file"
 
   ClassSession ||--o{ AttendanceRecord : "records"
   ClassSession }o--o| Resource : "optional material"

@@ -28,6 +28,8 @@ const catalog: RecordCatalog = {
   sections: [
     {
       id: sectionId,
+      sectionId,
+      offeringId: sectionId,
       name: "Morning Group",
       assignments: [{ id: "00000000-0000-4000-8000-00000000044f", title: "Demo midterm paper", maxPoints: "100.00" }],
       learners: [{ id: learnerId, learnerCode: "LNR-0001", displayName: "Demo Learner 01" }],
@@ -39,6 +41,7 @@ const catalog: RecordCatalog = {
     {
       id: otherId,
       sectionId,
+      offeringId: sectionId,
       learnerId,
       skillGaps: ["WRITING"],
       customSkillTagId: null,
@@ -50,6 +53,7 @@ const catalog: RecordCatalog = {
     {
       id: readingId,
       sectionId,
+      offeringId: sectionId,
       learnerId,
       skillGaps: ["READING"],
       customSkillTagId: null,

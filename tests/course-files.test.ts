@@ -21,6 +21,15 @@ const CENTER = "00000000-0000-4000-8000-0000000000c1";
 const COURSE = "00000000-0000-4000-8000-0000000000a9";
 const MORNING = "00000000-0000-4000-8000-0000000000b1";
 const AFTERNOON = "00000000-0000-4000-8000-0000000000b2";
+const SHARED = "00000000-0000-4000-8000-0000000000b5";
+const MORNING_OFFERING = "00000000-0000-4000-8000-0000000000c3";
+const AFTERNOON_OFFERING = "00000000-0000-4000-8000-0000000000c4";
+const SHARED_A = "00000000-0000-4000-8000-0000000000c5";
+const SHARED_B = "00000000-0000-4000-8000-0000000000c6";
+const OFFERING_BY_SECTION: Record<string, string> = {
+  [MORNING]: MORNING_OFFERING,
+  [AFTERNOON]: AFTERNOON_OFFERING,
+};
 const TEACHER = "00000000-0000-4000-8000-0000000000e1";
 const OTHER = "00000000-0000-4000-8000-0000000000e2";
 const DIRECTOR = "00000000-0000-4000-8000-0000000000e3";
@@ -34,7 +43,12 @@ function teacher(id: string, sections: string[]): Actor {
     displayName: "Teacher",
     learnerId: null,
     assignedSectionIds: sections,
+    assignedOfferingIds: sections.flatMap((sectionId) => {
+      const offeringId = OFFERING_BY_SECTION[sectionId];
+      return offeringId ? [offeringId] : [];
+    }),
     enrolledSectionIds: [],
+    enrolledOfferingIds: [],
   };
 }
 
@@ -47,7 +61,9 @@ function learner(sections: string[]): Actor {
     displayName: "Learner",
     learnerId: "00000000-0000-4000-8000-0000000000a1",
     assignedSectionIds: [],
+    assignedOfferingIds: [],
     enrolledSectionIds: sections,
+    enrolledOfferingIds: [],
   };
 }
 
@@ -55,7 +71,24 @@ class MemoryCourseDb implements CourseFileDb {
   rows: VerifiedCourseFile[] = [];
   async course(id: string) {
     if (id !== COURSE) return null;
-    return { id: COURSE, centerId: CENTER, sectionIds: [MORNING, AFTERNOON] };
+    return {
+      id: COURSE,
+      centerId: CENTER,
+      sectionIds: [MORNING, AFTERNOON, SHARED],
+      offeringIds: [MORNING_OFFERING, AFTERNOON_OFFERING, SHARED_A, SHARED_B],
+    };
+  }
+  async offering() {
+    return null;
+  }
+  async sectionOfferings(sectionId: string) {
+    if (sectionId === MORNING) return [{ id: MORNING_OFFERING, active: true }];
+    if (sectionId === AFTERNOON) return [{ id: AFTERNOON_OFFERING, active: true }];
+    if (sectionId === SHARED) return [
+      { id: SHARED_A, active: true },
+      { id: SHARED_B, active: true },
+    ];
+    return [];
   }
   async resource(id: string) {
     return this.rows.find((row) => row.id === id) ?? null;
@@ -295,9 +328,20 @@ describe("course PDF and MP3 uploads", () => {
       { courseId: COURSE, sectionId: AFTERNOON, title: "Director sheet", ...file },
       deps,
     );
+    const sharedTeacher = {
+      ...teacher(OTHER, [SHARED]),
+      assignedOfferingIds: [SHARED_A],
+    };
+    const shared = await beginCourseUpload(
+      sharedTeacher,
+      { courseId: COURSE, sectionId: SHARED, title: "Do not guess a subject", ...file },
+      deps,
+    );
     expect(own.status).toBe(200);
     expect(whole.status).toBe(200);
     expect(other.status).toBe(404);
+    expect(shared.status).toBe(404);
+    expect(shared.body.uploadUrl).toBeUndefined();
     expect(director.status).toBe(200);
     expect(storage.puts).toHaveLength(3);
     expect(db.rows).toHaveLength(0);
@@ -395,15 +439,28 @@ describe("course PDF and MP3 uploads", () => {
       deps,
     );
     expect(learnerStart.status).toBe(404);
-    expect(adminStart.status).toBe(404);
+    expect(adminStart.status).toBe(200);
     expect(outsider.status).toBe(404);
+    const adminSection = await beginCourseUpload(
+      { ...teacher("00000000-0000-4000-8000-0000000000e4", [MORNING]), role: "ADMIN" },
+      {
+        courseId: COURSE,
+        sectionId: MORNING,
+        title: "Admin section upload",
+        resourceType: "PDF",
+        byteSize: 32,
+        checksumSha256: "cd".repeat(32),
+      },
+      deps,
+    );
+    expect(adminSection.status).toBe(404);
     const director = await beginCourseUpload(
       { ...teacher(DIRECTOR, []), role: "CENTER_DIRECTOR" },
       { courseId: COURSE, title: "Director PDF", resourceType: "PDF", byteSize: pdfBytes().length, checksumSha256: checksum(pdfBytes()) },
       deps,
     );
     expect(director.status).toBe(200);
-    expect(storage.puts).toHaveLength(1);
+    expect(storage.puts).toHaveLength(2);
   });
 
   it("does not accept a typed storage key as a course file", async () => {

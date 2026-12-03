@@ -9,12 +9,13 @@ import { buttonClass, inputClass, labelClass } from "./ui";
 
 const initial: FormState = {};
 
-export function CreateAssignmentForm({ sectionId }: { sectionId: string }) {
+export function CreateAssignmentForm({ sectionId, offeringId }: { sectionId: string; offeringId?: string }) {
   const [state, action, pending] = useActionState(createAssignmentAction, initial);
   return (
     <FormCard action={action}>
       <h2 className="text-xl font-semibold">New assignment</h2>
       <input type="hidden" name="sectionId" value={sectionId} />
+      {offeringId ? <input type="hidden" name="offeringId" value={offeringId} /> : null}
       <FormFields>
       <label className={labelClass}>
         Name

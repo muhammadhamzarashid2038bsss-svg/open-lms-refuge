@@ -1,73 +1,70 @@
 import Link from "next/link";
-import { secondaryButtonClass } from "./ui";
+import { buttonClass, secondaryButtonClass } from "./ui";
 
-// A teacher on a shared phone needs a page that starts the job they named.
-// Attendance and the gradebook used to scroll the home page, so the tap
-// looked frozen. These cards only link to the timetable and gradebook that
-// already exist.
+export const NO_ASSIGNED_SUBJECTS = "You don't have any subjects assigned yet. Contact your centre director.";
 
-export type TeacherSectionCard = {
+export type TeacherOfferingCard = {
   id: string;
-  name: string;
-  course: { title: string };
+  sectionId: string;
+  label: string;
+  courseTitle: string;
+  sectionName: string;
 };
 
-export const NO_ASSIGNED_SECTIONS = "You don't have any sections assigned yet. Contact your centre director.";
+function timetableHref(offering: TeacherOfferingCard): string {
+  return `/sections/${offering.sectionId}/timetable?offeringId=${offering.id}`;
+}
 
 export function TeacherSectionList({
-  sections,
+  offerings,
   mode,
 }: {
-  sections: TeacherSectionCard[];
+  offerings: TeacherOfferingCard[];
   mode: "sections" | "attendance" | "gradebook";
 }) {
-  if (sections.length === 0) {
-    return <p className="text-lg">{NO_ASSIGNED_SECTIONS}</p>;
+  if (offerings.length === 0) {
+    return <p className="text-lg">{NO_ASSIGNED_SUBJECTS}</p>;
   }
+
   return (
-    <table className="w-full min-w-0 border-collapse text-left">
-      <thead className="hidden md:table-header-group">
-        <tr>
-          <th className="px-3 py-2 text-lg">Section</th>
-          <th className="px-3 py-2 text-lg">Course</th>
-          <th className="px-3 py-2 text-lg">Open</th>
-        </tr>
-      </thead>
-      <tbody>
-        {sections.map((section) => (
-          <tr key={section.id} className="flex flex-col gap-2 border-b border-ink/15 py-3 md:table-row">
-            <td className="block min-w-0 px-1 md:table-cell md:px-3 md:py-3">
-              <h2 className="break-words text-xl font-semibold">{section.name}</h2>
-            </td>
-            <td className="block min-w-0 break-words px-1 text-lg md:table-cell md:px-3 md:py-3">{section.course.title}</td>
-            <td className="block min-w-0 px-1 md:table-cell md:px-3 md:py-3">
-              {mode === "attendance" ? (
-                <Link className={secondaryButtonClass} href={`/sections/${section.id}/timetable`}>
-                  Open timetable
-                </Link>
-              ) : null}
-              {mode === "gradebook" ? (
-                <Link className={secondaryButtonClass} href={`/teacher/sections/${section.id}/gradebook`}>
-                  Open gradebook
-                </Link>
-              ) : null}
-              {mode === "sections" ? (
-                <div className="flex flex-col gap-2">
-                  <Link className={secondaryButtonClass} href={`/sections/${section.id}/timetable`}>
-                    Timetable
-                  </Link>
-                  <Link className={secondaryButtonClass} href={`/teacher/sections/${section.id}/gradebook`}>
-                    Gradebook
-                  </Link>
-                  <Link className={secondaryButtonClass} href={`/teacher/sections/${section.id}/performance`}>
-                    Performance
-                  </Link>
-                </div>
-              ) : null}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <ul className="flex flex-col gap-4">
+      {offerings.map((offering) => (
+        <li key={offering.id} className="rounded-2xl border border-ink/15 bg-card p-4">
+          <p className="text-xl font-semibold">{offering.label}</p>
+          <p className="text-lg text-ink-soft">{offering.courseTitle}</p>
+          <p className="text-lg text-ink-soft">{offering.sectionName}</p>
+          {mode === "sections" ? (
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              <Link className={buttonClass} href={`/teacher/offerings/${offering.id}`}>
+                Open subject
+              </Link>
+              <Link className={secondaryButtonClass} href={timetableHref(offering)}>
+                Timetable
+              </Link>
+              <Link className={secondaryButtonClass} href={`/teacher/offerings/${offering.id}/gradebook`}>
+                Gradebook
+              </Link>
+              <Link className={secondaryButtonClass} href={`/teacher/offerings/${offering.id}/performance`}>
+                Performance
+              </Link>
+            </div>
+          ) : null}
+          {mode === "attendance" ? (
+            <div className="mt-3">
+              <Link className={buttonClass} href={timetableHref(offering)}>
+                Take attendance
+              </Link>
+            </div>
+          ) : null}
+          {mode === "gradebook" ? (
+            <div className="mt-3">
+              <Link className={buttonClass} href={`/teacher/offerings/${offering.id}/gradebook`}>
+                Open gradebook
+              </Link>
+            </div>
+          ) : null}
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -97,11 +97,11 @@ export async function collectProhibitedValues(centerId: string, extra: readonly 
         select: { learnerId: true, phoneE164: true },
       }),
       prisma.gradeEntry.findMany({
-        where: { assignment: { section: { course: { centerId } } } },
+        where: { assignment: { section: { centerId } } },
         select: { id: true, academicNote: true, learnerId: true },
       }),
       prisma.gradeEntryVersion.findMany({
-        where: { gradeEntry: { assignment: { section: { course: { centerId } } } } },
+        where: { gradeEntry: { assignment: { section: { centerId } } } },
         select: { id: true, academicNote: true },
       }),
       prisma.progressNote.findMany({
@@ -120,14 +120,14 @@ export async function collectProhibitedValues(centerId: string, extra: readonly 
       }),
       prisma.device.findMany({ where: { centerId }, select: { id: true, label: true } }),
       prisma.submission.findMany({
-        where: { assignment: { section: { course: { centerId } } } },
+        where: { assignment: { section: { centerId } } },
         select: { id: true, storageKey: true, checksumSha256: true, learnerId: true },
       }),
       prisma.enrollment.findMany({ where: { learner: { centerId } }, select: { id: true, learnerId: true, sectionId: true } }),
-      prisma.section.findMany({ where: { course: { centerId } }, select: { id: true, courseId: true } }),
+      prisma.section.findMany({ where: { centerId }, select: { id: true, courseId: true } }),
       prisma.course.findMany({ where: { centerId }, select: { id: true } }),
-      prisma.assignment.findMany({ where: { section: { course: { centerId } } }, select: { id: true, sectionId: true } }),
-      prisma.classSession.findMany({ where: { section: { course: { centerId } } }, select: { id: true, sectionId: true } }),
+      prisma.assignment.findMany({ where: { section: { centerId } }, select: { id: true, sectionId: true } }),
+      prisma.classSession.findMany({ where: { section: { centerId } }, select: { id: true, sectionId: true } }),
     ]);
 
   const values: string[] = [...extra];
@@ -147,7 +147,7 @@ export async function collectProhibitedValues(centerId: string, extra: readonly 
   for (const row of devices) values.push(row.id, row.label);
   for (const row of submissions) values.push(row.id, row.learnerId, row.storageKey, row.checksumSha256);
   for (const row of enrollments) values.push(row.id, row.learnerId, row.sectionId);
-  for (const row of sections) values.push(row.id, row.courseId);
+  for (const row of sections) values.push(row.id, row.courseId ?? "");
   for (const row of courses) values.push(row.id);
   for (const row of assignments) values.push(row.id, row.sectionId);
   for (const row of sessions) values.push(row.id, row.sectionId);

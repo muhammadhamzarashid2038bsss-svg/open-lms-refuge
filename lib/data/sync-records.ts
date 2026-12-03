@@ -10,6 +10,7 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "../../generated/prisma/client";
 import { canEditAssignedRecords, type Actor } from "../auth/permissions";
+import { authorizeOffering, resolveSectionOffering } from "../auth/offering-access";
 import { prisma } from "../db";
 import type { HttpResult } from "../http/records";
 import { registerOfflinePhone } from "./sync-attendance";
@@ -298,13 +299,22 @@ async function applyGrade(
       id: true,
       maxPoints: true,
       sectionId: true,
-      section: { select: { course: { select: { centerId: true } } } },
+      offeringId: true,
+      section: { select: { centerId: true } },
     },
   });
   if (!assignment) return rejected(mutation.clientMutationId, "unknown_record");
-  const centerId = assignment.section.course.centerId;
+  const centerId = assignment.section.centerId;
   if (centerId !== actor.centerId) return rejected(mutation.clientMutationId, "wrong_center");
-  if (!canEditAssignedRecords(actor, { id: assignment.sectionId, centerId })) return rejected(mutation.clientMutationId, "forbidden");
+  let gradeOfferingId = assignment.offeringId;
+  if (!gradeOfferingId) {
+    const resolved = await resolveSectionOffering(assignment.sectionId, tx);
+    if (!resolved.ok) return rejected(mutation.clientMutationId, resolved.code === "ambiguous" ? "ambiguous_offering" : "forbidden");
+    gradeOfferingId = resolved.offering.id;
+  }
+  if (!canEditAssignedRecords(actor, { id: assignment.sectionId, centerId }, gradeOfferingId)) {
+    return rejected(mutation.clientMutationId, "forbidden");
+  }
   if (!samePoints(mutation.points, mutation.points) || new Prisma.Decimal(mutation.points).lt(0) || new Prisma.Decimal(mutation.points).gt(assignment.maxPoints)) {
     return rejected(mutation.clientMutationId, "invalid_grade");
   }
@@ -577,12 +587,25 @@ async function applyNote(
 
   const section = await tx.section.findUnique({
     where: { id: mutation.sectionId },
-    select: { id: true, course: { select: { centerId: true } } },
+    select: { id: true, centerId: true },
   });
   if (!section) return rejected(mutation.clientMutationId, "unknown_record");
-  const centerId = section.course.centerId;
+  const centerId = section.centerId;
   if (centerId !== actor.centerId) return rejected(mutation.clientMutationId, "wrong_center");
-  if (!canEditAssignedRecords(actor, { id: section.id, centerId })) return rejected(mutation.clientMutationId, "forbidden");
+  // A phone that already stored a subject id is checked against that subject.
+  // An older phone that stored only the group is accepted when the group has
+  // exactly one subject. Two subjects and no id are refused, and the phone
+  // keeps the pending edit.
+  const noteOffering = mutation.offeringId
+    ? await authorizeOffering(actor, { offeringId: mutation.offeringId, sectionId: section.id }, "teach", tx)
+    : await resolveSectionOffering(section.id, tx);
+  if (!noteOffering.ok) {
+    return rejected(mutation.clientMutationId, "code" in noteOffering && noteOffering.code === "ambiguous" ? "ambiguous_offering" : "forbidden");
+  }
+  if (!noteOffering.offering.active) return rejected(mutation.clientMutationId, "forbidden");
+  if (!canEditAssignedRecords(actor, { id: section.id, centerId }, noteOffering.offering.id)) {
+    return rejected(mutation.clientMutationId, "forbidden");
+  }
   if (!(await noteTagAllowed(tx, centerId, mutation))) return rejected(mutation.clientMutationId, "invalid_note");
 
   const enrollment = await tx.enrollment.findFirst({
@@ -592,7 +615,7 @@ async function applyNote(
   if (!enrollment || enrollment.learner.centerId !== actor.centerId) return rejected(mutation.clientMutationId, "not_enrolled");
 
   const note = await tx.progressNote.findUnique({ where: { id: mutation.recordId } });
-  if (note && (note.sectionId !== mutation.sectionId || note.learnerId !== mutation.learnerId)) {
+  if (note && (note.sectionId !== mutation.sectionId || note.learnerId !== mutation.learnerId || (note.offeringId !== null && note.offeringId !== noteOffering.offering.id))) {
     return rejected(mutation.clientMutationId, "wrong_record");
   }
 
@@ -606,6 +629,7 @@ async function applyNote(
         id: mutation.recordId,
         learnerId: mutation.learnerId,
         sectionId: mutation.sectionId,
+        offeringId: noteOffering.offering.id,
         authorId: actor.id,
         body: mutation.body,
         skillGaps: mutation.skillGaps,

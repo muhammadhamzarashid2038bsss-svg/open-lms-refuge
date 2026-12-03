@@ -40,7 +40,9 @@ function actor(overrides: Partial<Actor> & Pick<Actor, "role">): Actor {
     displayName: "Test",
     learnerId: overrides.learnerId ?? null,
     assignedSectionIds: overrides.assignedSectionIds ?? [],
+    assignedOfferingIds: overrides.assignedOfferingIds ?? [],
     enrolledSectionIds: overrides.enrolledSectionIds ?? [],
+    enrolledOfferingIds: overrides.enrolledOfferingIds ?? [],
   };
 }
 
@@ -64,6 +66,8 @@ const morningFile: ResourceScope = {
   centerId: centerA,
   sectionId: "morning",
   courseSectionIds: ["morning", "afternoon"],
+  // The caller has already checked that this file's course matches the group.
+  legacyCourseMatch: true,
 };
 
 describe("role permission matrix", () => {
@@ -93,6 +97,7 @@ describe("role permission matrix", () => {
     expect(canReadSection(student, afternoon)).toBe(false);
     expect(canReadResource(student, morningFile)).toBe(true);
     expect(canReadResource(student, { ...morningFile, sectionId: "afternoon", id: "web" })).toBe(false);
+    expect(canReadResource(student, { ...morningFile, legacyCourseMatch: undefined, courseOfferingIds: ["offering-1"] })).toBe(false);
     expect(canReadResource(student, courseWide)).toBe(true);
     expect(canReadContact(student, learner)).toBe(false);
     expect(canListAccounts(student, centerA)).toBe(false);
@@ -103,8 +108,9 @@ describe("role permission matrix", () => {
     expect(canReadLearner(afternoonTeacher, learner)).toBe(false);
     expect(canReadSection(morningTeacher, morning)).toBe(true);
     expect(canReadSection(morningTeacher, afternoon)).toBe(false);
-    expect(canReadResource(morningTeacher, morningFile)).toBe(true);
-    expect(canReadResource(afternoonTeacher, morningFile)).toBe(false);
+    expect(canReadResource(morningTeacher, { ...morningFile, legacyTeacherMatch: true })).toBe(true);
+    expect(canReadResource(morningTeacher, { ...morningFile, courseOfferingIds: ["other-offering"] })).toBe(false);
+    expect(canReadResource(afternoonTeacher, { ...morningFile, legacyTeacherMatch: true })).toBe(false);
     expect(canReadResource(morningTeacher, courseWide)).toBe(true);
     expect(canResetPin(morningTeacher, learner)).toBe(true);
     expect(canResetPin(afternoonTeacher, learner)).toBe(false);
@@ -160,7 +166,10 @@ describe("role permission matrix", () => {
   });
 
   it("lets staff manage courses and section materials without opening admin back doors", () => {
-    expect(canManageCourse(morningTeacher, centerA)).toBe(true);
+    expect(canManageCourse(morningTeacher, centerA)).toBe(false);
+    expect(canManageCourse(director, centerA)).toBe(true);
+    expect(canManageCourse(otherDirector, centerA)).toBe(false);
+    expect(canManageCourse(admin, centerA)).toBe(true);
     expect(canManageCourse(student, centerA)).toBe(false);
     expect(canManageResource(morningTeacher, morningFile)).toBe(true);
     expect(canManageResource(morningTeacher, courseWide)).toBe(true);
@@ -195,7 +204,9 @@ describe("role permission matrix", () => {
   it("lets an admin manage accounts and not read learner records", () => {
     expect(canReadLearner(admin, learner)).toBe(false);
     expect(canReadSection(admin, morning)).toBe(false);
-    expect(canReadResource(admin, courseWide)).toBe(false);
+    expect(canReadResource(admin, courseWide)).toBe(true);
+    expect(canReadResource(admin, morningFile)).toBe(false);
+    expect(canReadResource(admin, { ...courseWide, offeringId: "offering-1" })).toBe(false);
     expect(canReadContact(admin, learner)).toBe(false);
     expect(canListAccounts(admin, centerB)).toBe(true);
     expect(canResetPin(admin, { ...learner, centerId: centerB })).toBe(true);

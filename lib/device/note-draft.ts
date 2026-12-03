@@ -34,9 +34,11 @@ export function noteSaveInput(
   sectionId: string,
   learnerId: string,
   baseVector: CatalogNote["versionVector"] | undefined,
+  offeringId?: string | null,
 ) {
   return {
     sectionId,
+    offeringId: offeringId ?? null,
     learnerId,
     body: draft.body,
     skillGaps: draft.skillGaps,

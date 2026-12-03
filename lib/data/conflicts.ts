@@ -133,13 +133,13 @@ async function resolutionDevice(actor: Actor, localDeviceId: string | null): Pro
 }
 
 export async function listOpenConflicts(actor: Actor): Promise<ConflictListItem[]> {
-  if (!actor.active || actor.role !== "TEACHER" || actor.assignedSectionIds.length === 0) return [];
+  if (!actor.active || actor.role !== "TEACHER" || actor.assignedOfferingIds.length === 0) return [];
   const rows = await prisma.syncConflict.findMany({
     where: {
       state: "OPEN",
       OR: [
-        { gradeEntry: { assignment: { sectionId: { in: actor.assignedSectionIds } } } },
-        { progressNote: { sectionId: { in: actor.assignedSectionIds } } },
+        { gradeEntry: { assignment: { offeringId: { in: actor.assignedOfferingIds } } } },
+        { progressNote: { offeringId: { in: actor.assignedOfferingIds } } },
       ],
     },
     orderBy: { createdAt: "asc" },
@@ -195,7 +195,7 @@ export async function readConflict(actor: Actor, conflictId: string): Promise<Co
       gradeEntry: {
         select: {
           id: true,
-          assignment: { select: { title: true, maxPoints: true, sectionId: true, section: { select: { course: { select: { centerId: true } } } } } },
+          assignment: { select: { title: true, maxPoints: true, sectionId: true, offeringId: true, section: { select: { centerId: true } } } },
           learner: { select: { learnerCode: true, displayName: true } },
         },
       },
@@ -203,7 +203,8 @@ export async function readConflict(actor: Actor, conflictId: string): Promise<Co
         select: {
           id: true,
           sectionId: true,
-          section: { select: { name: true, course: { select: { centerId: true } } } },
+          offeringId: true,
+          section: { select: { name: true, centerId: true } },
           learner: { select: { learnerCode: true, displayName: true } },
         },
       },
@@ -212,7 +213,7 @@ export async function readConflict(actor: Actor, conflictId: string): Promise<Co
   if (!row || row.state !== "OPEN") return null;
   if (row.entityType === "GRADE_ENTRY" && row.gradeEntry && row.gradeVersionA && row.gradeVersionB && row.shownGradeVersion) {
     const section = row.gradeEntry.assignment;
-    if (!canEditAssignedRecords(actor, { id: section.sectionId, centerId: section.section.course.centerId })) return null;
+    if (!canEditAssignedRecords(actor, { id: section.sectionId, centerId: section.section.centerId }, section.offeringId)) return null;
     const toCopy = (version: typeof row.gradeVersionA, provisional: boolean): ConflictCopy => ({
       id: version.id,
       provisional,
@@ -246,7 +247,7 @@ export async function readConflict(actor: Actor, conflictId: string): Promise<Co
   }
   if (row.entityType === "PROGRESS_NOTE" && row.progressNote && row.noteVersionA && row.noteVersionB && row.shownNoteVersion) {
     const section = row.progressNote.section;
-    if (!canEditAssignedRecords(actor, { id: row.progressNote.sectionId, centerId: section.course.centerId })) return null;
+    if (!canEditAssignedRecords(actor, { id: row.progressNote.sectionId, centerId: section.centerId }, row.progressNote.offeringId)) return null;
     const toCopy = (version: typeof row.noteVersionA, provisional: boolean): ConflictCopy => ({
       id: version.id,
       provisional,
@@ -262,7 +263,7 @@ export async function readConflict(actor: Actor, conflictId: string): Promise<Co
     const shown = row.shownNoteVersion;
     const other = shown.id === row.noteVersionA.id ? row.noteVersionB : row.noteVersionA;
     const skillTags = await prisma.centerSkillTag.findMany({
-      where: { centerId: section.course.centerId, active: true },
+      where: { centerId: section.centerId, active: true },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     });
@@ -313,22 +314,24 @@ export async function resolveConflict(actor: Actor, input: ResolveInput): Promis
           gradeEntry: {
             select: {
               id: true,
-              assignment: { select: { maxPoints: true, sectionId: true, section: { select: { course: { select: { centerId: true } } } } } },
+              assignment: { select: { maxPoints: true, sectionId: true, offeringId: true, section: { select: { centerId: true } } } },
             },
           },
           progressNote: {
             select: {
               id: true,
               sectionId: true,
-              section: { select: { course: { select: { centerId: true } } } },
+              offeringId: true,
+              section: { select: { centerId: true } },
             },
           },
         },
       });
       if (!row) return { ok: false, message: HIDDEN };
       const sectionId = row.gradeEntry?.assignment.sectionId ?? row.progressNote?.sectionId ?? null;
-      const centerId = row.gradeEntry?.assignment.section.course.centerId ?? row.progressNote?.section.course.centerId ?? null;
-      if (!sectionId || !centerId || !canEditAssignedRecords(actor, { id: sectionId, centerId })) {
+      const centerId = row.gradeEntry?.assignment.section.centerId ?? row.progressNote?.section.centerId ?? null;
+      const offeringId = row.gradeEntry?.assignment.offeringId ?? row.progressNote?.offeringId ?? null;
+      if (!sectionId || !centerId || !canEditAssignedRecords(actor, { id: sectionId, centerId }, offeringId)) {
         return { ok: false, message: HIDDEN };
       }
       if (row.state !== "OPEN") return { ok: false, message: "This conflict is already resolved." };
@@ -439,7 +442,7 @@ export async function resolveConflict(actor: Actor, input: ResolveInput): Promis
             return { ok: false, message: "The merged note is not valid." };
           }
           const sorted = [...gaps].sort() as SkillGapName[];
-          const centerId = row.progressNote.section.course.centerId;
+          const centerId = row.progressNote.section.centerId;
           if (sorted.includes("CUSTOM")) {
             const tagId = input.customSkillTagId ?? "";
             if (!isUuid(tagId)) return { ok: false, message: "The merged note is not valid." };

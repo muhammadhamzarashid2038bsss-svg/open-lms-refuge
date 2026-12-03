@@ -12,6 +12,7 @@ export type CourseUploadClaim = {
   storageKey: string;
   courseId: string;
   sectionId: string | null;
+  offeringId: string | null;
   title: string;
   resourceType: CourseFileType;
   mimeType: CourseFileMime;
@@ -72,11 +73,17 @@ export function openCourseUpload(token: string, secret: string, now: Date): Cour
   if (typeof row.courseId !== "string" || typeof row.title !== "string" || typeof row.actorId !== "string") return null;
   if (typeof row.mimeType !== "string" || typeof row.byteSize !== "number" || typeof row.checksumSha256 !== "string") return null;
   if (row.sectionId !== null && typeof row.sectionId !== "string") return null;
+  let offeringId: string | null = null;
+  if ("offeringId" in row && row.offeringId != null) {
+    if (typeof row.offeringId !== "string") return null;
+    offeringId = row.offeringId;
+  }
   return {
     resourceId: row.resourceId,
     storageKey: row.storageKey,
     courseId: row.courseId,
     sectionId: row.sectionId,
+    offeringId,
     title: row.title,
     resourceType: row.resourceType,
     mimeType: row.mimeType as CourseFileMime,

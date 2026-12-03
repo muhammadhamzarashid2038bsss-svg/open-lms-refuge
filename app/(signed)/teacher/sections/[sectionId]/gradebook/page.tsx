@@ -1,15 +1,14 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { CreateAssignmentForm } from "@/components/assignment-form";
-import { SectionGradebook } from "@/components/section-gradebook";
-import { Shell } from "@/components/ui";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
-import { loadSectionGradebook } from "@/lib/data/assignments";
+import { listAssignedOfferings } from "@/lib/data/teacher-offerings";
 
 export const instant = false;
 
+// Older links named only the learner group. Open the subject when this teacher
+// has exactly one there. Two subjects must be chosen from the list so marks
+// are not mixed.
 export default function GradebookPage({ params }: { params: Promise<{ sectionId: string }> }) {
   return (
     <Suspense fallback={<p className="p-4 text-lg">Loading gradebook…</p>}>
@@ -23,21 +22,8 @@ async function Gradebook({ params }: { params: Promise<{ sectionId: string }> })
   const actor = await getActor();
   const guard = pageGuard(actor, "TEACHER");
   if (!guard.ok) redirect(guard.redirectTo);
-  const book = actor ? await loadSectionGradebook(actor, sectionId) : null;
-  if (!actor || !book) redirect("/teacher");
-  return (
-    <Shell
-      wide
-      title={`${book.sectionName} gradebook`}
-      lede={`${book.courseTitle}. Each learner is listed with that learner's assignments. A save stays on this phone first.`}
-    >
-      <p className="text-lg">
-        <Link className="underline" href="/teacher">
-          Back to teacher home
-        </Link>
-      </p>
-      <SectionGradebook centerId={actor.centerId} userId={actor.id} book={book} />
-      <CreateAssignmentForm sectionId={book.sectionId} />
-    </Shell>
-  );
+  const offerings = actor ? (await listAssignedOfferings(actor)).filter((offering) => offering.sectionId === sectionId) : [];
+  if (offerings.length === 1) redirect(`/teacher/offerings/${offerings[0].id}/gradebook`);
+  redirect("/teacher/gradebook");
+  return null;
 }

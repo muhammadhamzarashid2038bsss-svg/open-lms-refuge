@@ -18,6 +18,7 @@ function note(id: string, skillGaps: string[], customSkillTagId: string | null =
   return {
     id,
     sectionId,
+    offeringId: null,
     learnerId,
     skillGaps,
     customSkillTagId,
