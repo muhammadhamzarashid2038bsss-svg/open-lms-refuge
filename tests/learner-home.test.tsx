@@ -89,10 +89,11 @@ describe("learner home", () => {
     const homework = container.querySelector("a[href='/student/homework']");
     expect(homework?.textContent).toBe("Homework files");
     expect(container.querySelector("#sections")?.contains(homework ?? null)).toBe(false);
-    expect(container.textContent).toContain("LNR-0001");
-    expect(container.textContent).toContain("Attendance marks recorded");
-    expect(container.textContent).toContain("4");
-    expect(container.textContent).toContain("Grades recorded");
+    expect(container.textContent).toContain("4 attendance marks");
+    expect(container.textContent).toContain("1 grade");
+    expect(container.textContent).toContain("These numbers are not a score.");
+    expect(container.textContent).not.toContain("Learner code");
+    expect(container.textContent).not.toContain("LNR-0001");
     expect(container.textContent).not.toContain("waiting to send");
     expect(container.textContent).not.toContain("Improving");
   });

@@ -40,27 +40,20 @@ function renderHome() {
 }
 
 describe("teacher home", () => {
-  it("shows the three existing jobs as cards, then the PIN form, then this phone", () => {
+  it("keeps the PIN form, then this phone, and does not repeat the work cards", () => {
     renderHome();
-    const links = [...container.querySelectorAll("a")].map((link) => ({
-      text: link.textContent,
-      href: link.getAttribute("href"),
-    }));
-    expect(links).toEqual([
-      { text: "Save a grade or note on this phone", href: "/teacher/records" },
-      { text: "Review grade and note conflicts", href: "/teacher/conflicts" },
-      { text: "Handoff reports", href: "/handoff" },
-    ]);
-    expect(container.textContent).toContain("A save stays on this phone first.");
-    expect(container.textContent).toContain("Both copies are kept.");
-    expect(container.textContent).toContain("when a teacher is switched off");
+    expect(container.textContent).not.toContain("Your work");
+    expect(container.textContent).not.toContain("Review conflicts");
+    expect(container.textContent).not.toContain("A save stays on this phone first.");
+    const hrefs = [...container.querySelectorAll("a")].map((link) => link.getAttribute("href"));
+    expect(hrefs).not.toContain("/teacher/records");
+    expect(hrefs).not.toContain("/teacher/conflicts");
+    expect(hrefs).not.toContain("/handoff");
 
     const text = container.textContent ?? "";
-    const work = text.indexOf("Your work");
     const pin = text.indexOf("Set a new learner PIN");
     const phone = text.indexOf("This phone");
-    expect(work).toBeGreaterThanOrEqual(0);
-    expect(work).toBeLessThan(pin);
+    expect(pin).toBeGreaterThanOrEqual(0);
     expect(pin).toBeLessThan(phone);
     expect(container.querySelector("#this-phone")).toBeTruthy();
     expect(container.querySelector("section.bg-zinc-50")?.textContent).toContain("Set a new learner PIN");

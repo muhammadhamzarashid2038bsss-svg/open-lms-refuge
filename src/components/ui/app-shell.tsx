@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut, Menu, X } from "lucide-react";
 import { ThemeToggle } from "./theme-toggle";
 import type { RoleName } from "@/lib/auth/permissions";
-import { currentDestinationId, hrefPath, roleLabel } from "@/lib/navigation";
+import { currentDestinationId, roleLabel } from "@/lib/navigation";
 import { productName } from "@/lib/product";
 import { Badge } from "./badge";
 import { Button } from "./button";
 import { CenterClock } from "./center-clock";
-import { navOwnsPath, shellNavigation, type ShellNavItem } from "./nav-config";
+import { HashLink } from "./hash-link";
+import { NAV_HASH_WAIT_MS, scrollToNavHash } from "./nav-hash";
+import { navOwnsPath, shellNavigation } from "./nav-config";
 import { ROLE_TONE, toneClasses, cx } from "./tones";
 
 // Same 700 shades as the dashboard action buttons, so a submit matches the role.
@@ -21,11 +22,6 @@ const roleAccentClass: Record<RoleName, string> = {
   CENTER_DIRECTOR: "[--role-accent:var(--peach-solid)]",
   ADMIN: "[--role-accent:var(--teal-solid)]",
 };
-
-function itemHash(href: string): string {
-  const mark = href.split("#")[1];
-  return mark ? `#${mark}` : "";
-}
 
 function ShellNav({
   role,
@@ -44,14 +40,6 @@ function ShellNav({
   // them. A plain Home click must clear a leftover #this-phone, or the phone
   // item stays highlighted on the home page.
   const current = navOwnsPath(items, pathname) ? currentDestinationId(role, pathname, hash) : null;
-  const follow = (item: ShellNavItem) => {
-    onNavigate();
-    const nextHash = itemHash(item.href);
-    if (hrefPath(item.href) === pathname && window.location.hash !== nextHash) {
-      window.history.pushState(null, "", item.href);
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-    }
-  };
   return (
     <nav
       aria-label="Main"
@@ -63,10 +51,10 @@ function ShellNav({
           const Icon = item.icon;
           return (
             <li key={item.id}>
-              <Link
+              <HashLink
                 href={item.href}
-                aria-current={active ? "page" : undefined}
-                onClick={() => follow(item)}
+                ariaCurrent={active ? "page" : undefined}
+                onActivate={onNavigate}
                 className={cx(
                   "flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-4 py-2.5 text-base font-medium leading-normal text-balance lg:min-h-10 lg:px-3 lg:py-1.5",
                   active ? cx(tone.fill, tone.ink) : "text-ink hover:bg-ink/5",
@@ -74,7 +62,7 @@ function ShellNav({
               >
                 <Icon aria-hidden="true" className={cx("size-5 shrink-0", active ? tone.accentText : "text-muted")} />
                 <span className="min-w-0 break-words">{item.label}</span>
-              </Link>
+              </HashLink>
             </li>
           );
         })}
@@ -114,11 +102,45 @@ export function AppShell({
   const tone = ROLE_TONE[role];
 
   useEffect(() => {
-    const read = () => setHash(window.location.hash);
+    let stopped = false;
+    let observer: MutationObserver | null = null;
+    let giveUp = 0;
+    const scrollWhenReady = (next: string) => {
+      observer?.disconnect();
+      window.clearTimeout(giveUp);
+      observer = null;
+      if (!next) return;
+      if (scrollToNavHash(next)) return;
+      // The card is rendered with the home data, which can arrive after the
+      // address has already changed. Watch until it exists, then stop.
+      observer = new MutationObserver(() => {
+        if (stopped) return;
+        if (!scrollToNavHash(window.location.hash)) return;
+        observer?.disconnect();
+        observer = null;
+        window.clearTimeout(giveUp);
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+      giveUp = window.setTimeout(() => {
+        observer?.disconnect();
+        observer = null;
+      }, NAV_HASH_WAIT_MS);
+    };
+    const read = () => {
+      const next = window.location.hash;
+      setHash(next);
+      if (next) scrollWhenReady(next);
+    };
     read();
+    // The address can gain its hash a frame after the new page is shown.
+    const frame = window.requestAnimationFrame(read);
     window.addEventListener("hashchange", read);
     window.addEventListener("popstate", read);
     return () => {
+      stopped = true;
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.clearTimeout(giveUp);
       window.removeEventListener("hashchange", read);
       window.removeEventListener("popstate", read);
     };

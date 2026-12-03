@@ -277,11 +277,35 @@ html[data-theme-lock="light"] {
   max-width: none;
 }
 
-/* The shared skip target uses a tall offset for the old fixed header.
-   This shell's header is in the page flow, so that offset would leave a gap. */
+/* The top bar stays on screen (h-14, 3.5rem) while the page moves. A jumped-to
+   card would sit under that bar on a short shared phone, so the card stops
+   just below it. The outline needs the extra 0.75rem or it is clipped. */
 .app-foundation #main-content,
 .app-foundation [data-nav-target] {
-  scroll-margin-top: 5.5rem;
+  scroll-margin-top: calc(3.5rem + 0.75rem);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  /* The outline flashes and fades. It does not move the card. A person who
+     asked the phone to avoid motion does not get the flash. */
+  .app-foundation [data-nav-target]:target {
+    animation: nav-target-flash 1.2s ease-out;
+  }
+}
+
+@keyframes nav-target-flash {
+  0% {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+  }
+  100% {
+    outline-color: transparent;
+    outline-offset: 3px;
+  }
 }
 
 /* The saved theme paints the page. System follows the phone. */

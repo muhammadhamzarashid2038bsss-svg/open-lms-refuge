@@ -8,7 +8,7 @@ import { PhoneTools } from "@/components/phone-tools";
 import { PinResetForm } from "@/components/pin-reset-form";
 import { Notice } from "@/components/notice";
 import { Shell } from "@/components/ui";
-import { BookOpen, HeartHandshake, KeyRound, Users } from "lucide-react";
+import { ArrowLeftRight, HeartHandshake, NotebookPen, TrendingUp, Users } from "lucide-react";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
 import { dashboardCardTones, ROLE_TONE } from "@/src/components/ui/tones";
 import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
@@ -39,37 +39,48 @@ async function DirectorHome({ searchParams }: { searchParams: Promise<{ notice?:
   const staffing = actor ? await listReassignmentChoices(actor) : null;
   const unstaffed = actor ? await listUnstaffedSections(actor) : null;
   const sections = actor ? await listTimetableSections(actor) : [];
-  const [learnersTone, sectionsTone, codeTone, checkInsTone] = dashboardCardTones(ROLE_TONE.CENTER_DIRECTOR, [
-    "peach",
-    "sky",
-    "butter",
-    "mint",
-  ]);
+  const [learnersTone, performanceTone, checkInsTone, notesTone, handoffTone] = dashboardCardTones(
+    ROLE_TONE.CENTER_DIRECTOR,
+    ["sky", "mint", "butter", "teal", "lavender"],
+  );
   return (
     <Shell title={summary?.name ?? "Center home"} lede="You see this center only.">
       <WelcomeBanner
         role="CENTER_DIRECTOR"
         name={actor?.displayName ?? "Director"}
         lede={summary ? summary.name : "You see this center only."}
+        chip={summary?.code}
       />
       {summary ? (
         <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <WidgetCard tone={learnersTone} title="Learners" icon={Users}>
             {summary.learnerCount} learner{summary.learnerCount === 1 ? "" : "s"} at this centre.
-          </WidgetCard>
-          <WidgetCard tone={sectionsTone} title="Sections" icon={BookOpen}>
-            {summary.sectionCount} section{summary.sectionCount === 1 ? "" : "s"}.
-            <WidgetLink tone={sectionsTone} href="#timetables">
-              Open timetables
+            <WidgetLink tone={learnersTone} href="#people">
+              People
             </WidgetLink>
           </WidgetCard>
-          <WidgetCard tone={codeTone} title="Centre code" icon={KeyRound}>
-            <span className="break-all">{summary.code}</span>
+          <WidgetCard tone={performanceTone} title="Center performance" icon={TrendingUp}>
+            {`${summary.learnerCount} learner${summary.learnerCount === 1 ? "" : "s"} and ${summary.sectionCount} section${summary.sectionCount === 1 ? "" : "s"} at this centre.`}
+            <WidgetLink tone={performanceTone} href="/director/performance">
+              Center performance
+            </WidgetLink>
           </WidgetCard>
           <WidgetCard tone={checkInsTone} title="Check-ins" icon={HeartHandshake}>
             A person decides what to do with a suggestion.
             <WidgetLink tone={checkInsTone} href="/director/check-ins">
-              Open check-ins
+              Check-ins
+            </WidgetLink>
+          </WidgetCard>
+          <WidgetCard tone={notesTone} title="Progress notes" icon={NotebookPen}>
+            You can read notes for this center. You cannot change them.
+            <WidgetLink tone={notesTone} href="/director/notes">
+              Progress notes
+            </WidgetLink>
+          </WidgetCard>
+          <WidgetCard tone={handoffTone} title="Handoff reports" icon={ArrowLeftRight}>
+            A report is prepared when a teacher is switched off or a section assignment ends.
+            <WidgetLink tone={handoffTone} href="/handoff">
+              Handoff reports
             </WidgetLink>
           </WidgetCard>
         </div>

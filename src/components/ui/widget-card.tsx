@@ -5,16 +5,29 @@ import { toneClasses, type Tone, cx } from "./tones";
 
 export function WidgetLink({ href, tone, children }: { href: string; tone: Tone; children: ReactNode }) {
   const colors = toneClasses[tone];
-  return (
-    <Link
-      href={href}
-      className={cx(
-        "inline-flex min-h-11 w-auto items-center justify-center gap-2 self-start rounded-lg px-4 py-2.5 text-base font-medium text-balance text-on-accent",
-        colors.solid,
-      )}
-    >
+  const className = cx(
+    "inline-flex min-h-11 w-auto items-center justify-center gap-2 self-start rounded-lg px-4 py-2.5 text-base font-medium text-balance text-on-accent",
+    colors.solid,
+  );
+  // A hash stays on this page, so a normal link can scroll to the card and
+  // keep a week query. A route link opens that page. The menu uses the same
+  // addresses when the card is the whole destination.
+  const body = (
+    <>
       <span className="min-w-0 break-words">{children}</span>
       <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+    </>
+  );
+  if (href.startsWith("#")) {
+    return (
+      <a href={href} className={className}>
+        {body}
+      </a>
+    );
+  }
+  return (
+    <Link href={href} scroll={!href.includes("#")} className={className}>
+      {body}
     </Link>
   );
 }

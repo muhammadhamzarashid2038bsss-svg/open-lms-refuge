@@ -8,7 +8,7 @@ import { PinResetForm } from "@/components/pin-reset-form";
 import { ManageSectionAssignments } from "@/components/manage-section-assignments";
 import { Notice } from "@/components/notice";
 import { Shell } from "@/components/ui";
-import { BookOpen, Download, ScrollText, Users } from "lucide-react";
+import { Download, Library, ScrollText, Users } from "lucide-react";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
 import { dashboardCardTones, ROLE_TONE } from "@/src/components/ui/tones";
 import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
@@ -36,11 +36,11 @@ async function AdminHome({ searchParams }: { searchParams: Promise<{ notice?: st
   const accounts = actor ? await listAccounts(actor) : null;
   const staffing = actor ? await listReassignmentChoices(actor) : null;
   const unstaffed = actor ? await listUnstaffedSections(actor) : null;
-  const [accountsTone, sectionsTone, auditTone, exportTone] = dashboardCardTones(ROLE_TONE.ADMIN, [
-    "teal",
+  const [accountsTone, coursesTone, auditTone, exportTone] = dashboardCardTones(ROLE_TONE.ADMIN, [
     "peach",
     "sky",
     "mint",
+    "butter",
   ]);
   return (
     <Shell
@@ -56,25 +56,25 @@ async function AdminHome({ searchParams }: { searchParams: Promise<{ notice?: st
         <WidgetCard tone={accountsTone} title="Accounts" icon={Users}>
           {accounts ? `${accounts.length} account${accounts.length === 1 ? "" : "s"} you can see.` : "Accounts are loading."}
           <WidgetLink tone={accountsTone} href="#accounts">
-            Open accounts
+            Accounts
           </WidgetLink>
         </WidgetCard>
-        <WidgetCard tone={sectionsTone} title="Sections" icon={BookOpen}>
-          Reassign a section when a teacher leaves.
-          <WidgetLink tone={sectionsTone} href="#sections">
-            Open sections
+        <WidgetCard tone={coursesTone} title="Courses" icon={Library}>
+          Subjects in the catalogue.
+          <WidgetLink tone={coursesTone} href="/courses">
+            Courses
           </WidgetLink>
         </WidgetCard>
         <WidgetCard tone={auditTone} title="Audit" icon={ScrollText}>
           Who viewed or changed a record.
           <WidgetLink tone={auditTone} href="/audit">
-            Open the audit log
+            Audit
           </WidgetLink>
         </WidgetCard>
         <WidgetCard tone={exportTone} title="Export" icon={Download}>
           An aggregate report for a chosen centre.
           <WidgetLink tone={exportTone} href="/export">
-            Open grant export
+            Export
           </WidgetLink>
         </WidgetCard>
       </div>

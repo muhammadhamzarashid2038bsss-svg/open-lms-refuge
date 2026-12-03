@@ -1,11 +1,15 @@
 import Link from "next/link";
+import { FileText, PenLine, Smartphone } from "lucide-react";
 import { secondaryButtonClass } from "@/components/ui";
-import { Card, cardSurface } from "@/src/components/ui/card";
-import { cx } from "@/src/components/ui/tones";
+import { cardSurface } from "@/src/components/ui/card";
+import { dashboardCardTones, ROLE_TONE, cx } from "@/src/components/ui/tones";
+import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
 import { semesterLabel } from "@/lib/lms/resources";
 
 // The weekly timetable on the home page is the learner's schedule. A second
 // "today" list repeated the same classes and made a shared phone longer to scroll.
+// Homework, the record, and this phone sit above the section list. "My sections"
+// in the menu scrolls to "Your sections" below. There is no sections widget.
 
 export type LearnerSectionSummary = {
   id: string;
@@ -18,18 +22,44 @@ export type LearnerSectionSummary = {
 };
 
 export function LearnerHome({
-  learnerCode,
   attendanceCount,
   gradeCount,
   sections,
 }: {
+  /// The greeting shows this code as a chip. This card does not repeat it.
   learnerCode: string;
   attendanceCount: number;
   gradeCount: number;
   sections: LearnerSectionSummary[];
 }) {
+  const [homeworkTone, recordTone, phoneTone] = dashboardCardTones(ROLE_TONE.STUDENT, ["peach", "butter", "mint"]);
+  // The code is a chip on the greeting. A stacked list here made this card
+  // about twice as tall as the others, and their buttons sat in the empty space.
+  const attendanceLabel = `${attendanceCount} attendance mark${attendanceCount === 1 ? "" : "s"}`;
+  const gradeLabel = `${gradeCount} grade${gradeCount === 1 ? "" : "s"}`;
   return (
     <>
+      <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <WidgetCard tone={homeworkTone} title="Homework" icon={FileText}>
+          Files you can send from this phone
+          <WidgetLink tone={homeworkTone} href="/student/homework">
+            Homework files
+          </WidgetLink>
+        </WidgetCard>
+        <WidgetCard tone={recordTone} title="Your record" icon={PenLine}>
+          <p className="grid grid-cols-2 gap-2">
+            <span className="rounded-lg bg-card px-2 py-1.5 text-sm font-medium leading-snug text-ink">{attendanceLabel}</span>
+            <span className="rounded-lg bg-card px-2 py-1.5 text-sm font-medium leading-snug text-ink">{gradeLabel}</span>
+          </p>
+          <p className="text-sm leading-snug text-muted">These numbers are not a score.</p>
+        </WidgetCard>
+        <WidgetCard tone={phoneTone} title="This phone" icon={Smartphone}>
+          Sign-in ends after 30 minutes with no use, or after 8 hours.
+          <WidgetLink tone={phoneTone} href="#this-phone">
+            This phone
+          </WidgetLink>
+        </WidgetCard>
+      </div>
       <section id="sections" data-nav-target="" className="flex flex-col gap-3">
         <h2 className="text-xl font-semibold">Your sections</h2>
         {sections.length === 0 ? (
@@ -81,34 +111,6 @@ export function LearnerHome({
             );
           })}
         </ul>
-      </section>
-      <Card aria-labelledby="record-heading">
-        <h2 id="record-heading" className="text-xl font-semibold">
-          Your record
-        </h2>
-        <p className="text-lg leading-7">These numbers count records. They are not a progress score.</p>
-        <dl className="flex flex-col gap-3 text-lg">
-          <div>
-            <dt className="font-medium">Learner code</dt>
-            <dd>{learnerCode}</dd>
-          </div>
-          <div>
-            <dt className="font-medium">Attendance marks recorded</dt>
-            <dd>{attendanceCount}</dd>
-          </div>
-          <div>
-            <dt className="font-medium">Grades recorded</dt>
-            <dd>{gradeCount}</dd>
-          </div>
-        </dl>
-      </Card>
-      <section aria-labelledby="homework-heading" className="flex flex-col gap-3">
-        <h2 id="homework-heading" className="text-xl font-semibold">
-          Homework
-        </h2>
-        <Link className={secondaryButtonClass} href="/student/homework">
-          Homework files
-        </Link>
       </section>
     </>
   );

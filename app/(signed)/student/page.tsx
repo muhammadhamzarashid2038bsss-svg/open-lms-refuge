@@ -61,7 +61,13 @@ async function StudentHome({ searchParams }: { searchParams: Promise<StudentSear
               The sidebar stays in the shared frame and is not changed here. */}
           <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-3">
             <div className="min-w-0 xl:col-span-2">
-              <WelcomeBanner role="STUDENT" name={record.displayName} lede="Your classes and files for this centre." />
+              <WelcomeBanner
+                role="STUDENT"
+                name={record.displayName}
+                lede="Your classes and files for this centre."
+                chip={record.learnerCode}
+                chipLabel="Learner code"
+              />
             </div>
             <div className="min-w-0 xl:col-span-1">
               <WorkToDoCard
