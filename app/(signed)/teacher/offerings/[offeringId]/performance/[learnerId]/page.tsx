@@ -32,13 +32,17 @@ async function OfferingLearner({ params }: { params: Promise<{ offeringId: strin
   const page = await loadLearnerPerformance(scoped, offering.sectionId, learnerId);
   if (!page) redirect(`/teacher/offerings/${offering.id}/performance`);
   return (
-    <Shell wide="performance" title={page.learner.displayName} lede={`${offering.label}. Settled marks, file submissions, and attendance for this learner.`}>
+    <Shell
+      wide="performance"
+      title={page.learner.displayName}
+      lede={`${offering.label}. Settled marks, file submissions, and attendance for this learner.`}
+      backHref={`/teacher/offerings/${offering.id}/performance`}
+      backLabel="Back to this subject"
+    >
       <LearnerPerformanceView
         sectionName={page.sectionName}
         courseTitle={offering.courseTitle}
         learner={page.learner}
-        backHref={`/teacher/offerings/${offering.id}/performance`}
-        backLabel="Back to this subject"
       />
     </Shell>
   );

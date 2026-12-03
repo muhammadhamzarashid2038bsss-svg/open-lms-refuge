@@ -146,13 +146,12 @@ function usualHeadingClass(html: string): string {
 }
 
 function expectBackLink(label: string, href: string) {
-  const link = [...document.querySelectorAll("a")].find((node) => node.textContent === label);
-  expect(link?.getAttribute("href")).toBe(href);
-  const column = link?.closest("[class~='max-w-3xl']");
-  expect(column).not.toBeNull();
-  expect(column?.className).toContain("w-full");
-  expect(column?.className).toContain("xl:mx-auto");
-  expect(column?.className).not.toContain("text-center");
+  const link = [...document.querySelectorAll("a")].find(
+    (node) => node.getAttribute("href") === href && (node.textContent ?? "").includes(label),
+  );
+  expect(link).toBeTruthy();
+  expect(link?.textContent).toContain("Back");
+  expect(link?.closest("[class~='xl:mx-auto']")).toBeNull();
   expect(link?.className).not.toContain("text-center");
 }
 
@@ -161,11 +160,9 @@ function expectReadingWidth(name: string, sample: string) {
   expect(layout(name, "table").className).not.toContain("xl:mx-auto");
   expect(layout(name, "phone").closest("[class~='max-w-3xl']")).toBeNull();
   const text = [...document.querySelectorAll("p, h2")].find((node) => node.textContent?.includes(sample));
-  const column = text?.closest("[class~='max-w-3xl']");
-  expect(column).not.toBeNull();
-  expect(column?.className).toContain("w-full");
-  expect(column?.className).toContain("xl:mx-auto");
-  expect(column?.className).not.toContain("text-center");
+  expect(text).toBeTruthy();
+  expect(text?.closest("[class~='xl:mx-auto']")).toBeNull();
+  expect(text?.className ?? "").not.toContain("text-center");
 }
 
 function headings(name: string): string[] {
@@ -231,9 +228,8 @@ describe("performance dashboard layouts", () => {
       expect(readFileSync(join(process.cwd(), page), "utf8")).toContain('wide="performance"');
     }
     const centerPage = readFileSync(join(process.cwd(), performancePages[0]), "utf8");
-    expect(centerPage).toMatch(
-      /<p className="w-full max-w-3xl text-lg xl:mx-auto">\s*<Link className="underline" href="\/director">\s*Back to center home\s*<\/Link>/,
-    );
+    expect(centerPage).toMatch(/backHref="\/director"/);
+    expect(centerPage).toMatch(/backLabel="Back to center home"/);
   });
 
   it("keeps the centre table and labels every field on a phone", () => {

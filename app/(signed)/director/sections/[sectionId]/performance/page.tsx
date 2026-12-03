@@ -24,11 +24,15 @@ async function DirectorSection({ params }: { params: Promise<{ sectionId: string
   const model = actor ? await loadSectionPerformance(actor, sectionId) : null;
   if (!model) redirect("/director/performance");
   return (
-    <Shell wide="performance" title={`${model.sectionName} performance`} lede={`${model.courseTitle}. This center only.`}>
+    <Shell
+      wide="performance"
+      title={`${model.sectionName} performance`}
+      lede={`${model.courseTitle}. This center only.`}
+      backHref="/director/performance"
+      backLabel="Back to center performance"
+    >
       <SectionPerformanceView
         model={model}
-        backHref="/director/performance"
-        backLabel="Back to center performance"
         learnerHref={(learnerId) => `/director/sections/${model.sectionId}/performance/${learnerId}`}
       />
     </Shell>

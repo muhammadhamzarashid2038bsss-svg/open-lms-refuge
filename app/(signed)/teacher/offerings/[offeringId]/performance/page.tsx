@@ -30,11 +30,15 @@ async function OfferingPerformance({ params }: { params: Promise<{ offeringId: s
   const model = await loadSectionPerformance(scoped, offering.sectionId);
   if (!model) redirect("/teacher/sections");
   return (
-    <Shell wide="performance" title={`${offering.label} performance`} lede="Grades, files, and attendance stay in separate columns.">
+    <Shell
+      wide="performance"
+      title={`${offering.label} performance`}
+      lede="Grades, files, and attendance stay in separate columns."
+      backHref={`/teacher/offerings/${offering.id}`}
+      backLabel="Back to this subject"
+    >
       <SectionPerformanceView
         model={model}
-        backHref={`/teacher/offerings/${offering.id}`}
-        backLabel="Back to this subject"
         learnerHref={(learnerId) => `/teacher/offerings/${offering.id}/performance/${learnerId}`}
       />
     </Shell>

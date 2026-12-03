@@ -19,8 +19,9 @@
   /* White on the solid hue. Coloured buttons keep this in both themes. */
   --on-accent: #ffffff;
   /* Each tone is a light fill, a stronger accent for bars and icons, and a
-     dark text color. The accent alone is too faint for a sentence on the fill,
-     especially butter. Solid is the button colour: dark enough for white text. */
+     dark text color. Solid is the button colour: dark enough for white text.
+     Butter stays amber for warnings only. Blush is the light red widget tone.
+     Pink is separate from blush and from lavender. Stone is a cool grey. */
   --lavender-fill: #ede9fe;
   --lavender-accent: #7c3aed;
   --lavender-ink: #4c1d95;
@@ -49,6 +50,18 @@
   --teal-accent: #0d9488;
   --teal-ink: #115e59;
   --teal-solid: #0f766e;
+  --blush-fill: #fee2e2;
+  --blush-accent: #dc2626;
+  --blush-ink: #7f1d1d;
+  --blush-solid: #b91c1c;
+  --pink-fill: #fce7f3;
+  --pink-accent: #db2777;
+  --pink-ink: #831843;
+  --pink-solid: #be185d;
+  --stone-fill: #e8eef4;
+  --stone-accent: #475569;
+  --stone-ink: #1e293b;
+  --stone-solid: #334155;
 }
 
 @theme inline {
@@ -94,6 +107,18 @@
   --color-teal-accent: var(--teal-accent);
   --color-teal-ink: var(--teal-ink);
   --color-teal-solid: var(--teal-solid);
+  --color-blush-fill: var(--blush-fill);
+  --color-blush-accent: var(--blush-accent);
+  --color-blush-ink: var(--blush-ink);
+  --color-blush-solid: var(--blush-solid);
+  --color-pink-fill: var(--pink-fill);
+  --color-pink-accent: var(--pink-accent);
+  --color-pink-ink: var(--pink-ink);
+  --color-pink-solid: var(--pink-solid);
+  --color-stone-fill: var(--stone-fill);
+  --color-stone-accent: var(--stone-accent);
+  --color-stone-ink: var(--stone-ink);
+  --color-stone-solid: var(--stone-solid);
 }
 
 /* Dark slate, not pure black. Cards are one step lighter than the page.
@@ -141,6 +166,18 @@
   --teal-accent: #5eead4;
   --teal-ink: #ccfbf1;
   --teal-solid: #0f766e;
+  --blush-fill: #3c1c22;
+  --blush-accent: #fca5a5;
+  --blush-ink: #fee2e2;
+  --blush-solid: #b91c1c;
+  --pink-fill: #3b1830;
+  --pink-accent: #f9a8d4;
+  --pink-ink: #fce7f3;
+  --pink-solid: #be185d;
+  --stone-fill: #243044;
+  --stone-accent: #cbd5e1;
+  --stone-ink: #f8fafc;
+  --stone-solid: #334155;
 }
 
 /* The print route sets this before paint. It wins over .dark so a handoff
@@ -183,6 +220,58 @@ html[data-theme-lock="light"] {
   --rose-accent: #e11d48;
   --rose-ink: #9f1239;
   --rose-solid: #be123c;
+  --teal-fill: #ccfbf1;
+  --teal-accent: #0d9488;
+  --teal-ink: #115e59;
+  --teal-solid: #0f766e;
+  --blush-fill: #fee2e2;
+  --blush-accent: #dc2626;
+  --blush-ink: #7f1d1d;
+  --blush-solid: #b91c1c;
+  --pink-fill: #fce7f3;
+  --pink-accent: #db2777;
+  --pink-ink: #831843;
+  --pink-solid: #be185d;
+  --stone-fill: #e8eef4;
+  --stone-accent: #475569;
+  --stone-ink: #1e293b;
+  --stone-solid: #334155;
+}
+
+/* The interface kit shows the light tokens even when the page is dark. */
+.swatch-light {
+  color-scheme: light;
+  --page: #f5f6fa;
+  --card: #ffffff;
+  --ink: #1e293b;
+  --blush-fill: #fee2e2;
+  --blush-accent: #dc2626;
+  --blush-ink: #7f1d1d;
+  --blush-solid: #b91c1c;
+  --pink-fill: #fce7f3;
+  --pink-accent: #db2777;
+  --pink-ink: #831843;
+  --pink-solid: #be185d;
+  --stone-fill: #e8eef4;
+  --stone-accent: #475569;
+  --stone-ink: #1e293b;
+  --stone-solid: #334155;
+  --lavender-fill: #ede9fe;
+  --lavender-accent: #7c3aed;
+  --lavender-ink: #4c1d95;
+  --lavender-solid: #6d28d9;
+  --sky-fill: #e0f2fe;
+  --sky-accent: #0284c7;
+  --sky-ink: #0c4a6e;
+  --sky-solid: #0369a1;
+  --mint-fill: #dcfce7;
+  --mint-accent: #16a34a;
+  --mint-ink: #14532d;
+  --mint-solid: #15803d;
+  --peach-fill: #ffedd5;
+  --peach-accent: #ea580c;
+  --peach-ink: #9a3412;
+  --peach-solid: #c2410c;
   --teal-fill: #ccfbf1;
   --teal-accent: #0d9488;
   --teal-ink: #115e59;
@@ -401,5 +490,17 @@ summary:focus-visible {
     --teal-accent: #0d9488;
     --teal-ink: #115e59;
     --teal-solid: #0f766e;
+    --blush-fill: #fee2e2;
+    --blush-accent: #dc2626;
+    --blush-ink: #7f1d1d;
+    --blush-solid: #b91c1c;
+    --pink-fill: #fce7f3;
+    --pink-accent: #db2777;
+    --pink-ink: #831843;
+    --pink-solid: #be185d;
+    --stone-fill: #e8eef4;
+    --stone-accent: #475569;
+    --stone-ink: #1e293b;
+    --stone-solid: #334155;
   }
 }

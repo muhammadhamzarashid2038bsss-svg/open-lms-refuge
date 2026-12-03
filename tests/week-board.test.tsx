@@ -71,7 +71,7 @@ describe("week board", () => {
     const english = container.querySelector("[data-course-key='english']");
     const numbers = container.querySelector("[data-course-key='numbers']");
     expect(english?.className).toContain("bg-sky-fill");
-    expect(numbers?.className).toContain("bg-mint-fill");
+    expect(numbers?.className).toContain("bg-blush-fill");
     expect(container.textContent).toContain("Morning Group");
 
     const list = container.querySelector("[data-week-day-list]");

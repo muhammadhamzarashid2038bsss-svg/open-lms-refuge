@@ -11,11 +11,63 @@ const tableClass = "w-full table-fixed border-collapse break-words text-left tex
 /// sits in the middle of the wider table area. w-full stops a short line
 /// from shrinking and sliding to a different left edge. The words stay
 /// left-aligned.
-const readingClass = "w-full max-w-3xl xl:mx-auto";
+/// Results and the back link share the title's left edge. Explanations sit
+/// in one closed disclosure at the usual reading width, still left-aligned.
+const readingClass = "w-full";
 const cellClass = "border-b border-zinc-300 p-2 align-top break-words";
 const headClass = "border-b-2 border-zinc-950 p-2 align-bottom break-words font-semibold";
 
 type PerformanceRow = { key: string; renderCells: () => ReactNode[] };
+
+function sentencesOf(paragraph: string): string[] {
+  return paragraph
+    .split(/(?<=\.)\s+/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length > 0);
+}
+
+function HowNumbers({ paragraphs }: { paragraphs: readonly string[] }) {
+  const sentences = paragraphs.flatMap(sentencesOf);
+  if (sentences.length === 0) return null;
+  return (
+    <details className="w-full max-w-prose">
+      <summary className="cursor-pointer text-base font-medium text-ink">How these numbers are worked out</summary>
+      <div className="mt-3 flex flex-col gap-3">
+        {sentences.map((sentence, index) => (
+          <p key={`${index}-${sentence.slice(0, 12)}`} className="text-base leading-6 text-ink">
+            {sentence}
+          </p>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function StatTiles({ items }: { items: readonly { label: string; value: string }[] }) {
+  return (
+    <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+      {items.map((item) => (
+        <div key={item.label} className="rounded-xl border border-line bg-card p-3">
+          <p className="text-2xl font-semibold leading-none text-ink">{item.value}</p>
+          <p className="mt-1 text-sm leading-snug text-ink">{item.label}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function BackLink({ href, label }: { href: string; label: string }) {
+  const rest = label.replace(/^Back\s+/i, "");
+  return (
+    <p className="text-sm">
+      <Link className="inline-flex items-center gap-1 font-medium text-ink underline-offset-2 hover:underline" href={href}>
+        <span aria-hidden="true">←</span>
+        Back
+        {rest ? <span className="sr-only"> {rest}</span> : null}
+      </Link>
+    </p>
+  );
+}
 
 /// A many-column table hides later fields on a shared phone. Below 768px
 /// the same cells are labelled cards. From 768px the table is shown, and the
@@ -107,19 +159,26 @@ export function SectionPerformanceView({
   learnerHref,
 }: {
   model: SectionPerformance;
-  backHref: string;
-  backLabel: string;
+  backHref?: string;
+  backLabel?: string;
   learnerHref: (learnerId: string) => string;
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <p className={`${readingClass} text-lg`}>
-        <Link className="underline" href={backHref}>
-          {backLabel}
-        </Link>
-      </p>
-      <p className={`${readingClass} text-base leading-6`}>{model.rule}</p>
-      <SummaryList model={model} />
+      {backHref && backLabel ? <BackLink href={backHref} label={backLabel} /> : null}
+      <StatTiles
+        items={[
+          { label: "Grade average", value: model.gradeAverageLabel },
+          { label: "Learners in that average", value: String(model.learnersInAverage) },
+          { label: "Attendance rate", value: model.attendance.confirmedLabel },
+          { label: "Attendance coverage", value: model.attendance.coverageLabel },
+          { label: "Improving", value: String(model.trajectoryCounts.Improving) },
+          { label: "Steady", value: String(model.trajectoryCounts.Steady) },
+          { label: "Declining", value: String(model.trajectoryCounts.Declining) },
+          { label: "Insufficient data", value: String(model.trajectoryCounts["Insufficient data"]) },
+        ]}
+      />
+      {model.clockLabel ? <p className="text-lg">{model.clockLabel}</p> : null}
       <ReceiptSection
         heading="File receipts over time"
         scopeNote={model.receipts.scopeNote}
@@ -141,7 +200,6 @@ export function SectionPerformanceView({
           />
         ) : null}
       </ReceiptSection>
-      <p className={`${readingClass} text-base leading-6`}>{ATTENDANCE_NOTE}</p>
       {model.learners.length === 0 ? (
         <EmptyState className={readingClass} title="No learners">
           No learner is enrolled in this section.
@@ -173,6 +231,21 @@ export function SectionPerformanceView({
           }))}
         />
       ) : null}
+      <HowNumbers
+        paragraphs={[
+          model.rule,
+          `Grade average: ${model.gradeAverageLabel}. Learners in that average: ${model.learnersInAverage}.`,
+          `Awaiting grade: ${model.awaitingGrade}. Needs review: ${model.needsReview}.`,
+          `Digital files submitted: ${model.files.submittedLabel}. Overdue files: ${model.files.overdueLabel}.`,
+          `Attendance rate: ${model.attendance.confirmedLabel}.`,
+          `Attendance coverage: ${model.attendance.coverageLabel}.`,
+          `Unmarked eligible sessions: ${model.attendance.unmarked}. Unmarked is not absent. Cancelled classes left out: ${model.cancelledSessions}. Future classes left out: ${model.futureSessions}.`,
+          `Trajectory: Improving ${model.trajectoryCounts.Improving}, Steady ${model.trajectoryCounts.Steady}, Declining ${model.trajectoryCounts.Declining}, Insufficient data ${model.trajectoryCounts["Insufficient data"]}.`,
+          ATTENDANCE_NOTE,
+          model.receipts.scopeNote,
+          model.receipts.comparisonNote,
+        ]}
+      />
     </div>
   );
 }
@@ -187,31 +260,26 @@ export function LearnerPerformanceView({
   sectionName: string;
   courseTitle: string;
   learner: LearnerPerformance;
-  backHref: string;
-  backLabel: string;
+  backHref?: string;
+  backLabel?: string;
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <p className={`${readingClass} text-lg`}>
-        <Link className="underline" href={backHref}>
-          {backLabel}
-        </Link>
-      </p>
+      {backHref && backLabel ? <BackLink href={backHref} label={backLabel} /> : null}
       <p className={`${readingClass} text-lg`}>
         {sectionName}. {courseTitle}. Learner code {learner.learnerCode}.
       </p>
-      <section className={`${readingClass} flex flex-col gap-2`}>
-        <h2 className="text-xl font-semibold">Trajectory: {learner.trajectory.label}</h2>
-        <p className="text-base leading-6">{learner.trajectory.explanation}</p>
-      </section>
+      <StatTiles
+        items={[
+          { label: "Grade average", value: learner.gradeAverageLabel },
+          { label: "Attendance rate", value: learner.attendance.confirmedLabel },
+          { label: "Trajectory", value: learner.trajectory.label },
+        ]}
+      />
       <section className="flex flex-col gap-2">
         <div className={`${readingClass} flex flex-col gap-2`}>
+        <h2 className="text-xl font-semibold">Trajectory: {learner.trajectory.label}</h2>
         <h2 className="text-xl font-semibold">Grades and files</h2>
-        <p className="text-base leading-6">
-          Grade average {learner.gradeAverageLabel}. Awaiting grade {learner.awaitingGrade}. Needs review{" "}
-          {learner.needsReview}. Files {learner.files.submittedLabel}. Overdue files {learner.files.overdueLabel}. A
-          paper mark is not a file submission. Needs review marks are shown and left out of the average.
-        </p>
         {learner.rows.length === 0 ? <p className="text-lg">This section has no assignment yet.</p> : null}
         </div>
         {learner.rows.length > 0 ? (
@@ -265,6 +333,16 @@ export function LearnerPerformanceView({
           />
         ) : null}
       </section>
+      <HowNumbers
+        paragraphs={[
+          learner.trajectory.explanation,
+          `Grade average ${learner.gradeAverageLabel}. Awaiting grade ${learner.awaitingGrade}. Needs review ${learner.needsReview}. Files ${learner.files.submittedLabel}. Overdue files ${learner.files.overdueLabel}. A paper mark is not a file submission. Needs review marks are shown and left out of the average.`,
+          ATTENDANCE_NOTE,
+          `Cancelled classes left out: ${learner.cancelledLeftOut}. Future classes left out: ${learner.futureLeftOut}. The current status is the latest mark the server received. An older correction stays in history and is not counted again.`,
+          learner.receipts.scopeNote,
+          learner.receipts.comparisonNote,
+        ]}
+      />
     </div>
   );
 }
@@ -277,15 +355,23 @@ export function CenterPerformanceView({
   sectionHref: (sectionId: string) => string;
 }) {
   return (
-      <div className="flex flex-col gap-4">
-      <div className={`${readingClass} flex flex-col gap-4`}>
-      <p className="text-base leading-6">{TRAJECTORY_RULE}</p>
-      <p className="text-base leading-6">
-        The counts below show how many learners have each label. A section does not receive one label of its own.
-      </p>
-      <p className="text-base leading-6">{ATTENDANCE_NOTE}</p>
+      <div className="flex w-full flex-col gap-4">
       {sections.length === 0 ? <p className="text-lg">No sections yet.</p> : null}
-      </div>
+      {sections.map((section) => (
+        <div key={section.sectionId} className="flex flex-col gap-2">
+          <p className="text-base font-medium text-ink">{section.sectionName}</p>
+          <StatTiles
+            items={[
+              { label: "Grade average", value: section.gradeAverageLabel },
+              { label: "Attendance rate", value: section.attendance.confirmedLabel },
+              { label: "Improving", value: String(section.trajectoryCounts.Improving) },
+              { label: "Steady", value: String(section.trajectoryCounts.Steady) },
+              { label: "Declining", value: String(section.trajectoryCounts.Declining) },
+              { label: "Insufficient data", value: String(section.trajectoryCounts["Insufficient data"]) },
+            ]}
+          />
+        </div>
+      ))}
       {sections.length > 0 ? (
         <PerformanceTable
           name="center"
@@ -312,6 +398,13 @@ export function CenterPerformanceView({
           }))}
         />
       ) : null}
+      <HowNumbers
+        paragraphs={[
+          TRAJECTORY_RULE,
+          "The counts below show how many learners have each label. A section does not receive one label of its own.",
+          ATTENDANCE_NOTE,
+        ]}
+      />
     </div>
   );
 }
@@ -329,44 +422,23 @@ function ReceiptSection({
   comparisonNote: string;
   children: ReactNode;
 }) {
+  // The sentences live in the one disclosure. The names stay so callers do not change.
+  void scopeNote;
+  void comparisonNote;
   return (
     <section className="flex flex-col gap-2">
       <div className={`${readingClass} flex flex-col gap-2`}>
         <h2 className="text-xl font-semibold">{heading}</h2>
-        <p className="text-base leading-6">{scopeNote}</p>
         <p className="text-lg">Received by now: {receivedByNowLabel}.</p>
-        <p className="text-base leading-6">{comparisonNote}</p>
       </div>
       {children}
     </section>
   );
 }
 
-function SummaryList({ model }: { model: SectionPerformance }) {
-  return (
-    <div className={`${readingClass} flex flex-col gap-2 text-lg`}>
-      <p>Grade average: {model.gradeAverageLabel}. Learners in that average: {model.learnersInAverage}.</p>
-      <p>Awaiting grade: {model.awaitingGrade}. Needs review: {model.needsReview}.</p>
-      <p>Digital files submitted: {model.files.submittedLabel}. Overdue files: {model.files.overdueLabel}.</p>
-      <p>Attendance rate: {model.attendance.confirmedLabel}.</p>
-      <p>Attendance coverage: {model.attendance.coverageLabel}.</p>
-      <p>
-        Unmarked eligible sessions: {model.attendance.unmarked}. Unmarked is not absent. Cancelled classes left out:{" "}
-        {model.cancelledSessions}. Future classes left out: {model.futureSessions}.
-      </p>
-      <p>
-        Trajectory: Improving {model.trajectoryCounts.Improving}, Steady {model.trajectoryCounts.Steady}, Declining{" "}
-        {model.trajectoryCounts.Declining}, Insufficient data {model.trajectoryCounts["Insufficient data"]}.
-      </p>
-      {model.clockLabel ? <p>{model.clockLabel}</p> : null}
-    </div>
-  );
-}
-
 function AttendanceDetail({ learner }: { learner: LearnerPerformance }) {
   return (
     <div className={`${readingClass} flex flex-col gap-2 text-lg`}>
-      <p className="text-base leading-6">{ATTENDANCE_NOTE}</p>
       <p>Eligible sessions: {learner.attendance.eligibleSessions}.</p>
       <p>
         Present {learner.attendance.present}, Late {learner.attendance.late}, Absent {learner.attendance.absent}, Excused{" "}
@@ -374,11 +446,8 @@ function AttendanceDetail({ learner }: { learner: LearnerPerformance }) {
       </p>
       <p>Attendance rate: {learner.attendance.confirmedLabel}.</p>
       <p>Attendance coverage: {learner.attendance.coverageLabel}.</p>
-      <p>
-        Cancelled classes left out: {learner.cancelledLeftOut}. Future classes left out: {learner.futureLeftOut}. The
-        current status is the latest mark the server received. An older correction stays in history and is not counted
-        again.
-      </p>
+      <p>Cancelled classes left out: {learner.cancelledLeftOut}.</p>
+      <p>Future classes left out: {learner.futureLeftOut}.</p>
     </div>
   );
 }

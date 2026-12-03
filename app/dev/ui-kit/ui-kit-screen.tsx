@@ -18,12 +18,15 @@ import {
   fieldClass,
   FormField,
   PageHeader,
+  PALETTE_SWATCHES,
   ROLE_TONE,
   WelcomeBanner,
   WidgetCard,
+  toneClasses,
   type StatusVariant,
   type Tone,
 } from "@/src/components/ui";
+import { cx } from "@/src/components/ui/tones";
 
 const ROLES: RoleName[] = ["STUDENT", "TEACHER", "CENTER_DIRECTOR", "ADMIN"];
 
@@ -34,7 +37,27 @@ const NAMES: Record<RoleName, string> = {
   ADMIN: "Demo administrator",
 };
 
-const TONES: Tone[] = ["lavender", "sky", "mint", "peach", "butter", "rose", "teal"];
+const FAMILY: Record<(typeof PALETTE_SWATCHES)[number], string> = {
+  blush: "Red",
+  peach: "Orange",
+  mint: "Green",
+  teal: "Green, same family as mint",
+  sky: "Blue",
+  lavender: "Violet",
+  pink: "Pink",
+  stone: "Cool grey",
+};
+
+function ToneSwatch({ tone }: { tone: Tone }) {
+  const colors = toneClasses[tone];
+  return (
+    <div className={cx("flex min-w-28 flex-col gap-2 rounded-xl border p-3", colors.fill, colors.border)}>
+      <span className={cx("h-2 w-10 rounded-full", colors.accentBg)} />
+      <span className={cx("text-sm font-semibold", colors.ink)}>{tone}</span>
+      {tone in FAMILY ? <span className={cx("text-xs", colors.ink)}>{FAMILY[tone as keyof typeof FAMILY]}</span> : null}
+    </div>
+  );
+}
 
 const STATUSES: StatusVariant[] = ["error", "warning", "success", "info"];
 
@@ -183,9 +206,33 @@ export function UiKitScreen() {
         </section>
 
         <section className="flex flex-col gap-3">
+          <h2 className="text-xl font-semibold text-ink">Colours</h2>
+          <p className="max-w-prose text-base leading-6 text-ink">
+            Blush, peach, green, sky, lavender, pink, and stone. Mint and teal are one green family. Warning alerts stay
+            amber, and error alerts stay red with a thick bar.
+          </p>
+          <div className="swatch-light rounded-2xl bg-page p-4">
+            <h3 className="mb-3 text-base font-semibold text-ink">Light</h3>
+            <div className="flex flex-wrap gap-3">
+              {PALETTE_SWATCHES.map((tone) => (
+                <ToneSwatch key={`light-${tone}`} tone={tone} />
+              ))}
+            </div>
+          </div>
+          <div className="dark rounded-2xl bg-page p-4">
+            <h3 className="mb-3 text-base font-semibold text-ink">Dark</h3>
+            <div className="flex flex-wrap gap-3">
+              {PALETTE_SWATCHES.map((tone) => (
+                <ToneSwatch key={`dark-${tone}`} tone={tone} />
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-3">
           <h2 className="text-xl font-semibold text-ink">Cards</h2>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {TONES.map((tone) => (
+            {PALETTE_SWATCHES.map((tone) => (
               <WidgetCard key={tone} tone={tone} title={tone} icon={Palette}>
                 Light fill, a stronger bar, and dark text that stays readable on a bright phone.
               </WidgetCard>
@@ -208,7 +255,7 @@ export function UiKitScreen() {
                 items={SAMPLE_WORK}
                 timeZone="UTC"
                 nowIso={SAMPLE_NOW}
-                tone="peach"
+                tone="lavender"
                 seeAllHref="#homework"
                 waitingAssignmentIds={["work-photo"]}
               />
@@ -257,7 +304,7 @@ export function UiKitScreen() {
           </p>
           <WelcomeBanner role="STUDENT" name={NAMES.STUDENT} lede="Your classes and files for this centre." />
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {TONES.map((tone) => (
+            {PALETTE_SWATCHES.map((tone) => (
               <WidgetCard key={tone} tone={tone} title={tone} icon={Palette}>
                 Deep fill, the same hue, and light text.
               </WidgetCard>

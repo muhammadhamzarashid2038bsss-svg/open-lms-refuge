@@ -76,9 +76,9 @@ export function AttendanceSyncPanel({
       aria-busy={syncing}
       className={`flex min-w-0 flex-col gap-2 border shadow-sm ${syncStripCompact.radius} ${syncStripCompact.pad} md:rounded-2xl md:px-4 md:py-2.5 ${tone}`}
     >
-      <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 md:flex md:flex-wrap">
+      <div className="flex w-full min-w-0 items-center gap-2">
         <StatusIcon aria-hidden="true" className={`${syncStripCompact.icon} shrink-0 md:size-5`} />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h2 className="sr-only">Attendance sync</h2>
           <p aria-live="polite" className={`max-w-none ${syncStripCompact.message} md:text-base md:font-normal md:leading-normal`}>
             {headline}
@@ -90,7 +90,7 @@ export function AttendanceSyncPanel({
           ) : null}
         </div>
         <button
-          className={`inline-flex ${syncStripCompact.button} shrink-0 items-center justify-center rounded-lg border border-ink bg-ink font-medium text-balance text-page focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ink disabled:opacity-60 md:h-auto md:min-h-11 md:px-4 md:py-2.5 md:text-base`}
+          className={`ml-auto inline-flex ${syncStripCompact.button} shrink-0 items-center justify-center rounded-lg border border-ink bg-ink font-medium text-balance text-page focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ink disabled:opacity-60 md:h-auto md:min-h-11 md:px-4 md:py-2.5 md:text-base`}
           type="button"
           onClick={onSync}
           disabled={syncing}

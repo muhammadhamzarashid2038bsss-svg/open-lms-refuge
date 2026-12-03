@@ -6,7 +6,7 @@ import { TeacherHome } from "@/components/teacher-home";
 import { Shell } from "@/components/ui";
 import { ArrowLeftRight, ClipboardCheck, GraduationCap, PenLine, Scale, Smartphone } from "lucide-react";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
-import { dashboardCardTones, ROLE_TONE } from "@/src/components/ui/tones";
+import { homeToneAt } from "@/src/components/ui/tones";
 import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
@@ -25,10 +25,11 @@ async function TeacherPageContent() {
   const actor = await getActor();
   const guard = pageGuard(actor, "TEACHER");
   if (!guard.ok) redirect(guard.redirectTo);
-  const [attendanceTone, gradebookTone, recordsTone, conflictsTone, handoffTone, phoneTone] = dashboardCardTones(
-    ROLE_TONE.TEACHER,
-    ["sky", "mint", "butter", "peach", "teal", "lavender"],
-  );
+  const attendanceTone = homeToneAt("TEACHER", 0);
+  const gradebookTone = homeToneAt("TEACHER", 1);
+  const recordsTone = homeToneAt("TEACHER", 2);
+  const conflictsTone = homeToneAt("TEACHER", 3);
+  const handoffTone = homeToneAt("TEACHER", 4);
   return (
     <Shell title="Home" srOnlyTitle>
       <WelcomeBanner
@@ -67,9 +68,9 @@ async function TeacherPageContent() {
             Handoff reports
           </WidgetLink>
         </WidgetCard>
-        <WidgetCard tone={phoneTone} title="This phone" icon={Smartphone}>
+        <WidgetCard tone="plain" title="This phone" icon={Smartphone}>
           Sign-in ends after 30 minutes with no use, or after 8 hours.
-          <WidgetLink tone={phoneTone} href="#this-phone">
+          <WidgetLink tone="plain" href="#this-phone">
             This phone
           </WidgetLink>
         </WidgetCard>

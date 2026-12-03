@@ -56,3 +56,10 @@ export function dayMonthLabel(weekOf: string, day: WeekdayName): string | null {
   const date = addCalendarDays(mondayOnOrBefore(parsed), WEEKDAYS.indexOf(day));
   return formatDayMonth(date);
 }
+
+/// The date number only, for a phone chip. The desktop column still uses the month.
+export function dayNumber(weekOf: string, day: WeekdayName): number | null {
+  const parsed = parseIsoDate(weekOf);
+  if (!parsed) return null;
+  return addCalendarDays(mondayOnOrBefore(parsed), WEEKDAYS.indexOf(day)).day;
+}

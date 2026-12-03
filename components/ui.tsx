@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 
 export function Shell({
   title,
@@ -6,17 +7,20 @@ export function Shell({
   wide,
   compact = false,
   srOnlyTitle = false,
+  backHref,
+  backLabel,
   children,
 }: {
   title: string;
   lede?: string;
   /// True keeps the usual wide column. "performance" uses that column until
-  /// 1280px, then widens to 1152px so the tables fit. The title and the
-  /// introduction stay at the usual reading width and sit in the middle of
-  /// that wider area. w-full keeps a short title the full reading width, so
-  /// its left edge matches the paragraphs. The words themselves stay
-  /// left-aligned. Other pages do not use that width.
+  /// 1280px, then widens to 1152px so the tables fit. The title stays
+  /// left-aligned with the paragraphs under it. Other pages do not use that width.
   wide?: boolean | "performance";
+  /// A short way back, drawn above the title and on the same left edge.
+  /// The visible words are "← Back". The full phrase stays for a screen reader.
+  backHref?: string;
+  backLabel?: string;
   /// Attendance uses this so a class of 15 or more still has room for two
   /// learner rows under the fixed header and the sync notice. Other pages
   /// keep the roomier title.
@@ -32,8 +36,21 @@ export function Shell({
   const stack = compact ? "gap-3" : "gap-4";
   const titleSize = srOnlyTitle ? "sr-only" : "min-w-0 break-words text-2xl font-semibold text-balance lg:text-3xl";
   const ledeSize = "text-base leading-normal text-pretty";
+  const backRest = backLabel?.replace(/^Back\s+/i, "") ?? "";
   return (
     <div className={`flex w-full min-w-0 flex-col text-ink ${stack}`}>
+      {backHref && backLabel ? (
+        <p className="text-sm">
+          <Link
+            href={backHref}
+            className="inline-flex items-center gap-1 font-medium text-ink underline-offset-2 hover:underline"
+          >
+            <span aria-hidden="true">←</span>
+            Back
+            {backRest ? <span className="sr-only"> {backRest}</span> : null}
+          </Link>
+        </p>
+      ) : null}
       <h1 className={titleSize}>{title}</h1>
       {lede ? <p className={`min-w-0 max-w-prose break-words ${ledeSize}`}>{lede}</p> : null}
       {children}

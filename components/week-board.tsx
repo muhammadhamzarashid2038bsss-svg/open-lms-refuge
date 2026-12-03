@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   dayMonthLabel,
+  dayNumber,
   sessionsOnDay,
   visibleWeekdays,
   weekdayShort,
@@ -52,12 +53,12 @@ function EmptyWeek() {
   );
 }
 
-function ClassBlock({ session, tone }: { session: WeekBoardSession; tone: Tone }) {
+function ClassBlock({ session, tone, fullName = false }: { session: WeekBoardSession; tone: Tone; fullName?: boolean }) {
   const colors = toneClasses[tone];
   return (
     <article data-course-key={session.courseKey} className={cx("min-w-0 rounded-lg px-2 py-1.5", colors.fill, colors.ink)}>
       <p className="text-sm font-semibold tabular-nums leading-tight">{session.startTime}</p>
-      <p className="truncate text-sm leading-tight">{session.courseName}</p>
+      <p className={cx("text-sm leading-tight", !fullName && "truncate")}>{session.courseName}</p>
       {session.detail ? <p className="sr-only">{session.detail}</p> : null}
     </article>
   );
@@ -125,9 +126,9 @@ export function WeekBoard({
           <h2 id={headingId} className="text-xl font-semibold text-ink">
             This week
           </h2>
-          {range ? <p className="text-sm text-muted">Week of {range}</p> : null}
+          {range ? <p className="hidden text-sm text-muted md:block">Week of {range}</p> : null}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="hidden flex-wrap gap-2 md:flex">
           <Link className={chevronClass} href={previousHref}>
             <ChevronLeft aria-hidden="true" className="size-4 shrink-0" />
             Previous week
@@ -139,14 +140,31 @@ export function WeekBoard({
         </div>
       </div>
 
+      {/* Phones only. Desktop keeps the text links above. */}
+      <div className="flex items-center gap-2 md:hidden">
+        <Link aria-label="Previous week" className={cx(chevronClass, "px-2")} href={previousHref}>
+          <ChevronLeft aria-hidden="true" className="size-4 shrink-0" />
+        </Link>
+        <p className="min-w-0 flex-1 text-center text-sm font-medium text-ink">{range ? `Week of ${range}` : "This week"}</p>
+        <Link aria-label="Next week" className={cx(chevronClass, "px-2")} href={nextHref}>
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
+        </Link>
+      </div>
+
       {weekEmpty ? <EmptyWeek /> : null}
 
       {/* Chips wrap onto the next line. A phone must not scroll sideways to see Friday. */}
       <div data-week-layout="days" className="flex min-w-0 flex-col gap-3 md:hidden">
+        <p className="text-sm text-ink">
+          {sessions.length} {sessions.length === 1 ? "class" : "classes"} this week
+        </p>
         <div className="flex flex-wrap gap-2">
           {days.map((day) => {
             const isSelected = day === selected;
             const isToday = day === today;
+            const count = sessionsOnDay(sessions, day).length;
+            const date = dayNumber(weekOf, day);
+            const role = toneClasses[roleTone];
             return (
               <button
                 key={day}
@@ -155,17 +173,23 @@ export function WeekBoard({
                 aria-pressed={isSelected}
                 aria-current={isToday ? "date" : undefined}
                 className={cx(
-                  "inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-base font-medium",
+                  "inline-flex min-h-11 min-w-11 flex-col items-center justify-center rounded-xl px-2 py-1 text-sm font-medium",
                   weekEmpty
                     ? "bg-transparent text-faint ring-1 ring-line"
                     : isSelected
-                      ? "bg-inverse text-on-inverse"
-                      : "bg-page text-ink ring-1 ring-line",
+                      ? cx(role.solid, "text-on-accent", isToday && cx("ring-2 ring-offset-2 ring-offset-page", role.ring))
+                      : cx("bg-page text-ink", isToday ? cx("ring-2 ring-offset-2 ring-offset-page", role.ring) : "ring-1 ring-line"),
                 )}
                 onClick={() => setPicked(day)}
               >
-                {weekdayShort(day)}
-                {isToday ? <TodayMark tone={roleTone} /> : null}
+                <span>{weekdayShort(day)}</span>
+                {date != null ? <span className="text-base font-semibold leading-none">{date}</span> : null}
+                {count === 1 ? <span aria-hidden="true" className="mt-0.5 size-1.5 rounded-full bg-current" /> : null}
+                {count >= 2 ? (
+                  <span className="mt-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-inverse px-1 text-[10px] font-semibold leading-4 text-on-inverse">
+                    {count}
+                  </span>
+                ) : null}
               </button>
             );
           })}
@@ -175,7 +199,7 @@ export function WeekBoard({
             {selectedSessions.length === 0 ? <li className="text-sm text-faint">–</li> : null}
             {selectedSessions.map((session) => (
               <li key={session.id} className="min-w-0">
-                <ClassBlock session={session} tone={tones.get(session.courseKey) ?? "sky"} />
+                <ClassBlock fullName session={session} tone={tones.get(session.courseKey) ?? "sky"} />
               </li>
             ))}
           </ul>

@@ -10,7 +10,7 @@ import { Notice } from "@/components/notice";
 import { Shell } from "@/components/ui";
 import { Download, Library, ScrollText, Users } from "lucide-react";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
-import { dashboardCardTones, ROLE_TONE } from "@/src/components/ui/tones";
+import { homeToneAt } from "@/src/components/ui/tones";
 import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
@@ -36,12 +36,10 @@ async function AdminHome({ searchParams }: { searchParams: Promise<{ notice?: st
   const accounts = actor ? await listAccounts(actor) : null;
   const staffing = actor ? await listReassignmentChoices(actor) : null;
   const unstaffed = actor ? await listUnstaffedSections(actor) : null;
-  const [accountsTone, coursesTone, auditTone, exportTone] = dashboardCardTones(ROLE_TONE.ADMIN, [
-    "peach",
-    "sky",
-    "mint",
-    "butter",
-  ]);
+  const accountsTone = homeToneAt("ADMIN", 0);
+  const coursesTone = homeToneAt("ADMIN", 1);
+  const auditTone = homeToneAt("ADMIN", 2);
+  const exportTone = homeToneAt("ADMIN", 3);
   return (
     <Shell
       title="Account management"

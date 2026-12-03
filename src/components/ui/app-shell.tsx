@@ -20,7 +20,7 @@ const roleAccentClass: Record<RoleName, string> = {
   STUDENT: "[--role-accent:var(--sky-solid)]",
   TEACHER: "[--role-accent:var(--lavender-solid)]",
   CENTER_DIRECTOR: "[--role-accent:var(--peach-solid)]",
-  ADMIN: "[--role-accent:var(--teal-solid)]",
+  ADMIN: "[--role-accent:var(--pink-solid)]",
 };
 
 function ShellNav({

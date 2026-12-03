@@ -7,7 +7,7 @@ import { WorkToDoCard } from "@/components/work-to-do";
 import { Shell } from "@/components/ui";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
 import { Alert } from "@/src/components/ui/alert";
-import { dashboardCardTones, ROLE_TONE } from "@/src/components/ui/tones";
+import { homeToneAt, ROLE_TONE } from "@/src/components/ui/tones";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
 import { listLearnerSections } from "@/lib/data/courses";
@@ -41,7 +41,7 @@ async function StudentHome({ searchParams }: { searchParams: Promise<StudentSear
   const sections = actor ? await listLearnerSections(actor) : [];
   const homework = actor ? await listLearnerHomework(actor) : null;
   const week = actor ? await listLearnerWeek(actor, weekValue, new Date(nowIso)) : null;
-  const [workTone] = dashboardCardTones(ROLE_TONE.STUDENT, ["peach"]);
+  const workTone = homeToneAt("STUDENT", 0);
   const workItems: WorkSource[] = (homework ?? []).map((item) => ({
     id: item.id,
     title: item.title,

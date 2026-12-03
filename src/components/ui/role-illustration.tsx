@@ -9,7 +9,7 @@ const PAINT: Record<RoleName, Paint> = {
   STUDENT: { fill: "var(--sky-fill)", accent: "var(--sky-accent)", ink: "var(--sky-ink)" },
   TEACHER: { fill: "var(--lavender-fill)", accent: "var(--lavender-accent)", ink: "var(--lavender-ink)" },
   CENTER_DIRECTOR: { fill: "var(--peach-fill)", accent: "var(--peach-accent)", ink: "var(--peach-ink)" },
-  ADMIN: { fill: "var(--teal-fill)", accent: "var(--teal-accent)", ink: "var(--teal-ink)" },
+  ADMIN: { fill: "var(--pink-fill)", accent: "var(--pink-accent)", ink: "var(--pink-ink)" },
 };
 
 function Frame({ children }: { children: ReactNode }) {

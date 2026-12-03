@@ -10,7 +10,7 @@ import { Notice } from "@/components/notice";
 import { Shell } from "@/components/ui";
 import { ArrowLeftRight, HeartHandshake, NotebookPen, TrendingUp, Users } from "lucide-react";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
-import { dashboardCardTones, ROLE_TONE } from "@/src/components/ui/tones";
+import { homeToneAt } from "@/src/components/ui/tones";
 import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
@@ -39,10 +39,11 @@ async function DirectorHome({ searchParams }: { searchParams: Promise<{ notice?:
   const staffing = actor ? await listReassignmentChoices(actor) : null;
   const unstaffed = actor ? await listUnstaffedSections(actor) : null;
   const sections = actor ? await listTimetableSections(actor) : [];
-  const [learnersTone, performanceTone, checkInsTone, notesTone, handoffTone] = dashboardCardTones(
-    ROLE_TONE.CENTER_DIRECTOR,
-    ["sky", "mint", "butter", "teal", "lavender"],
-  );
+  const learnersTone = homeToneAt("CENTER_DIRECTOR", 0);
+  const performanceTone = homeToneAt("CENTER_DIRECTOR", 1);
+  const checkInsTone = homeToneAt("CENTER_DIRECTOR", 2);
+  const notesTone = homeToneAt("CENTER_DIRECTOR", 3);
+  const handoffTone = homeToneAt("CENTER_DIRECTOR", 4);
   return (
     <Shell title={summary?.name ?? "Center home"} lede="You see this center only.">
       <WelcomeBanner
