@@ -73,7 +73,7 @@ export function CreateCourseForm({
           <input className={inputClass} name="summary" maxLength={500} />
         </label>
       </FormFields>
-      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
       <FormActions>
         <button className={buttonClass} type="submit" disabled={pending}>
           {pending ? "Saving…" : "Create course"}
@@ -118,7 +118,7 @@ export function EditCourseForm({
           <input className={inputClass} name="summary" maxLength={500} defaultValue={course.summary ?? ""} />
         </label>
       </FormFields>
-      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
       <FormActions>
         <button className={buttonClass} type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save course"}
@@ -344,8 +344,8 @@ export function AddResourceForm({
           <textarea className={`${inputClass} min-h-28 py-2`} name="bodyText" rows={4} required minLength={8} />
         </label>
       ) : null}
-      {state.error && !fileType ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
-      {fileMessage ? <Alert variant="success" title="Saved">{fileMessage}</Alert> : null}
+      {state.error && !fileType ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
+      {fileMessage ? <Alert result variant="success" title="Saved">{fileMessage}</Alert> : null}
       {filePending ? <Alert variant="info" title="Uploading">Uploading…</Alert> : null}
       <FormActions>
         <button className={buttonClass} type="submit" disabled={pending || filePending}>
@@ -408,7 +408,7 @@ export function RemoveResourceForm({
     <form id={`remove-resource-${resourceId}`} action={action} className="flex flex-col gap-2" onSubmit={onSubmit}>
       <input type="hidden" name="courseId" value={courseId} />
       <input type="hidden" name="resourceId" value={resourceId} />
-      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
       <button
         ref={openerRef}
         className="min-h-12 w-full rounded-lg border-2 border-zinc-400 px-4 text-lg text-zinc-800 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-zinc-950"
@@ -428,7 +428,7 @@ export function RemoveResourceForm({
         onCancel={cancel}
         onConfirm={() => undefined}
       >
-      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
       People who use this course will no longer be able to open this material.
     </ConfirmDialog>
     </>

@@ -74,7 +74,7 @@ async function ExportScreen({ searchParams }: { searchParams: Promise<ExportQuer
           Back
         </Link>
       </p>
-      {notice ? <Alert variant="info" title="Note">{notice}</Alert> : null}
+      {notice ? <Alert fromQuery variant="info" title="Note">{notice}</Alert> : null}
       {decision.role === "ADMIN" ? <CenterPicker centers={centers} selectedId={decision.centerId} /> : null}
       <ExportDownloadForm
         centerId={decision.role === "ADMIN" ? decision.centerId : null}

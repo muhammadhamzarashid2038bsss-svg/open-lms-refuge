@@ -1,4 +1,8 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { NOTICE_ERROR_MS, NOTICE_SUCCESS_MS } from "@/lib/ui/notice-timing";
+import { NoticeFrame, noticeHasAction } from "@/src/components/ui/notice-frame";
 import { syncStripCompact } from "@/src/components/ui/sync-strip";
 
 export type NoticeTone = "error" | "success" | "warning" | "info" | "waiting";
@@ -72,11 +76,17 @@ export function Notice({
   tone,
   children,
   compact = false,
+  result = false,
+  fromQuery = false,
 }: {
   tone: NoticeTone;
   children: ReactNode;
   // The learner homework strip. The accent bar and the one line stay at every width.
   compact?: boolean;
+  /// A message after an action. Success waits 5s and an error waits 10s.
+  result?: boolean;
+  /// The text came from ?notice=. Dismissing it removes that parameter.
+  fromQuery?: boolean;
 }) {
   const body = (
     <>
@@ -89,17 +99,17 @@ export function Notice({
       </span>
     </>
   );
-  if (!compact) {
-    return (
+  const blocked = compact || noticeHasAction(children);
+  const dismissible = (result || fromQuery) && !blocked;
+  const autoMs = result && !blocked && tone === "success" ? NOTICE_SUCCESS_MS : result && !blocked && tone === "error" ? NOTICE_ERROR_MS : null;
+  const panel = !compact ? (
       <p
         role={tone === "error" ? "alert" : "status"}
-        className={`flex min-w-0 items-start gap-3 rounded-2xl border px-4 py-2.5 text-base font-medium leading-normal ${toneStyle[tone]}`}
+        className={`flex min-w-0 items-start gap-3 rounded-2xl border px-4 py-2.5 text-base font-medium leading-normal ${toneStyle[tone]} ${dismissible ? "pr-12" : ""}`}
       >
         {body}
       </p>
-    );
-  }
-  return (
+    ) : (
     <div
       role={tone === "error" ? "alert" : "status"}
       className={`flex min-w-0 overflow-hidden border ${syncStripCompact.radius} ${toneStyle[tone]}`}
@@ -110,5 +120,11 @@ export function Notice({
         {body}
       </p>
     </div>
+  );
+  if (!dismissible) return panel;
+  return (
+    <NoticeFrame autoMs={autoMs} fromQuery={fromQuery} watch={`${tone}|${typeof children === "string" ? children : ""}`}>
+      {panel}
+    </NoticeFrame>
   );
 }

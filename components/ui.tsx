@@ -33,7 +33,7 @@ export function Shell({
   // Width lives on AppShell (max-w-7xl). A second column here is what made
   // desktop pages look like a phone. `wide` stays so existing pages compile.
   void wide;
-  const stack = compact ? "gap-3" : "gap-4";
+  const stack = compact || srOnlyTitle ? "gap-3" : "gap-4";
   const titleSize = srOnlyTitle ? "sr-only" : "min-w-0 break-words text-2xl font-semibold text-balance lg:text-3xl";
   const ledeSize = "text-base leading-normal text-pretty";
   const backRest = backLabel?.replace(/^Back\s+/i, "") ?? "";

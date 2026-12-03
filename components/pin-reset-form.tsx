@@ -39,8 +39,8 @@ export function PinResetForm({ showCenterCode }: { showCenterCode: boolean }) {
           <input className={inputClass} name="confirm" inputMode="numeric" minLength={4} maxLength={4} required />
         </label>
       </FormFields>
-      {state.error ? <Notice tone="error">{state.error}</Notice> : null}
-      {state.message ? <Notice tone="success">{state.message}</Notice> : null}
+      {state.error ? <Notice result tone="error">{state.error}</Notice> : null}
+      {state.message ? <Notice result tone="success">{state.message}</Notice> : null}
       <FormActions>
         <button
           className={secondaryButtonClass}

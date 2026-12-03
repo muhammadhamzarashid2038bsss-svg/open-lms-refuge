@@ -44,7 +44,7 @@ export function CreateAssignmentForm({ sectionId, offeringId }: { sectionId: str
           </li>
         ))}
       </ul>
-      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
       <FormActions>
         <button className={buttonClass} type="submit" disabled={pending}>
           {pending ? "Saving…" : "Add assignment"}

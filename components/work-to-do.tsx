@@ -14,12 +14,11 @@ import {
   type WorkSource,
   type WorkStatus,
 } from "@/lib/lms/work-to-do";
-import { Badge } from "@/src/components/ui/badge";
 import { WidgetCard } from "@/src/components/ui/widget-card";
-import type { Tone } from "@/src/components/ui/tones";
+import { toneClasses, cx, type Tone } from "@/src/components/ui/tones";
 
 const textLinkClass =
-  "inline-flex min-h-11 items-center text-base font-medium underline underline-offset-2 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ink";
+  "inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-2 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ink lg:min-h-8";
 
 const STATUS_TONE: Record<WorkStatus, Tone> = {
   todo: "sky",
@@ -31,6 +30,15 @@ const STATUS_TONE: Record<WorkStatus, Tone> = {
 function parsedNow(nowIso: string): Date {
   const parsed = new Date(nowIso);
   return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+}
+
+function StatusPill({ status }: { status: WorkStatus }) {
+  const colors = toneClasses[STATUS_TONE[status]];
+  return (
+    <span className={cx("inline-flex w-fit shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-4", colors.fill, colors.ink)}>
+      {WORK_STATUS_LABEL[status]}
+    </span>
+  );
 }
 
 function NothingToDo() {
@@ -98,20 +106,29 @@ export function WorkToDoCard({
   const shown = rows.slice(0, WORK_TO_DO_LIMIT);
 
   return (
-    <WidgetCard tone={tone} title="Work to do" icon={ListTodo}>
+    <WidgetCard compact tone={tone} title="Work to do" icon={ListTodo}>
       {shown.length === 0 ? (
         <NothingToDo />
       ) : (
-        <div className="flex min-w-0 flex-col gap-3">
-          <ul className="flex min-w-0 flex-col gap-3">
-            {shown.map((row) => (
-              <li key={row.id} data-work-row="" data-work-status={row.status} className="flex min-w-0 flex-col gap-1">
-                <p className="break-words text-base font-semibold">{row.title}</p>
-                <p className="break-words text-base">{row.context}</p>
-                <p className="text-base">{row.dueLabel}</p>
-                <Badge tone={STATUS_TONE[row.status]}>{WORK_STATUS_LABEL[row.status]}</Badge>
-              </li>
-            ))}
+        <div className="flex min-w-0 flex-col gap-1">
+          <ul className="flex min-w-0 flex-col gap-1">
+            {shown.map((row) => {
+              const undated = row.dueLabel === "No due date";
+              return (
+                <li key={row.id} data-work-row="" data-work-status={row.status} className="flex h-11 min-w-0 flex-col justify-center">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <p className="min-w-0 flex-1 truncate text-base font-semibold leading-5">{row.title}</p>
+                    <StatusPill status={row.status} />
+                  </div>
+                  <p className="flex min-w-0 gap-1 text-xs leading-4 text-muted">
+                    <span className="min-w-0 truncate" title={row.context}>
+                      {row.context}
+                    </span>
+                    {undated ? <span className="sr-only">No due date</span> : <span className="shrink-0">· {row.dueLabel}</span>}
+                  </p>
+                </li>
+              );
+            })}
           </ul>
           <Link className={textLinkClass} href={seeAllHref}>
             See all ({rows.length})

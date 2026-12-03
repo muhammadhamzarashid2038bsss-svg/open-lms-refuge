@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { resetPasswordAction, type FormState } from "@/app/actions/accounts";
 import { Alert } from "@/src/components/ui/alert";
 import { FormActions, FormCard, FormFields } from "@/src/components/ui/card";
+import { PasswordInput } from "./password-input";
 import { buttonClass, inputClass, labelClass } from "./ui";
 
 const initial: FormState = {};
@@ -22,17 +23,17 @@ export function PasswordResetForm() {
           Email
           <input className={inputClass} name="email" type="email" required />
         </label>
-        <label className={labelClass}>
+        <label className={labelClass} htmlFor="new-password">
           New password
-          <input className={inputClass} name="password" type="password" minLength={8} required />
+          <PasswordInput id="new-password" name="password" minLength={8} required />
         </label>
-        <label className={labelClass}>
+        <label className={labelClass} htmlFor="confirm-password">
           New password again
-          <input className={inputClass} name="confirm" type="password" minLength={8} required />
+          <PasswordInput id="confirm-password" name="confirm" minLength={8} required />
         </label>
       </FormFields>
-      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
-      {state.message ? <Alert variant="success" title="Saved">{state.message}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.message ? <Alert result variant="success" title="Saved">{state.message}</Alert> : null}
       <FormActions>
         <button className={buttonClass} type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save the new password"}

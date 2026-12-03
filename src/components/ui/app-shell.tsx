@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { LogOut, Menu, X } from "lucide-react";
-import { ThemeToggle } from "./theme-toggle";
+import { DrawerThemeSwitch, ThemeToggle } from "./theme-toggle";
 import type { RoleName } from "@/lib/auth/permissions";
 import { currentDestinationId, roleLabel } from "@/lib/navigation";
 import { productName } from "@/lib/product";
@@ -237,10 +237,10 @@ export function AppShell({
             role="dialog"
             aria-modal="true"
             aria-label="Menu"
-            className="fixed inset-y-0 left-0 z-50 flex w-full flex-col gap-4 overflow-y-auto border-r border-line bg-page px-3 py-4 sm:max-w-xs"
+            className="fixed inset-y-0 left-0 z-50 flex w-full flex-col gap-4 overflow-x-hidden overflow-y-auto border-r border-line bg-page px-3 py-4 sm:max-w-xs"
           >
             <div className="flex items-center justify-between gap-2">
-              <p className="min-w-0 break-words text-base font-semibold text-ink">{productName}</p>
+              <p className="min-w-0 break-words px-4 text-base font-semibold text-ink">{productName}</p>
               <button
                 type="button"
                 className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-ink"
@@ -250,16 +250,22 @@ export function AppShell({
                 <span className="sr-only">Close menu</span>
               </button>
             </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 px-4">
               <p className="min-w-0 break-words text-base font-semibold text-ink">{userName}</p>
               <Badge tone={tone}>{roleLabel(role)}</Badge>
             </div>
             <ShellNav role={role} pathname={pathname} hash={hash} onNavigate={close} />
-            <div className="mt-auto flex flex-col items-center gap-4">
-              <CenterClock timeZone={timeZone} role={role} variant="drawer" />
-              <div className="flex w-full items-center gap-2 self-stretch">
-                <ThemeToggle placement="up" />
-                <div className="min-w-0 flex-1">{quietSignOut}</div>
+            <div className="mt-auto flex flex-col items-stretch gap-3">
+              <div className="flex justify-start px-4">
+                <CenterClock timeZone={timeZone} role={role} variant="drawer" />
+              </div>
+              <div className="flex flex-col border-t border-line pt-2">
+                <DrawerThemeSwitch />
+                {/* Same left edge and height as Dark mode. The ghost Sign out
+                    button is forced full width here only; the top bar is unchanged. */}
+                <div className="w-full [&_button]:h-11 [&_button]:min-h-11 [&_button]:w-full! [&_button]:justify-start [&_button]:rounded-lg [&_button]:px-4 [&_button]:sm:w-full!">
+                  {quietSignOut}
+                </div>
               </div>
             </div>
           </div>

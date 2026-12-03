@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { RoleName } from "@/lib/auth/permissions";
 import { roleLabel } from "@/lib/navigation";
 import { Palette } from "lucide-react";
+import { PasswordInput } from "@/components/password-input";
 import { WeekBoard } from "@/components/week-board";
 import { WorkToDoCard } from "@/components/work-to-do";
 import type { WeekBoardSession } from "@/lib/lms/week-board";
@@ -113,6 +114,28 @@ const SAMPLE_WORK: WorkSource[] = [
     submitted: true,
   },
 ];
+
+const LONG_TASK = "A very long assignment title that should stay on one line and not wrap onto a second line";
+const LONG_SECTION = "Morning literacy group with a long section name";
+const LONG_COURSE = "Number sense and everyday maths for the week";
+
+function kitWork(count: number): WorkSource[] {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `kit-${count}-${index}`,
+    title: index === 0 ? LONG_TASK : `Practice ${index + 1}`,
+    sectionName: LONG_SECTION,
+    courseTitle: LONG_COURSE,
+    dueAt:
+      index === 1
+        ? null
+        : index === 0
+          ? "2026-11-01T16:00:00.000Z"
+          : index === 2
+            ? "2026-12-04T16:00:00.000Z"
+            : `2026-12-${String(Math.min(28, 10 + index)).padStart(2, "0")}T16:00:00.000Z`,
+    submitted: false,
+  }));
+}
 
 const SAMPLE_WEEK: WeekBoardSession[] = [
   { id: "class-mon", courseKey: "english", courseName: "English", startTime: "09:00", weekday: "MONDAY", detail: "Morning Group" },
@@ -246,11 +269,11 @@ export function UiKitScreen() {
             Sample classes and homework. On a wide screen the greeting and the work list share the first row. This week
             is the full width. Nothing here is a real learner.
           </p>
-          <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-3">
-            <div className="min-w-0 xl:col-span-2">
+          <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3 lg:items-stretch">
+            <div className="flex min-w-0 lg:col-span-2 lg:h-full">
               <WelcomeBanner role="STUDENT" name={NAMES.STUDENT} lede="Your classes and files for this centre." />
             </div>
-            <div className="min-w-0 xl:col-span-1">
+            <div className="min-w-0 lg:col-span-1">
               <WorkToDoCard
                 items={SAMPLE_WORK}
                 timeZone="UTC"
@@ -260,6 +283,23 @@ export function UiKitScreen() {
                 waitingAssignmentIds={["work-photo"]}
               />
             </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {[1, 3, 4, 10].map((count) => (
+              <div key={count} className="min-w-0">
+                <p className="mb-2 text-sm text-muted">
+                  {count} {count === 1 ? "assignment" : "assignments"}
+                </p>
+                <WorkToDoCard
+                  items={kitWork(count)}
+                  timeZone="UTC"
+                  nowIso={SAMPLE_NOW}
+                  tone="lavender"
+                  seeAllHref="#homework"
+                  waitingAssignmentIds={count >= 3 ? [`kit-${count}-2`] : []}
+                />
+              </div>
+            ))}
           </div>
           <WeekBoard
             sessions={SAMPLE_WEEK}
@@ -280,6 +320,9 @@ export function UiKitScreen() {
           </FormField>
           <FormField id="learner-code" label="Learner code" error="Enter the learner code from the card.">
             <input className={fieldClass} name="learner-code" />
+          </FormField>
+          <FormField id="kit-password" label="Password">
+            <PasswordInput id="kit-password" name="kit-password" autoComplete="current-password" />
           </FormField>
         </section>
 
@@ -303,6 +346,9 @@ export function UiKitScreen() {
             The same pieces on the dark page. System follows the phone. Light and Dark are saved on this device.
           </p>
           <WelcomeBanner role="STUDENT" name={NAMES.STUDENT} lede="Your classes and files for this centre." />
+          <FormField id="kit-password-dark" label="Password">
+            <PasswordInput id="kit-password-dark" name="kit-password-dark" autoComplete="current-password" />
+          </FormField>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {PALETTE_SWATCHES.map((tone) => (
               <WidgetCard key={tone} tone={tone} title={tone} icon={Palette}>

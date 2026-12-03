@@ -12,17 +12,17 @@ const PAINT: Record<RoleName, Paint> = {
   ADMIN: { fill: "var(--pink-fill)", accent: "var(--pink-accent)", ink: "var(--pink-ink)" },
 };
 
-function Frame({ children }: { children: ReactNode }) {
+function Frame({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <svg viewBox="0 0 160 112" aria-hidden="true" className="h-20 w-28 shrink-0">
+    <svg viewBox="0 0 160 112" aria-hidden="true" className={className ?? "h-20 w-28 shrink-0"}>
       {children}
     </svg>
   );
 }
 
-function Learner({ paint }: { paint: Paint }) {
+function Learner({ paint, className }: { paint: Paint; className?: string }) {
   return (
-    <Frame>
+    <Frame className={className}>
       <rect x="14" y="28" width="60" height="64" rx="6" fill="var(--page)" stroke={paint.ink} strokeWidth="3" />
       <rect x="86" y="28" width="60" height="64" rx="6" fill="var(--page)" stroke={paint.ink} strokeWidth="3" />
       <path d="M74 28v64" stroke={paint.accent} strokeWidth="6" strokeLinecap="round" />
@@ -35,9 +35,9 @@ function Learner({ paint }: { paint: Paint }) {
   );
 }
 
-function Teacher({ paint }: { paint: Paint }) {
+function Teacher({ paint, className }: { paint: Paint; className?: string }) {
   return (
-    <Frame>
+    <Frame className={className}>
       <rect x="18" y="10" width="124" height="72" rx="6" fill={paint.ink} />
       <rect x="28" y="20" width="104" height="50" rx="3" fill={paint.fill} />
       <path d="M40 34h70M40 46h52M40 58h36" stroke={paint.ink} strokeWidth="3" strokeLinecap="round" />
@@ -48,9 +48,9 @@ function Teacher({ paint }: { paint: Paint }) {
   );
 }
 
-function Director({ paint }: { paint: Paint }) {
+function Director({ paint, className }: { paint: Paint; className?: string }) {
   return (
-    <Frame>
+    <Frame className={className}>
       <path d="M12 48 L40 22 L68 48" fill={paint.accent} />
       <rect x="16" y="46" width="48" height="48" rx="4" fill="var(--page)" stroke={paint.ink} strokeWidth="3" />
       <rect x="26" y="56" width="10" height="10" rx="2" fill={paint.accent} />
@@ -63,9 +63,9 @@ function Director({ paint }: { paint: Paint }) {
   );
 }
 
-function Admin({ paint }: { paint: Paint }) {
+function Admin({ paint, className }: { paint: Paint; className?: string }) {
   return (
-    <Frame>
+    <Frame className={className}>
       <path
         d="M80 10l42 16v28c0 22-18 36-42 46-24-10-42-24-42-46V26z"
         fill={paint.fill}
@@ -85,10 +85,10 @@ function Admin({ paint }: { paint: Paint }) {
   );
 }
 
-export function RoleIllustration({ role }: { role: RoleName }) {
+export function RoleIllustration({ role, className }: { role: RoleName; className?: string }) {
   const paint = PAINT[role];
-  if (role === "STUDENT") return <Learner paint={paint} />;
-  if (role === "TEACHER") return <Teacher paint={paint} />;
-  if (role === "CENTER_DIRECTOR") return <Director paint={paint} />;
-  return <Admin paint={paint} />;
+  if (role === "STUDENT") return <Learner className={className} paint={paint} />;
+  if (role === "TEACHER") return <Teacher className={className} paint={paint} />;
+  if (role === "CENTER_DIRECTOR") return <Director className={className} paint={paint} />;
+  return <Admin className={className} paint={paint} />;
 }

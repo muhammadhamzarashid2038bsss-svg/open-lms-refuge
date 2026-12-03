@@ -39,11 +39,14 @@ export function WidgetCard({
   title,
   icon: Icon,
   children,
+  compact = false,
 }: {
   tone: WidgetTone;
   title?: string;
   icon?: LucideIcon;
   children: ReactNode;
+  /// Home work list. Padding stays p-4 so three rows fit in about 240px.
+  compact?: boolean;
 }) {
   const plain = tone === "plain";
   const colors = plain ? null : toneClasses[tone];
@@ -53,13 +56,14 @@ export function WidgetCard({
   return (
     <section
       className={cx(
-        "flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border p-4 shadow-sm md:p-5",
+        "flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border shadow-sm",
+        compact ? "p-4" : "p-4 md:p-5",
         plain ? "border-line bg-card" : cx("border-line", colors?.fill),
       )}
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className={cx("flex min-w-0 flex-col", compact ? "gap-1" : "flex-1 gap-2")}>
         {title ? (
-          <h2 className={cx("flex min-w-0 items-start gap-2 text-xl font-semibold leading-tight text-balance", plain ? "text-ink" : colors?.ink)}>
+          <h2 className={cx("flex min-w-0 items-start gap-2 font-semibold leading-tight text-balance", compact ? "text-lg" : "text-xl", plain ? "text-ink" : colors?.ink)}>
             {Icon ? (
               <Icon aria-hidden="true" className={cx("mt-0.5 size-5 shrink-0", plain ? "text-muted" : colors?.accentText)} />
             ) : null}

@@ -83,19 +83,19 @@ afterEach(() => {
 });
 
 describe("work to do card", () => {
-  it("shows four rows, the total, and the three badges", () => {
+  it("shows three rows and the total", () => {
     act(() => {
       root.render(
         <WorkToDoCard items={items} timeZone="UTC" nowIso={nowIso} waitingAssignmentIds={["photo"]} seeAllHref="/student/homework" />,
       );
     });
     const rows = [...container.querySelectorAll("[data-work-row]")];
-    expect(rows).toHaveLength(4);
-    expect(rows.map((row) => row.getAttribute("data-work-status"))).toEqual(["overdue", "todo", "todo", "waiting"]);
+    expect(rows).toHaveLength(3);
+    expect(rows.map((row) => row.getAttribute("data-work-status"))).toEqual(["overdue", "todo", "todo"]);
     expect(container.textContent).toContain("Overdue");
     expect(container.textContent).toContain("To do");
-    expect(container.textContent).toContain("Saved on this phone, waiting to send");
-    expect(container.textContent).toContain("Fri 4 Dec");
+    expect(container.textContent).not.toContain("Saved on this phone, waiting to send");
+    expect(container.textContent).not.toContain("Fri 4 Dec");
     expect(container.textContent).not.toContain("Listening notes");
     expect(container.textContent).not.toContain("Already sent practice");
     expect(container.querySelector("a")?.textContent).toBe("See all (5)");

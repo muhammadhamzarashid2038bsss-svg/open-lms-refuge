@@ -77,7 +77,7 @@ async function AdminHome({ searchParams }: { searchParams: Promise<{ notice?: st
         </WidgetCard>
       </div>
       <AdminDashboard
-        notice={notice ? <Notice tone="info">{notice}</Notice> : null}
+        notice={notice ? <Notice fromQuery tone="info">{notice}</Notice> : null}
         sections={
           staffing && unstaffed ? (
             <ManageSectionAssignments

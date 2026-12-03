@@ -46,7 +46,7 @@ export function CreateGroupForm({ centres }: { centres: { id: string; name: stri
           <input className={inputClass} name="name" required minLength={2} placeholder="Morning Group" />
         </label>
       </FormFields>
-      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
       <FormActions>
         <button className={buttonClass} type="submit" disabled={pending}>
           {pending ? "Saving…" : "Create group"}
@@ -66,7 +66,7 @@ export function RenameGroupForm({ sectionId, name }: { sectionId: string; name: 
         Name
         <input className={inputClass} name="name" required minLength={2} defaultValue={name} />
       </label>
-      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
       <FormActions>
         <button className={secondaryButtonClass} type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save name"}
@@ -101,7 +101,7 @@ export function EnrolLearnerForm({
           ))}
         </select>
       </label>
-      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
       <FormActions>
         <button className={buttonClass} type="submit" disabled={pending}>
           {pending ? "Saving…" : "Enrol learner"}
@@ -117,7 +117,7 @@ export function WithdrawLearnerForm({ sectionId, learnerId }: { sectionId: strin
     <form action={action} className="flex flex-col gap-2">
       <input type="hidden" name="sectionId" value={sectionId} />
       <input type="hidden" name="learnerId" value={learnerId} />
-      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
       <button className={secondaryButtonClass} type="submit" disabled={pending}>
         {pending ? "Saving…" : "Withdraw"}
       </button>
@@ -165,7 +165,7 @@ export function CreateOfferingForm({
           </select>
         </label>
       </FormFields>
-      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
       <FormActions>
         <button className={buttonClass} type="submit" disabled={pending || courses.length === 0 || sections.length === 0}>
           {pending ? "Saving…" : "Create offering"}
@@ -181,7 +181,7 @@ export function OfferingStatusForm({ offeringId, active }: { offeringId: string;
     <form action={action} className="flex flex-col gap-2">
       <input type="hidden" name="offeringId" value={offeringId} />
       <input type="hidden" name="active" value={active ? "false" : "true"} />
-      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
       <button className={secondaryButtonClass} type="submit" disabled={pending}>
         {pending ? "Saving…" : active ? "Retire this subject" : "Activate this subject"}
       </button>
@@ -225,7 +225,7 @@ export function AssignTeacherForm({
           <input className={inputClass} type="date" name="startsOn" required defaultValue={defaultDay} />
         </label>
       </FormFields>
-      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
       <FormActions>
         <button className={buttonClass} type="submit" disabled={pending}>
           {pending ? "Saving…" : "Assign teacher"}
@@ -253,7 +253,7 @@ export function EndTeacherForm({
         Last day
         <input className={inputClass} type="date" name="endsOn" required defaultValue={defaultDay} />
       </label>
-      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
       <button className={secondaryButtonClass} type="submit" disabled={pending}>
         {pending ? "Saving…" : "End assignment"}
       </button>

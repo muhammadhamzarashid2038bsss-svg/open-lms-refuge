@@ -50,6 +50,20 @@ export function weekRangeLabel(weekOf: string): string | null {
   return `${formatShortDate(monday)} to ${formatShortDate(addCalendarDays(monday, 6))}`;
 }
 
+/// Phone header, for example "30 Nov – 6 Dec". The year is added only when
+/// the week is not in the current year. A missing clock keeps the year so
+/// a week in another year is not shown as if it were this year.
+export function shortWeekLabel(weekOf: string, currentYear: number | null): string | null {
+  const parsed = parseIsoDate(weekOf);
+  if (!parsed) return null;
+  const start = mondayOnOrBefore(parsed);
+  const end = addCalendarDays(start, 6);
+  const showYear = currentYear === null || start.year !== currentYear || end.year !== currentYear;
+  const startText = showYear ? formatShortDate(start) : formatDayMonth(start);
+  const endText = showYear ? formatShortDate(end) : formatDayMonth(end);
+  return `${startText} – ${endText}`;
+}
+
 export function dayMonthLabel(weekOf: string, day: WeekdayName): string | null {
   const parsed = parseIsoDate(weekOf);
   if (!parsed) return null;

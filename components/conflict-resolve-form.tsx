@@ -124,8 +124,8 @@ export function ConflictResolveForm({
         </>
       ) : null}
       {deviceNote ? <Alert variant="warning" title="Check this">{deviceNote}</Alert> : null}
-      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
-      {state.message ? <Alert variant="success" title="Saved">{state.message}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.message ? <Alert result variant="success" title="Saved">{state.message}</Alert> : null}
       <button className={buttonClass} type="submit" disabled={pending}>
         {pending ? "Saving…" : "Confirm resolution"}
       </button>

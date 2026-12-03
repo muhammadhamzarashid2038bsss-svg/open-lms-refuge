@@ -216,8 +216,8 @@ function DismissForm({ flagId }: { flagId: string }) {
 function FormStatus({ state }: { state: RiskFormState }) {
   return (
     <>
-      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
-      {state.message ? <Alert variant="success" title="Saved">{state.message}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.message ? <Alert result variant="success" title="Saved">{state.message}</Alert> : null}
     </>
   );
 }

@@ -132,7 +132,7 @@ export function AddSessionForm({
       <input type="hidden" name="weekOf" value={weekOf} />
       {offeringId ? <input type="hidden" name="offeringId" value={offeringId} /> : null}
       <SessionFields deliveryMode={deliveryMode} resources={resources} onMode={setDeliveryMode} />
-      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
       <button className={buttonClass} type="submit" disabled={pending}>
         {pending ? "Saving…" : "Add class"}
       </button>
@@ -185,7 +185,7 @@ export function EditSessionForm({
           resources={resources}
           onMode={setDeliveryMode}
         />
-        {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+        {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
         <button className={buttonClass} type="submit" name="intent" value="save" disabled={pending}>
           {pending ? "Saving…" : "Save changes"}
         </button>

@@ -97,7 +97,7 @@ async function DirectorHome({ searchParams }: { searchParams: Promise<{ notice?:
               }
             : null
         }
-        notice={notice ? <Notice tone="info">{notice}</Notice> : null}
+        notice={notice ? <Notice fromQuery tone="info">{notice}</Notice> : null}
         sections={sections.map((section) => ({
           id: section.id,
           name: section.name,

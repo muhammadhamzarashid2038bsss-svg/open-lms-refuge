@@ -161,7 +161,7 @@ export function AttendanceSheetView({
         >
           {saving ? "Saving…" : "Save attendance"}
         </button>
-        {message ? <Alert variant="error" title="Not saved">{message}</Alert> : null}
+        {message ? <Alert result variant="error" title="Not saved">{message}</Alert> : null}
       </div>
     </div>
   );

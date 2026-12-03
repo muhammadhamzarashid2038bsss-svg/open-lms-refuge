@@ -41,7 +41,7 @@ const inputClass =
 function ResultLine({ notice }: { notice: Notice | null; noticeRef: RefObject<HTMLParagraphElement | null> }) {
   if (!notice) return null;
   return (
-    <Alert variant={notice.tone === "error" ? "error" : "success"} title={notice.tone === "error" ? "Not saved" : "Saved"}>
+    <Alert result variant={notice.tone === "error" ? "error" : "success"} title={notice.tone === "error" ? "Not saved" : "Saved"}>
       {notice.text}
     </Alert>
   );

@@ -188,7 +188,7 @@ function expectPhoneLabels(name: string, columns: readonly string[]) {
   expect(table.className).toContain("md:block");
   expect(table.className).not.toContain("xl:block");
   expect(table.className).not.toContain("overflow-x-auto");
-  expect(table.querySelector("table")?.className).toContain("table-fixed");
+  expect(table.querySelector("table")?.className).toContain("table-auto");
   expect(table.querySelector("table")?.className).toContain("break-words");
   expect(headings(name)).toEqual([...columns]);
 }

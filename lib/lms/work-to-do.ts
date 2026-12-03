@@ -6,7 +6,8 @@
 
 import { addCalendarDays, displayTimeZone, formatFriendlyDate, localDateOfInstant, type CivilDate } from "./timetable";
 
-export const WORK_TO_DO_LIMIT = 4;
+/// Three rows keep the home widget about 300px tall beside the hello banner.
+export const WORK_TO_DO_LIMIT = 3;
 
 export type WorkStatus = "todo" | "waiting" | "overdue";
 

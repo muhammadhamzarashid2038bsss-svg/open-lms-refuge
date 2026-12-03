@@ -55,12 +55,11 @@ async function StudentHome({ searchParams }: { searchParams: Promise<StudentSear
     <Shell title="Home" srOnlyTitle>
       {record && actor?.learnerId ? (
         <>
-          {/* xl: greeting is two thirds and work is the right-hand third.
-              Below that, including a laptop width, work sits under the
-              greeting at full width. A phone is the same single column.
-              The sidebar stays in the shared frame and is not changed here. */}
-          <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-3">
-            <div className="min-w-0 xl:col-span-2">
+          {/* From 1024px the greeting is two thirds and work is the right-hand
+              third, and the two share one height. Below that they stack.
+              The gap is 12px so a phone does not lose the week under the fold. */}
+          <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3 lg:items-stretch">
+            <div className="flex min-w-0 lg:col-span-2 lg:h-full">
               <WelcomeBanner
                 role="STUDENT"
                 name={record.displayName}
@@ -69,7 +68,7 @@ async function StudentHome({ searchParams }: { searchParams: Promise<StudentSear
                 chipLabel="Learner code"
               />
             </div>
-            <div className="min-w-0 xl:col-span-1">
+            <div className="min-w-0 lg:col-span-1">
               <WorkToDoCard
                 items={workItems}
                 timeZone={timeZone}

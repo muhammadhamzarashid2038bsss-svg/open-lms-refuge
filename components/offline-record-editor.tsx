@@ -27,7 +27,7 @@ const NOT_KEPT = "This phone could not record that the note was opened. Nothing 
 function ResultLine({ notice }: { notice: Notice | null; noticeRef: RefObject<HTMLParagraphElement | null> }) {
   if (!notice) return null;
   return (
-    <Alert variant={notice.tone === "error" ? "error" : "success"} title={notice.tone === "error" ? "Not saved" : "Saved"}>
+    <Alert result variant={notice.tone === "error" ? "error" : "success"} title={notice.tone === "error" ? "Not saved" : "Saved"}>
       {notice.text}
     </Alert>
   );

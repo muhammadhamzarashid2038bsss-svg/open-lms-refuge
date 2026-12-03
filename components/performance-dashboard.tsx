@@ -6,7 +6,9 @@ import { TRAJECTORY_RULE, type LearnerPerformance, type SectionPerformance } fro
 const ATTENDANCE_NOTE =
   "Attendance rate is Present and Late divided by classes with a recorded mark. A blank sheet is left out of that rate. Attendance coverage is classes with a recorded mark divided by every class that already happened. If classes happened and none were marked, the rate says no attendance was recorded and coverage is 0.0%.";
 
-const tableClass = "w-full table-fixed border-collapse break-words text-left text-base";
+/// auto lets a long phrase take the width it needs. Equal fixed columns
+/// were painting "Attendance coverage" into the next cell.
+const tableClass = "w-full table-auto border-collapse break-words text-left text-base";
 /// Explanations stay at the usual reading width. From 1280px that column
 /// sits in the middle of the wider table area. w-full stops a short line
 /// from shrinking and sliding to a different left edge. The words stay
@@ -14,10 +16,17 @@ const tableClass = "w-full table-fixed border-collapse break-words text-left tex
 /// Results and the back link share the title's left edge. Explanations sit
 /// in one closed disclosure at the usual reading width, still left-aligned.
 const readingClass = "w-full";
-const cellClass = "border-b border-zinc-300 p-2 align-top break-words";
-const headClass = "border-b-2 border-zinc-950 p-2 align-bottom break-words font-semibold";
+const cellClass = "border-b border-zinc-300 px-3 py-2 align-top";
+const headClass = "border-b-2 border-zinc-950 px-3 py-2 align-bottom font-semibold whitespace-normal";
 
 type PerformanceRow = { key: string; renderCells: () => ReactNode[] };
+
+/// A percent or a count stays on one line. A phrase such as "No graded work" wraps.
+function isShortValue(value: ReactNode): boolean {
+  if (typeof value !== "string" && typeof value !== "number") return false;
+  const text = String(value).trim();
+  return text.length > 0 && text.length <= 16 && !/\s/.test(text);
+}
 
 function sentencesOf(paragraph: string): string[] {
   return paragraph
@@ -70,8 +79,8 @@ function BackLink({ href, label }: { href: string; label: string }) {
 }
 
 /// A many-column table hides later fields on a shared phone. Below 768px
-/// the same cells are labelled cards. From 768px the table is shown, and the
-/// words wrap instead of scrolling sideways.
+/// the same cells are labelled cards. From 768px the table can scroll
+/// sideways so a long section name does not crush the numbers.
 function PerformanceTable({
   name,
   caption,
@@ -96,38 +105,46 @@ function PerformanceTable({
   return (
     <>
       <div className="hidden w-full md:block" data-performance-layout="table" data-performance-table={name}>
-        <table className={tableClass}>
-          <caption className="sr-only">{caption}</caption>
-          <thead>
-            <tr>
-              {columns.map((column, index) => (
-                <th key={column} className={index === 0 ? headerLead : headClass}>
-                  {column}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const cells = row.renderCells();
-              return (
-                <tr key={row.key}>
-                  {cells.map((cell, index) =>
-                    index === 0 && lead === "th" ? (
-                      <th key={columns[index]} className={bodyLead}>
-                        {cell}
-                      </th>
-                    ) : (
-                      <td key={columns[index]} className={index === 0 ? bodyLead : cellClass}>
-                        {cell}
-                      </td>
-                    ),
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        {/* Scroll only when the window is narrower than the columns need.
+            From 1280px the auto layout usually fits, so no bar shows. */}
+        <div className="overflow-x-auto">
+          <table className={tableClass}>
+            <caption className="sr-only">{caption}</caption>
+            <thead>
+              <tr>
+                {columns.map((column, index) => (
+                  <th key={column} className={index === 0 ? `${headerLead} min-w-48 whitespace-normal` : headClass}>
+                    {column}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const cells = row.renderCells();
+                return (
+                  <tr key={row.key}>
+                    {cells.map((cell, index) => {
+                      const leadCell = `${index === 0 ? bodyLead : cellClass} min-w-48 whitespace-normal`;
+                      const valueCell = isShortValue(cell)
+                        ? `${cellClass} whitespace-nowrap`
+                        : `${cellClass} min-w-32 whitespace-normal xl:min-w-0`;
+                      return index === 0 && lead === "th" ? (
+                        <th key={columns[index]} className={leadCell}>
+                          {cell}
+                        </th>
+                      ) : (
+                        <td key={columns[index]} className={index === 0 ? leadCell : valueCell}>
+                          {cell}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
       <div className="flex flex-col gap-3 md:hidden" data-performance-layout="phone" data-performance-table={name}>
         {rows.map((row) => {
@@ -218,7 +235,7 @@ export function SectionPerformanceView({
                 <Link className="underline" href={learnerHref(learner.id)}>
                   {learner.displayName}
                 </Link>
-                <span className="block font-normal text-zinc-700">{learner.learnerCode}</span>
+                <span className="block text-sm font-normal text-muted">{learner.learnerCode}</span>
               </>,
               learner.gradeAverageLabel,
               learner.awaitingGrade,
@@ -278,7 +295,6 @@ export function LearnerPerformanceView({
       />
       <section className="flex flex-col gap-2">
         <div className={`${readingClass} flex flex-col gap-2`}>
-        <h2 className="text-xl font-semibold">Trajectory: {learner.trajectory.label}</h2>
         <h2 className="text-xl font-semibold">Grades and files</h2>
         {learner.rows.length === 0 ? <p className="text-lg">This section has no assignment yet.</p> : null}
         </div>
@@ -357,21 +373,6 @@ export function CenterPerformanceView({
   return (
       <div className="flex w-full flex-col gap-4">
       {sections.length === 0 ? <p className="text-lg">No sections yet.</p> : null}
-      {sections.map((section) => (
-        <div key={section.sectionId} className="flex flex-col gap-2">
-          <p className="text-base font-medium text-ink">{section.sectionName}</p>
-          <StatTiles
-            items={[
-              { label: "Grade average", value: section.gradeAverageLabel },
-              { label: "Attendance rate", value: section.attendance.confirmedLabel },
-              { label: "Improving", value: String(section.trajectoryCounts.Improving) },
-              { label: "Steady", value: String(section.trajectoryCounts.Steady) },
-              { label: "Declining", value: String(section.trajectoryCounts.Declining) },
-              { label: "Insufficient data", value: String(section.trajectoryCounts["Insufficient data"]) },
-            ]}
-          />
-        </div>
-      ))}
       {sections.length > 0 ? (
         <PerformanceTable
           name="center"
@@ -384,7 +385,7 @@ export function CenterPerformanceView({
                 <Link className="underline" href={sectionHref(section.sectionId)}>
                   {section.sectionName}
                 </Link>
-                <span className="block font-normal text-zinc-700">{section.courseTitle}</span>
+                <span className="block text-sm font-normal text-muted">{section.courseTitle}</span>
               </>,
               section.gradeAverageLabel,
               section.attendance.confirmedLabel,
@@ -444,7 +445,6 @@ function AttendanceDetail({ learner }: { learner: LearnerPerformance }) {
         Present {learner.attendance.present}, Late {learner.attendance.late}, Absent {learner.attendance.absent}, Excused{" "}
         {learner.attendance.excused}, Unmarked {learner.attendance.unmarked}.
       </p>
-      <p>Attendance rate: {learner.attendance.confirmedLabel}.</p>
       <p>Attendance coverage: {learner.attendance.coverageLabel}.</p>
       <p>Cancelled classes left out: {learner.cancelledLeftOut}.</p>
       <p>Future classes left out: {learner.futureLeftOut}.</p>

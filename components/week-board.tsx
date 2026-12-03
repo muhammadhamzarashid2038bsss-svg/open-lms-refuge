@@ -7,16 +7,21 @@ import {
   dayMonthLabel,
   dayNumber,
   sessionsOnDay,
+  shortWeekLabel,
   visibleWeekdays,
   weekdayShort,
   weekRangeLabel,
   type WeekBoardSession,
 } from "@/lib/lms/week-board";
-import { deviceTimeZone, displayTimeZone, todayInDisplayedWeek, type WeekdayName } from "@/lib/lms/timetable";
+import { deviceTimeZone, displayTimeZone, localDateOfInstant, todayInDisplayedWeek, type WeekdayName } from "@/lib/lms/timetable";
 import { DASHBOARD_TONES, toneClasses, cx, type Tone } from "@/src/components/ui/tones";
 
 const chevronClass =
-  "inline-flex min-h-11 items-center gap-1 rounded-lg border border-line bg-card px-2.5 text-sm font-medium text-ink focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ink";
+  "inline-flex h-11 min-h-11 items-center gap-1 rounded-lg border border-line bg-card px-2.5 text-sm font-medium text-ink focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ink lg:h-9 lg:min-h-9 lg:px-2";
+
+/// About 36px. The phone header is one row, so the arrows stay small.
+const phoneChevronClass =
+  "inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-card text-ink focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ink";
 
 function parsedNow(nowIso: string | undefined): Date | null {
   if (!nowIso) return null;
@@ -34,8 +39,9 @@ function courseTones(sessions: readonly WeekBoardSession[]): Map<string, Tone> {
 }
 
 function TodayMark({ tone }: { tone: Tone }) {
+  const colors = toneClasses[tone];
   return (
-    <span className={cx("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold leading-4 text-on-accent", toneClasses[tone].solid)}>
+    <span className={cx("inline-flex items-center rounded-full border bg-card px-1.5 py-0.5 text-xs font-medium leading-4", colors.ink, colors.border)}>
       Today
     </span>
   );
@@ -53,13 +59,38 @@ function EmptyWeek() {
   );
 }
 
-function ClassBlock({ session, tone, fullName = false }: { session: WeekBoardSession; tone: Tone; fullName?: boolean }) {
+function ClassBlock({
+  session,
+  tone,
+  fullName = false,
+  singleLine = false,
+}: {
+  session: WeekBoardSession;
+  tone: Tone;
+  fullName?: boolean;
+  singleLine?: boolean;
+}) {
   const colors = toneClasses[tone];
+  const full = `${session.startTime} ${session.courseName}`;
   return (
-    <article data-course-key={session.courseKey} className={cx("min-w-0 rounded-lg px-2 py-1.5", colors.fill, colors.ink)}>
-      <p className="text-sm font-semibold tabular-nums leading-tight">{session.startTime}</p>
-      <p className={cx("text-sm leading-tight", !fullName && "truncate")}>{session.courseName}</p>
-      {session.detail ? <p className="sr-only">{session.detail}</p> : null}
+    <article
+      data-course-key={session.courseKey}
+      title={singleLine ? full : undefined}
+      className="flex min-w-0 overflow-hidden rounded-lg border border-line bg-card"
+    >
+      <span data-course-bar="" className={cx("w-1 shrink-0", colors.accentBg)} aria-hidden="true" />
+      {singleLine ? (
+        <p className="min-w-0 truncate px-2 py-1.5 text-sm leading-5 text-ink">
+          <span className="font-semibold tabular-nums">{session.startTime}</span> {session.courseName}
+          {session.detail ? <span className="sr-only"> {session.detail}</span> : null}
+        </p>
+      ) : (
+        <div className="min-w-0 px-2 py-1.5">
+          <p className="text-sm font-semibold tabular-nums leading-tight text-ink">{session.startTime}</p>
+          <p className={cx("text-sm font-normal leading-tight text-ink", !fullName && "truncate")}>{session.courseName}</p>
+          {session.detail ? <p className="sr-only">{session.detail}</p> : null}
+        </div>
+      )}
     </article>
   );
 }
@@ -108,27 +139,51 @@ export function WeekBoard({
   const now = parsedNow(nowIso) ?? liveNow;
   const zone = centreZone ?? phoneZone;
   const today = now && zone ? todayInDisplayedWeek(weekOf, zone, now) : null;
+  const todayCivil = now && zone ? localDateOfInstant(now, zone) : null;
   const days = visibleWeekdays(sessions);
   const tones = courseTones(sessions);
   const range = weekRangeLabel(weekOf);
+  const shortRange = shortWeekLabel(weekOf, todayCivil?.year ?? null);
+  const classCount = `${sessions.length} ${sessions.length === 1 ? "class" : "classes"} this week`;
   const selected = picked && days.includes(picked) ? picked : today && days.includes(today) ? today : (days[0] ?? "MONDAY");
   const selectedSessions = sessionsOnDay(sessions, selected);
   const weekEmpty = sessions.length === 0;
-  const roleFill = toneClasses[roleTone].fill;
+  const todayWash = `color-mix(in srgb, var(--${roleTone}-fill) 5%, transparent)`;
 
   return (
     <section
       aria-labelledby={headingId}
-      className="flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-card p-4 shadow-sm md:p-5"
+      className="flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-card p-4 shadow-sm lg:gap-2 lg:p-3"
     >
-      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <h2 id={headingId} className="text-xl font-semibold text-ink">
-            This week
-          </h2>
-          {range ? <p className="hidden text-sm text-muted md:block">Week of {range}</p> : null}
+      {/* Always in the tree. The desktop title below is hidden from the reader so the name is not said twice. */}
+      <h2 id={headingId} className="sr-only">
+        This week
+      </h2>
+      {/* Below 640px the header is one row: small arrows, the short week, and the count.
+          From 640px the title, the full week, and the text links stay as they were. */}
+      <div className="flex items-center gap-2 sm:hidden">
+        <Link aria-label="Previous week" className={phoneChevronClass} href={previousHref}>
+          <ChevronLeft aria-hidden="true" className="size-4 shrink-0" />
+        </Link>
+        <div className="min-w-0 flex-1 text-center">
+          <p className="truncate text-sm font-medium text-ink" aria-hidden="true">
+            {shortRange ?? "This week"}
+          </p>
+          {range ? <p className="sr-only">Week of {range}</p> : null}
+          <p className="text-xs text-muted">{classCount}</p>
         </div>
-        <div className="hidden flex-wrap gap-2 md:flex">
+        <Link aria-label="Next week" className={phoneChevronClass} href={nextHref}>
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
+        </Link>
+      </div>
+      <div className="hidden min-w-0 items-center justify-between gap-3 sm:flex">
+        <div className="flex min-w-0 flex-col lg:flex-row lg:items-baseline lg:gap-2">
+          <p aria-hidden="true" className="shrink-0 text-xl font-semibold text-ink lg:text-lg">
+            This week
+          </p>
+          {range ? <p className="truncate text-sm text-muted">Week of {range}</p> : null}
+        </div>
+        <div className="flex flex-wrap gap-2">
           <Link className={chevronClass} href={previousHref}>
             <ChevronLeft aria-hidden="true" className="size-4 shrink-0" />
             Previous week
@@ -140,24 +195,10 @@ export function WeekBoard({
         </div>
       </div>
 
-      {/* Phones only. Desktop keeps the text links above. */}
-      <div className="flex items-center gap-2 md:hidden">
-        <Link aria-label="Previous week" className={cx(chevronClass, "px-2")} href={previousHref}>
-          <ChevronLeft aria-hidden="true" className="size-4 shrink-0" />
-        </Link>
-        <p className="min-w-0 flex-1 text-center text-sm font-medium text-ink">{range ? `Week of ${range}` : "This week"}</p>
-        <Link aria-label="Next week" className={cx(chevronClass, "px-2")} href={nextHref}>
-          <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
-        </Link>
-      </div>
-
       {weekEmpty ? <EmptyWeek /> : null}
 
       {/* Chips wrap onto the next line. A phone must not scroll sideways to see Friday. */}
       <div data-week-layout="days" className="flex min-w-0 flex-col gap-3 md:hidden">
-        <p className="text-sm text-ink">
-          {sessions.length} {sessions.length === 1 ? "class" : "classes"} this week
-        </p>
         <div className="flex flex-wrap gap-2">
           {days.map((day) => {
             const isSelected = day === selected;
@@ -177,8 +218,8 @@ export function WeekBoard({
                   weekEmpty
                     ? "bg-transparent text-faint ring-1 ring-line"
                     : isSelected
-                      ? cx(role.solid, "text-on-accent", isToday && cx("ring-2 ring-offset-2 ring-offset-page", role.ring))
-                      : cx("bg-page text-ink", isToday ? cx("ring-2 ring-offset-2 ring-offset-page", role.ring) : "ring-1 ring-line"),
+                      ? cx(role.solid, "text-on-accent")
+                      : cx("bg-page text-ink", isToday ? cx("ring-2", role.ring) : "ring-1 ring-line"),
                 )}
                 onClick={() => setPicked(day)}
               >
@@ -220,31 +261,30 @@ export function WeekBoard({
               key={day}
               data-week-column={day}
               aria-current={isToday ? "date" : undefined}
-              className={cx("flex min-w-0 flex-col gap-2 px-2 py-1", isToday && roleFill)}
+              className="flex min-h-[72px] min-w-0 flex-col gap-1 px-2 py-1"
+              style={isToday ? { backgroundColor: todayWash } : undefined}
             >
-              <div className="min-w-0">
-                <h3 className={cx("flex min-w-0 flex-wrap items-center gap-1.5 text-sm font-semibold", quiet)}>
-                  {isToday && todayHref ? (
-                    <Link href={todayHref} className="underline decoration-faint underline-offset-2">
-                      {weekdayShort(day)}
-                      <span className="sr-only">, Today&apos;s classes</span>
-                    </Link>
-                  ) : (
-                    weekdayShort(day)
-                  )}
-                  {isToday ? (
-                    <span aria-hidden={todayHref ? true : undefined}>
-                      <TodayMark tone={roleTone} />
-                    </span>
-                  ) : null}
-                </h3>
-                <p className={cx("text-xs", weekEmpty ? "text-faint" : "text-muted")}>{dayMonthLabel(weekOf, day)}</p>
-              </div>
-              {weekEmpty ? null : blocks.length === 0 ? <p className="text-sm text-faint">–</p> : null}
+              <h3 className={cx("flex min-w-0 flex-nowrap items-center gap-1.5 whitespace-nowrap text-sm font-semibold leading-5", quiet)}>
+                {isToday && todayHref ? (
+                  <Link href={todayHref} className="underline decoration-faint underline-offset-2">
+                    {weekdayShort(day)}
+                    <span className="sr-only">, Today&apos;s classes</span>
+                  </Link>
+                ) : (
+                  weekdayShort(day)
+                )}
+                <span className={cx("font-normal", weekEmpty ? "text-faint" : "text-muted")}>{dayMonthLabel(weekOf, day)}</span>
+                {isToday ? (
+                  <span aria-hidden={todayHref ? true : undefined}>
+                    <TodayMark tone={roleTone} />
+                  </span>
+                ) : null}
+              </h3>
+              {weekEmpty ? null : blocks.length === 0 ? <p className="text-sm leading-none text-faint">–</p> : null}
               {weekEmpty
                 ? null
                 : blocks.map((session) => (
-                    <ClassBlock key={session.id} session={session} tone={tones.get(session.courseKey) ?? "sky"} />
+                    <ClassBlock key={session.id} singleLine session={session} tone={tones.get(session.courseKey) ?? "sky"} />
                   ))}
             </div>
           );

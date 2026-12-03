@@ -19,8 +19,8 @@ function TagSwitch({ tagId, active }: { tagId: string; active: boolean }) {
       <button className={secondaryButtonClass} type="submit" disabled={pending}>
         {pending ? "Saving…" : active ? "Turn off for new notes" : "Turn on for new notes"}
       </button>
-      {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
-      {state.message ? <Alert variant="success" title="Saved">{state.message}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
+      {state.message ? <Alert result variant="success" title="Saved">{state.message}</Alert> : null}
     </form>
   );
 }
@@ -38,8 +38,8 @@ export function SkillTagManager({ tags }: { tags: { id: string; name: string; ac
         <button className={buttonClass} type="submit" disabled={pending}>
           {pending ? "Saving…" : "Add skill tag"}
         </button>
-        {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
-        {state.message ? <Alert variant="success" title="Saved">{state.message}</Alert> : null}
+        {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
+        {state.message ? <Alert result variant="success" title="Saved">{state.message}</Alert> : null}
       </FormCard>
       <ul className="flex flex-col gap-4">
         {tags.map((tag) => (

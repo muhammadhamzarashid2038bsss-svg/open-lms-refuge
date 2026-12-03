@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { signInLearner, type SignInState } from "@/app/actions/auth";
 import { Alert } from "@/src/components/ui/alert";
+import { PasswordInput } from "./password-input";
 import { buttonClass, inputClass, labelClass } from "./ui";
 
 const initial: SignInState = {};
@@ -19,12 +20,11 @@ export function LearnerSignInForm() {
         Learner code
         <input className={inputClass} name="learnerCode" autoComplete="username" placeholder="LNR-0001" required />
       </label>
-      <label className={labelClass}>
+      <label className={labelClass} htmlFor="learner-pin">
         PIN
-        <input
-          className={inputClass}
+        <PasswordInput
+          id="learner-pin"
           name="pin"
-          type="password"
           inputMode="numeric"
           autoComplete="current-password"
           minLength={4}
@@ -33,7 +33,7 @@ export function LearnerSignInForm() {
           required
         />
       </label>
-      {state.error ? <Alert variant="error" title="Not signed in">{state.error}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not signed in">{state.error}</Alert> : null}
       <button className={buttonClass} type="submit" disabled={pending}>
         {pending ? "Checking…" : "Sign in"}
       </button>

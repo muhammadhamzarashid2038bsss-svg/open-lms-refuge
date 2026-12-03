@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { signInStaff, type SignInState } from "@/app/actions/auth";
 import { Alert } from "@/src/components/ui/alert";
+import { PasswordInput } from "./password-input";
 import { buttonClass, inputClass, labelClass } from "./ui";
 
 const initial: SignInState = {};
@@ -15,11 +16,11 @@ export function StaffSignInForm() {
         Email
         <input className={inputClass} name="email" type="email" autoComplete="username" required />
       </label>
-      <label className={labelClass}>
+      <label className={labelClass} htmlFor="staff-password">
         Password
-        <input className={inputClass} name="password" type="password" autoComplete="current-password" required />
+        <PasswordInput id="staff-password" name="password" autoComplete="current-password" required />
       </label>
-      {state.error ? <Alert variant="error" title="Not signed in">{state.error}</Alert> : null}
+      {state.error ? <Alert result variant="error" title="Not signed in">{state.error}</Alert> : null}
       <button className={buttonClass} type="submit" disabled={pending}>
         {pending ? "Checking…" : "Sign in"}
       </button>

@@ -10,6 +10,7 @@ import { UNREADABLE_RECORDS } from "@/lib/device/offline-decisions";
 import type { DeviceLock } from "@/lib/device/shared-device";
 import { Alert } from "@/src/components/ui/alert";
 import { GuestFrame } from "@/src/components/ui/guest-frame";
+import { PasswordInput } from "./password-input";
 import { buttonClass, inputClass, labelClass } from "./ui";
 
 const initial: ReleaseState = {};
@@ -120,9 +121,9 @@ export function DeviceReleaseScreen() {
             Staff email
             <input className={inputClass} name="email" type="email" required />
           </label>
-          <label className={labelClass}>
+          <label className={labelClass} htmlFor="handover-password">
             Staff password
-            <input className={inputClass} name="password" type="password" required />
+            <PasswordInput id="handover-password" name="password" required />
           </label>
           <label className={labelClass}>
             Phone label
@@ -132,9 +133,9 @@ export function DeviceReleaseScreen() {
             Reason
             <textarea className={inputClass} name="reason" minLength={10} maxLength={200} required rows={3} />
           </label>
-          {state.error ? <Alert variant="error" title="Not saved">{state.error}</Alert> : null}
+          {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
           {storedRelease ? (
-            <Alert variant="success" title="Saved">
+            <Alert result variant="success" title="Saved">
               The note is saved. The unsent records stay on this phone for the previous account. The next person can
               sign in.
             </Alert>

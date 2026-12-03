@@ -333,11 +333,11 @@ export function LearnerHomework({
           const activeUpload = activeUploadAssignment(files);
           const sendingThis = Boolean(progress && progress.total > 0 && activeUpload === assignment.id);
           const notice = result ? (
-            <Alert variant={result.tone === "error" ? "error" : "success"} title={result.tone === "error" ? "Not saved" : "Saved"}>
+            <Alert result variant={result.tone === "error" ? "error" : "success"} title={result.tone === "error" ? "Not saved" : "Saved"}>
               {result.text}
             </Alert>
           ) : pending?.lastError ? (
-            <Alert variant="error" title="Not saved">{pending.lastError}</Alert>
+            <Alert result variant="error" title="Not saved">{pending.lastError}</Alert>
           ) : null;
           return (
             <li key={assignment.id} className="flex flex-col gap-4 border-t-2 border-zinc-950 pt-4">

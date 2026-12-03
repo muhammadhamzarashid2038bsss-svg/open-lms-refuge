@@ -81,9 +81,10 @@ export function homeToneAt(role: RoleName, index: number): Tone {
   return tone;
 }
 
-// Subject blocks inside the week board. Not home widgets. Green and butter
-// stay out so a class block does not look like the sync strip or a warning.
-export const DASHBOARD_TONES = ["sky", "blush", "lavender", "peach", "pink", "stone"] as const satisfies readonly Tone[];
+// Course colour for a class block. Blush and rose stay out: a red block
+// reads as an error. Green and butter stay out so a class does not look
+// like the sync strip or a warning.
+export const DASHBOARD_TONES = ["sky", "lavender", "peach", "pink", "stone", "mint"] as const satisfies readonly Tone[];
 
 // Swatches on the interface kit. Teal is listed with mint because they are
 // one green family, not a second colour to assign on a home.
