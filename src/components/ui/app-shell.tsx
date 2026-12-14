@@ -180,10 +180,10 @@ export function AppShell({
 
   return (
     <div className={cx("app-foundation min-h-dvh text-base leading-normal [--on-role-accent:var(--on-accent)]", roleAccentClass[role])}>
-      <div className="lg:grid lg:min-h-dvh lg:grid-cols-[16rem_minmax(0,1fr)]">
+      <div className="lg:grid lg:min-h-dvh lg:grid-cols-[16rem_minmax(0,1fr)] print:block">
         {/* The column is the viewport height and does not scroll. Only the
             link list scrolls, so the clock stays pinned on a short laptop. */}
-        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden lg:border-r lg:border-line lg:bg-page lg:px-3 lg:py-4">
+        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden lg:border-r lg:border-line lg:bg-page lg:px-3 lg:py-4 print:hidden">
           <p className="min-w-0 shrink-0 break-words px-3 pb-3 text-base font-semibold text-balance text-ink">{productName}</p>
           <ShellNav role={role} pathname={pathname} hash={hash} onNavigate={close} />
           <div className="flex shrink-0 justify-center border-t border-line px-3 pt-3">
@@ -191,7 +191,7 @@ export function AppShell({
           </div>
         </aside>
         <div className="flex min-h-dvh min-w-0 flex-col">
-          <header className="sticky top-0 z-30 h-14 border-b border-line bg-page">
+          <header className="sticky top-0 z-30 h-14 border-b border-line bg-page print:hidden">
             <div className="flex h-14 items-center gap-2 px-3">
               <button
                 ref={menuButtonRef}
@@ -230,7 +230,7 @@ export function AppShell({
         </div>
       </div>
       {open ? (
-        <div className="lg:hidden">
+        <div className="lg:hidden print:hidden">
           <button type="button" className="fixed inset-0 z-40 bg-ink/40" aria-label="Close menu" onClick={close} />
           <div
             id={drawerId}

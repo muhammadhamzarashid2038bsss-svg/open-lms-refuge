@@ -68,13 +68,21 @@ async function ExportScreen({ searchParams }: { searchParams: Promise<ExportQuer
     ? (params.requirement ?? "")
     : (requirements[0]?.id ?? "");
   return (
-    <Shell title="Grant export" lede="Download an aggregate report. Learner-level reporting is a separate choice, and only when a funder requires it.">
-      <p className="text-lg">
+    <Shell
+      title="Grant export"
+      lede="Download an aggregate report. Learner-level reporting is a separate choice, and only when a funder requires it."
+      printPlain
+    >
+      <p className="text-lg print:hidden">
         <Link className="underline" href={homeForRole(actor.role)}>
           Back
         </Link>
       </p>
-      {notice ? <Alert fromQuery variant="info" title="Note">{notice}</Alert> : null}
+      {notice ? (
+        <div className="print:hidden">
+          <Alert fromQuery variant="info" title="Note">{notice}</Alert>
+        </div>
+      ) : null}
       {decision.role === "ADMIN" ? <CenterPicker centers={centers} selectedId={decision.centerId} /> : null}
       <ExportDownloadForm
         centerId={decision.role === "ADMIN" ? decision.centerId : null}
@@ -96,7 +104,9 @@ async function ExportScreen({ searchParams }: { searchParams: Promise<ExportQuer
         initialRequirementId={requirementId}
       />
       {history ? (
-        <FunderRequirements centerId={decision.centerId} showCenterField={decision.role === "ADMIN"} requirements={history} />
+        <div className="print:hidden">
+          <FunderRequirements centerId={decision.centerId} showCenterField={decision.role === "ADMIN"} requirements={history} />
+        </div>
       ) : null}
     </Shell>
   );

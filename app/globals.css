@@ -446,6 +446,26 @@ summary:focus-visible {
   outline-offset: 3px;
 }
 
+/* The grant report asks the browser for A4 portrait. Other pages keep
+   their own layout. Tables stay on one page so a row is not cut in half. */
+@page grant-report {
+  size: A4 portrait;
+  margin: 16mm;
+}
+
+.grant-report {
+  page: grant-report;
+}
+
+@media print {
+  body.grant-report-open .grant-report-block,
+  body.grant-report-open .grant-report table,
+  body.grant-report-open .grant-report tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
 /* Paper stays light. A dark screen would spend a lot of ink. */
 @media print {
   html.dark {

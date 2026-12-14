@@ -8,6 +8,9 @@ export function Shell({
   compact = false,
   srOnlyTitle = false,
   suppressTitle = false,
+  /// The grant report prints its own title. The page heading and the back
+  /// link stay on screen and drop out of the paper copy.
+  printPlain = false,
   backHref,
   backLabel,
   children,
@@ -32,6 +35,7 @@ export function Shell({
   /// Check-ins draws its own title inside the toolbar. Other pages keep the
   /// heading here so the page still has one h1.
   suppressTitle?: boolean;
+  printPlain?: boolean;
   children: ReactNode;
 }) {
   // Width lives on AppShell (max-w-7xl). A second column here is what made
@@ -41,10 +45,11 @@ export function Shell({
   const titleSize = srOnlyTitle ? "sr-only" : "min-w-0 break-words text-2xl font-semibold text-balance lg:text-3xl";
   const ledeSize = "text-base leading-normal text-pretty";
   const backRest = backLabel?.replace(/^Back\s+/i, "") ?? "";
+  const paper = printPlain ? "print:hidden" : "";
   return (
     <div className={`flex w-full min-w-0 flex-col text-ink ${stack}`}>
       {backHref && backLabel ? (
-        <p className="text-sm">
+        <p className={`text-sm ${paper}`}>
           <Link
             href={backHref}
             className="inline-flex items-center gap-1 font-medium text-ink underline-offset-2 hover:underline"
@@ -55,8 +60,8 @@ export function Shell({
           </Link>
         </p>
       ) : null}
-      {suppressTitle ? null : <h1 className={titleSize}>{title}</h1>}
-      {!suppressTitle && lede ? <p className={`min-w-0 max-w-prose break-words ${ledeSize}`}>{lede}</p> : null}
+      {suppressTitle ? null : <h1 className={`${titleSize} ${paper}`}>{title}</h1>}
+      {!suppressTitle && lede ? <p className={`min-w-0 max-w-prose break-words ${ledeSize} ${paper}`}>{lede}</p> : null}
       {children}
     </div>
   );

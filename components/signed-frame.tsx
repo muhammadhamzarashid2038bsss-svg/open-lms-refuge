@@ -30,7 +30,7 @@ export function SignedFrame({
   if (/^\/handoff\/[^/]+\/print\/?$/.test(pathname)) return children;
   return (
     <AppShell role={role} userName={userName} signOut={<SignOutButton />} timeZone={timeZone}>
-      <div className="mb-3 min-w-0">
+      <div className="mb-3 min-w-0 print:hidden">
         <RoleStatus role={role} userId={userId} centerId={centerId} learnerId={learnerId} />
       </div>
       {children}
