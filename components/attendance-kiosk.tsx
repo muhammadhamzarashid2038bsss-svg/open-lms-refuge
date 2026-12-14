@@ -191,7 +191,12 @@ export function AttendanceKiosk({
   const names = new Map(learners.map((learner) => [learner.id, learner.displayName]));
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
+      <header className="flex min-w-0 flex-col gap-1">
+        <h1 className="text-2xl font-semibold text-balance text-ink lg:text-3xl">{classTitle}</h1>
+        <p className="text-sm text-muted">{sectionName}</p>
+        <p className="text-base text-ink">{whenLabel}</p>
+      </header>
       {ready ? (
         <AttendanceSheetView
           learners={drafts}

@@ -216,6 +216,27 @@ export function sheetCounts(drafts: LearnerDraft[]): {
   };
 }
 
+/// One line for the top of the sheet. Late and excused are included only when
+/// someone has that status, so a class of present and absent stays short.
+/// The counts describe the screen. They are not a save.
+export function attendanceSummary(drafts: LearnerDraft[]): string {
+  const total = drafts.length;
+  const present = drafts.filter((draft) => draft.status === "PRESENT").length;
+  const absent = drafts.filter((draft) => draft.status === "ABSENT").length;
+  const late = drafts.filter((draft) => draft.status === "LATE").length;
+  const excused = drafts.filter((draft) => draft.status === "EXCUSED").length;
+  const unmarked = drafts.filter((draft) => draft.status === null).length;
+  const parts = [
+    `${total} ${total === 1 ? "learner" : "learners"}`,
+    `${present} present`,
+    `${absent} absent`,
+  ];
+  if (late > 0) parts.push(`${late} late`);
+  if (excused > 0) parts.push(`${excused} excused`);
+  parts.push(`${unmarked} not marked`);
+  return parts.join(" · ");
+}
+
 export type MarkDraftInput = {
   learnerId: string;
   status: string;

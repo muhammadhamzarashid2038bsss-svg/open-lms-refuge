@@ -693,7 +693,7 @@ describe("local attendance", () => {
     expect(local).not.toContain(".clear(");
   });
 
-  it("shows a waiting count only when one was confirmed", () => {
+  it("leaves the waiting count to the sync strip", () => {
     const draft: LearnerDraft = {
       learnerId: "learner-01",
       displayName: "Demo Learner 01",
@@ -708,7 +708,7 @@ describe("local attendance", () => {
     const shown = renderToStaticMarkup(
       <AttendanceSheetView learners={[draft]} cancelled={false} saving={false} message={saved} waitingCount={2} onStatus={() => undefined} onReason={() => undefined} onSave={() => undefined} />,
     );
-    expect(shown).toContain("Waiting to send: 2");
+    expect(shown).not.toContain("Waiting to send: 2");
     expect(shown).toContain(saved);
     const hidden = renderToStaticMarkup(
       <AttendanceSheetView learners={[draft]} cancelled={false} saving={false} message={null} onStatus={() => undefined} onReason={() => undefined} onSave={() => undefined} />,

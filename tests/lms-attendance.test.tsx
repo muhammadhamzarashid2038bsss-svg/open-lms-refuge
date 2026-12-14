@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Actor } from "../lib/auth/permissions";
@@ -10,6 +12,7 @@ import { prisma } from "../lib/db";
 import { assertConnectedTestDatabase } from "../lib/test-db/connect";
 import {
   attendanceCardLine,
+  attendanceSummary,
   buildSessionHistory,
   chooseReason,
   chooseStatus,
@@ -140,6 +143,7 @@ describe("attendance choices", () => {
     const counts = sheetCounts([chosen, unmarked]);
     expect(counts).toMatchObject({ marked: 1, unmarked: 1, pending: 1, unmarkedNames: ["Demo Learner 02"] });
     expect(pendingMarks([unmarked])).toEqual([]);
+    expect(attendanceSummary([chosen, unmarked])).toBe("2 learners · 1 present · 0 absent · 1 not marked");
   });
 
   it("offers a reason only for absent or excused, and a second tap clears it", () => {
@@ -444,15 +448,48 @@ describe("attendance kiosk screen", () => {
     const unmarked = html.slice(html.indexOf('id="learner-learner-1"'), html.indexOf('id="learner-learner-2"'));
     const markedStart = html.indexOf('id="learner-learner-2"');
     const marked = html.slice(markedStart, html.indexOf("</article>", markedStart));
-    expect(unmarked).toContain("Not marked yet");
-    expect(unmarked).toContain("bg-lavender-fill");
-    expect(marked).toContain("not saved yet");
-    expect(marked).not.toContain("Not marked yet");
-    expect(html).toContain("md:grid-cols-2");
-    expect(html).toContain("flex-wrap");
+    expect(unmarked).not.toContain("Not saved yet");
+    expect(unmarked).not.toContain("bg-mint-solid");
+    expect(marked).toContain("Not saved yet");
+    expect(marked).toContain("bg-mint-solid");
+    expect(html).not.toContain("md:grid-cols-2");
+    expect(html).toContain("grid-cols-[repeat(2,minmax(0,1fr))]");
+    expect(html).toContain("min-[361px]:grid-cols-[repeat(4,minmax(0,1fr))]");
+    expect(html).toContain("sm:w-[5.5rem]");
+    expect(html).toContain("whitespace-nowrap");
+    expect(html).toContain("text-[14px]");
+    expect(html).toContain("size-[9px]");
+    expect(html).toContain("sm:size-[11px]");
+    expect(html).toContain('stroke-width="2.5"');
+    expect(html).not.toContain("absolute top-1/2");
+    expect(html).toContain("sm:mx-auto");
+    expect(html).toContain("sm:h-[clamp(420px,62vh,720px)]");
+    expect(html).toContain("minmax(0,1fr)");
+    expect(html).toContain("sm:flex-row");
     expect(html).toContain("min-h-11");
     expect(html).toContain("Demo Learner 01");
-    expect(html).toContain("Still unmarked");
+    expect(html).toContain("LNR-0001");
+    expect(html).toContain("Mark everyone present");
+    expect(html).toContain("2 learners");
+    expect(html).toContain("1 present");
+    expect(html).toContain("0 absent");
+    expect(html).toContain("1 not marked");
+    expect(html).not.toContain("0 late");
+    expect(html).not.toContain("0 excused");
+    expect(html).not.toContain(" · ");
+    expect(html).toContain("bg-mint-solid");
+    expect(html).toContain("border border-muted bg-transparent");
+    expect(html).toContain("rounded-2xl");
+    expect(html).toContain("shadow-sm");
+    expect(html).toContain("motion-reduce:transition-none");
+    expect(html).toContain("text-[17px]");
+    expect(html).toContain("tabular-nums");
+    expect(html).toContain("border-l-[3px]");
+    expect(html).toContain("max-w-[760px]");
+    expect(html).toContain('aria-label="Learner attendance list"');
+    expect(html).toContain('tabindex="0"');
+    expect(html).not.toContain("on the server");
+    expect(html).not.toContain("Still unmarked");
     const buttons = html.match(/<button\b[^>]*>/g) ?? [];
     expect(buttons.length).toBeGreaterThan(4);
     expect(buttons.every((button) => button.includes('type="button"'))).toBe(true);
@@ -484,7 +521,24 @@ describe("attendance kiosk screen", () => {
     }
     expect(html).not.toContain("<textarea");
     expect(html).not.toContain("<input");
-    expect(html).toContain("Reason, optional");
+    expect(html).toContain("Reason, optional. Tap again to clear it.");
+    expect(html).toContain("border-line bg-transparent");
+    expect(html).not.toContain("bg-lavender-fill");
+    expect(html).not.toContain("butter");
+
+    const excused = renderToStaticMarkup(
+      <AttendanceSheetView
+        learners={[draft({ status: "EXCUSED" })]}
+        cancelled={false}
+        saving={false}
+        message={null}
+        onStatus={() => undefined}
+        onReason={() => undefined}
+        onSave={() => undefined}
+      />,
+    );
+    expect(excused).not.toContain("Family circumstances");
+    expect(excused).toContain("bg-stone-solid");
 
     const present = renderToStaticMarkup(
       <AttendanceSheetView
@@ -620,15 +674,42 @@ describe("attendance kiosk screen", () => {
     expect(actionsStart).toBeGreaterThan(listStart);
     const list = html.slice(listStart, actionsStart);
     const actions = html.slice(actionsStart);
-    expect(list).not.toContain("overflow-y-auto");
+    expect(list).toContain("sm:overflow-y-auto");
+    expect(list).not.toMatch(/(^|[^:])overflow-y-auto/);
+    expect(list).toContain("[scrollbar-gutter:stable]");
     expect(actions).toContain("sticky");
+    expect(actions).toContain("sm:static");
     expect(html).not.toContain("max-h-[max");
     expect(list).toContain('id="learner-learner-1"');
     expect(list).toContain("Present");
     expect(list).not.toContain("Save attendance");
     expect(actions).toContain("Save attendance");
-    expect(actions).toContain("Ready to save 1");
-    expect(actions).toContain("Waiting to send: 1");
+    const frame = readFileSync(join(process.cwd(), "components", "signed-frame.tsx"), "utf8");
+    expect(frame).not.toContain("max-w-[45rem]");
+    expect(frame).not.toContain("/attendance");
+    expect(actions).toContain("1 change to save");
+    expect(actions).toContain("bg-ink");
+    expect(actions).toContain("shadow-sm");
+    const quiet = renderToStaticMarkup(
+      <AttendanceSheetView
+        learners={[draft({ learnerId: "learner-1", displayName: "Demo Learner 01" })]}
+        cancelled={false}
+        saving={false}
+        message={null}
+        onStatus={() => undefined}
+        onReason={() => undefined}
+        onSave={() => undefined}
+      />,
+    );
+    const quietSave = quiet.slice(quiet.indexOf("data-attendance-actions"));
+    const quietButton = quietSave.slice(quietSave.indexOf("<button"));
+    expect(quietSave).toContain("0 changes to save");
+    expect(quietButton).toContain("disabled");
+    expect(quietButton).toContain("text-muted");
+    expect(quietButton).not.toContain("bg-ink ");
+    expect(actions).not.toContain("Ready to save");
+    expect(actions).not.toContain("Waiting to send");
+    expect(html).not.toContain("on the server");
     expect(actions).toContain("focus-visible:outline");
     expect(actions).toContain("safe-area-inset-bottom");
     expect(actions).not.toContain("fixed");
