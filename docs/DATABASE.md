@@ -303,6 +303,7 @@ All of it is fake.
 | Admin | `admin@demo.invalid` |
 | Director | `director@demo.invalid` |
 | Teachers | `teacher.one@demo.invalid`, `teacher.two@demo.invalid`, `teacher.three@demo.invalid` |
+| Extra teachers | `teacher.four@demo.invalid` through `teacher.nine@demo.invalid`. Each has a separate class and three learners (`LNR-0401`–`LNR-0403`, then `0501`, `0601`, `0701`, `0801`, and `0901`). Added with `npm run db:seed:teachers`, which does not change existing rows. |
 | Staff password | `demo-password` |
 | Learners | Demo Learner 01–30, codes `LNR-0001`–`LNR-0030` |
 | Learner PIN | `1234` |
@@ -311,7 +312,7 @@ All of it is fake.
 
 Emails use `.invalid`, which is a reserved ending that does not deliver mail.
 
-Re-running the seed deletes and rebuilds the `DEMO` center only. The seed does that in fifteen transactions, one after another. Reset is first. It turns on `app.allow_demo_reset` for that transaction only, so the append-only tables can be cleared. The switch ends when Reset commits. The later transactions insert the replacement rows and do not set the switch. Application code must not set that switch.
+Re-running the seed deletes and rebuilds the `DEMO` center only. That includes the six extra teachers if they were added afterwards. Add those teachers again with `npm run db:seed:teachers` after a reseed. Do not put them in `prisma/seed.ts`. The seed does that in fifteen transactions, one after another. Reset is first. It turns on `app.allow_demo_reset` for that transaction only, so the append-only tables can be cleared. The switch ends when Reset commits. The later transactions insert the replacement rows and do not set the switch. Application code must not set that switch.
 
 Never run `npm run db:seed` against a database that holds a real centre. The seed is synthetic demo data, and it still replaces the entire `DEMO` centre. If a centre coded `DEMO` is present, the reset removes sign-in lockout rows only for the known DEMO accounts: the five demo staff emails and learner codes `LNR-0001` through `LNR-0030`. A lockout for a network address stays, because phones on that address may belong to another centre. A lockout for an unknown email or learner code stays, because that hash cannot be tied to `DEMO`. Lockouts for every other centre stay as well.
 

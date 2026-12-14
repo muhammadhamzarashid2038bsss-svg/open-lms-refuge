@@ -6,6 +6,9 @@
 // Re-running this file replaces the DEMO center. Attendance and version history
 // are append-only, so the reset sets a database switch that allows deletes for
 // this demo wipe only. The switch does not allow edits.
+//
+// Extra demo teachers are not added here. This wipe would remove them on the
+// next run. Add-only teachers live in prisma/seed-extra-teachers.ts.
 
 import { createHash } from "node:crypto";
 import { Prisma } from "../generated/prisma/client";

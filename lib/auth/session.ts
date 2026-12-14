@@ -11,6 +11,7 @@ import { getIronSession, type SessionOptions } from "iron-session";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { SESSION_ABSOLUTE_MS, SESSION_COOKIE } from "./constants";
+import { sessionCookieSecure } from "./session-cookie";
 import { assertSessionSecret } from "./session-secret";
 import { createSessionRow, findSessionRow, revokeSessionRow, touchSessionRow } from "./session-db";
 import { sessionVerdict, shouldDropSessionCookie, shouldTouchSession } from "./session-policy";
@@ -29,7 +30,9 @@ function sessionOptions(): SessionOptions {
     ttl: SESSION_ABSOLUTE_MS / 1000,
     cookieOptions: {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      // Defaults to true. SESSION_COOKIE_SECURE=false is for a production
+      // build served over plain HTTP on a local network.
+      secure: sessionCookieSecure(),
       sameSite: "lax",
       path: "/",
     },

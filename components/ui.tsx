@@ -7,6 +7,7 @@ export function Shell({
   wide,
   compact = false,
   srOnlyTitle = false,
+  suppressTitle = false,
   backHref,
   backLabel,
   children,
@@ -28,6 +29,9 @@ export function Shell({
   /// Home already says hello in the banner. The h1 stays for the page outline
   /// and is not painted again above that greeting.
   srOnlyTitle?: boolean;
+  /// Check-ins draws its own title inside the toolbar. Other pages keep the
+  /// heading here so the page still has one h1.
+  suppressTitle?: boolean;
   children: ReactNode;
 }) {
   // Width lives on AppShell (max-w-7xl). A second column here is what made
@@ -51,8 +55,8 @@ export function Shell({
           </Link>
         </p>
       ) : null}
-      <h1 className={titleSize}>{title}</h1>
-      {lede ? <p className={`min-w-0 max-w-prose break-words ${ledeSize}`}>{lede}</p> : null}
+      {suppressTitle ? null : <h1 className={titleSize}>{title}</h1>}
+      {!suppressTitle && lede ? <p className={`min-w-0 max-w-prose break-words ${ledeSize}`}>{lede}</p> : null}
       {children}
     </div>
   );

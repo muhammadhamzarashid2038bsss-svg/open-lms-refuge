@@ -112,6 +112,7 @@ Open `.env` and replace the placeholder secrets. Never commit `.env`. The import
 | `SHADOW_DATABASE_URL` | Optional. Needed for `prisma dev`. A normal Postgres install can leave it empty. |
 | `DATABASE_POOL_MAX` | How many database connections one running copy may open. Use `1` with `prisma dev`. On Vercel set `1` and use Neon’s pooled address. If it is unset in production, the app uses 1. |
 | `SESSION_SECRET` | Seals the sign-in cookie. At least 32 characters. The example in `.env.example` is rejected. |
+| `SESSION_COOKIE_SECURE` | `true` (the default) keeps the sign-in cookie on HTTPS only. Set `false` for a production build opened over plain HTTP on a local network, and for `npm run dev` on `http://localhost`. |
 | `EXPORT_SECRET` | The HMAC key for export pseudonyms. It must be 64 lowercase hex characters. |
 | `RISK_SERVICE_URL` and `RISK_SERVICE_API_KEY` | Where the Next.js server calls the Python score service, and the shared key. The example key in `.env.example` is rejected. Leave the service unstarted if you are not using check-ins. |
 | `NEXT_PUBLIC_APP_URL` | The address of this website. Locally that is `http://localhost:3000`. |
@@ -141,6 +142,8 @@ npm run db:seed
 ```
 
 `db:migrate` runs `prisma migrate dev`. With the migrations already in the repository, it applies those migrations. It may ask a question if the schema and the migrations disagree. `db:seed` loads the fake Demo Learning Center. Re-running the seed deletes and rebuilds that demo centre only.
+
+`npm run db:seed:teachers` adds six more demo teachers (`teacher.four@demo.invalid` through `teacher.nine@demo.invalid`) with the same password. Each gets a separate class and three learners. It does not delete or edit existing rows. Running `npm run db:seed` later still rebuilds the whole demo centre and removes those six, so run `db:seed:teachers` again afterwards.
 
 The demo sign-in values are synthetic and are listed in [docs/DATABASE.md](docs/DATABASE.md). They include `teacher.one@demo.invalid` with password `demo-password`, and learner code `LNR-0001` with PIN `1234` at centre code `DEMO`. Do not reuse these secrets for a real centre.
 

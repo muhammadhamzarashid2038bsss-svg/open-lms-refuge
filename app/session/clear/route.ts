@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth/constants";
+import { sessionCookieSecure } from "@/lib/auth/session-cookie";
 import { revokeCurrentSession } from "@/lib/auth/session";
 
 // A dead sign-in cookie cannot be deleted from a page. Next.js only allows
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
     name: SESSION_COOKIE,
     value: "",
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: sessionCookieSecure(),
     sameSite: "lax",
     path: "/",
     maxAge: 0,

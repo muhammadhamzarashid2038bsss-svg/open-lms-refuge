@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ["192.168.100.231"],
   // The round "N" sits on top of the page in development. This version allows
   // turning that indicator off.
   devIndicators: false,

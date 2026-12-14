@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { RiskCheckIns } from "@/components/risk-check-ins";
@@ -24,12 +23,14 @@ async function CheckIns() {
   const page = actor ? await listRiskSuggestions(actor) : null;
   if (!page) redirect("/director");
   return (
-    <Shell wide title="Check-in suggestions" lede="Suggestions for your center only. A person decides what to do.">
-      <p className="text-lg">
-        <Link className="underline" href="/director">
-          Back to the center home
-        </Link>
-      </p>
+    <Shell
+      wide
+      compact
+      suppressTitle
+      title="Check-in suggestions"
+      backHref="/director"
+      backLabel="Back to the center home"
+    >
       <RiskCheckIns
         watch={page.watch}
         high={page.high}

@@ -594,12 +594,19 @@ function groupFlags(flags: FlagRow[]): { belowWatch: number; suggestions: Sugges
   }
   const suggestions: SuggestionCard[] = [];
   const earlier: SuggestionCard[] = [];
-  let belowWatch = 0;
+  // Kept so older pages can still say how many were below Watch. Those
+  // learners are now cards, so this count stays at zero and that sentence
+  // does not claim they were left off the list.
+  const belowWatch = 0;
   for (const rows of groups.values()) {
     const [latest, ...rest] = rows;
     if (!latest) continue;
+    // Below Watch is shown with the other results so the page can order
+    // High, Watch, Below Watch, then Insufficient data. The score and the
+    // saved flag are unchanged. An open Below Watch result is not a check-in
+    // action, so it stays off the done and dismiss buttons.
     if (showSuggestion(latest)) suggestions.push(toCard(latest, true));
-    else belowWatch += 1;
+    else suggestions.push({ ...toCard(latest, true), actionable: false });
     for (const row of rest) earlier.push(toCard(row, false));
   }
   suggestions.sort((a, b) => a.nickname.localeCompare(b.nickname) || b.scoringDate.localeCompare(a.scoringDate));
