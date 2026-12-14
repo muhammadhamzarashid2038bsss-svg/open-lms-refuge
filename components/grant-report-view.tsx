@@ -7,9 +7,11 @@ import type { GrantReportView, ReportGroupLine, ReportLine } from "@/lib/export/
 export function GrantReportView({
   view,
   onDownloadCsv,
+  busy = false,
 }: {
   view: GrantReportView;
   onDownloadCsv: () => void;
+  busy?: boolean;
 }) {
   useEffect(() => {
     document.body.classList.add("grant-report-open");
@@ -31,10 +33,10 @@ export function GrantReportView({
           </p>
         </div>
         <div className="flex w-full min-w-0 flex-col gap-2 print:hidden sm:w-auto sm:flex-row">
-          <button className={secondaryButtonClass} type="button" onClick={onDownloadCsv}>
+          <button className={`${secondaryButtonClass} disabled:opacity-60`} type="button" onClick={onDownloadCsv} disabled={busy}>
             Download CSV
           </button>
-          <button className={secondaryButtonClass} type="button" onClick={() => window.print()}>
+          <button className={`${secondaryButtonClass} disabled:opacity-60`} type="button" onClick={() => window.print()} disabled={busy}>
             Save as PDF
           </button>
         </div>

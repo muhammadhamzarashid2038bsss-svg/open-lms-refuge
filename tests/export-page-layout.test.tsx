@@ -51,7 +51,6 @@ function download(offered: boolean, extra: { mode?: "aggregate" | "pseudonymized
       centerName={null}
       from="2026-01-01"
       to="2026-01-31"
-      format="pdf"
       mode={extra.mode ?? "aggregate"}
       formError={null}
       offered={offered}
@@ -72,7 +71,9 @@ describe("export page layout", () => {
     expect(container.querySelector("h2")?.textContent).toBe("Generate a report");
     expect(container.querySelector("input[name='periodStart']")).toHaveProperty("value", "2026-01-01");
     expect(container.querySelector("input[name='periodEnd']")).toHaveProperty("value", "2026-01-31");
-    expect(container.querySelector("input[value='pdf']")).toHaveProperty("checked", true);
+    expect(container.querySelector("input[type='radio'][name='format']")).toBeNull();
+    expect(container.querySelector("input[type='hidden'][name='format']")).toHaveProperty("value", "csv");
+    expect(container.textContent).not.toContain("Format");
     expect(container.querySelector("input[value='aggregate']")).toHaveProperty("checked", true);
     expect(container.querySelector("input[value='pseudonymized']")).toBeNull();
     expect(container.querySelector("input[name='learnerLevelConfirmed']")).toBeNull();
@@ -80,7 +81,7 @@ describe("export page layout", () => {
     expect(container.querySelector("input[name='requirementReference']")).toBeNull();
     expect(container.querySelector("input[name='crossReportLinkage']")).toBeNull();
     expect(container.textContent).toContain("Learner-level reporting is unavailable unless a funder explicitly requires it.");
-    expect(container.querySelector("button")?.textContent).toBe("Download report");
+    expect(container.querySelector("button")?.textContent).toBe("Generate report");
   });
 
   it("shows learner-level only after that report is chosen, and keeps a missed confirmation on the page", async () => {
@@ -107,7 +108,7 @@ describe("export page layout", () => {
     expect(alert?.textContent).toBe(CONFIRMATION_MISSING);
     expect(container.querySelector("input[value='pseudonymized']")).toHaveProperty("checked", true);
     expect(container.querySelector("input[name='periodStart']")).toHaveProperty("value", "2026-01-01");
-    expect(container.querySelector("input[value='pdf']")).toHaveProperty("checked", true);
+    expect(container.querySelector("input[type='radio'][name='format']")).toBeNull();
     expect((container.querySelector("input[name='learnerLevelConfirmed']") as HTMLInputElement).checked).toBe(false);
     expect(container.textContent).not.toContain("{");
   });

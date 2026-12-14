@@ -59,7 +59,6 @@ async function ExportScreen({ searchParams }: { searchParams: Promise<ExportQuer
   const offer = learnerLevelOffer(requirements.length);
   const centers = decision.role === "ADMIN" ? await listExportCenters() : [];
   const center = centers.find((item) => item.id === decision.centerId) ?? null;
-  const format = params.format === "pdf" ? "pdf" : "csv";
   const mode = params.mode === "pseudonymized" && offer.offered ? "pseudonymized" : "aggregate";
   const pageError = exportPageError(params.error);
   const confirmationError = mode === "pseudonymized" ? pageError.confirmation : null;
@@ -89,7 +88,6 @@ async function ExportScreen({ searchParams }: { searchParams: Promise<ExportQuer
         centerName={center?.name ?? null}
         from={dayQuery(params.from)}
         to={dayQuery(params.to)}
-        format={format}
         mode={mode}
         formError={formError}
         offered={offer.offered}
