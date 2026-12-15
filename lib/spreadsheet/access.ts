@@ -50,6 +50,21 @@ export function spreadsheetTarget(
   return { ok: true, where };
 }
 
+/// Enrolment changes who is in the group, which is centre work. A teacher of
+/// one subject must not add or remove learners for every subject in that group.
+export function canImportRoster(actor: Actor): boolean {
+  return canOpenSpreadsheetTools(actor) && actor.role === "CENTER_DIRECTOR";
+}
+
+/// Attendance import uses the same subject rule as the export. The file does
+/// not get to name a centre or a teacher.
+export function canImportAttendance(
+  actor: Actor,
+  offering: { id: string; centerId: string; active: boolean },
+): boolean {
+  return canExportSpreadsheet(actor, offering);
+}
+
 export function gateSpreadsheetExport(
   actor: Actor,
   offering: { id: string; centerId: string; active: boolean } | null,
