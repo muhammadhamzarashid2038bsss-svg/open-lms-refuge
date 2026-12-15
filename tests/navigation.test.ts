@@ -26,6 +26,7 @@ const FORBIDDEN: Record<RoleName, string[]> = {
     "/audit",
     "/export",
     "/handoff",
+    "/spreadsheet",
   ],
   TEACHER: ["/student", "/student/homework", "/director", "/director/check-ins", "/admin", "/audit", "/export"],
   CENTER_DIRECTOR: [
@@ -49,6 +50,7 @@ const FORBIDDEN: Record<RoleName, string[]> = {
     "/director",
     "/director/check-ins",
     "/handoff",
+    "/spreadsheet",
   ],
 };
 
@@ -77,6 +79,7 @@ describe("role navigation", () => {
       "My sections",
       "Attendance",
       "Gradebook",
+      "Spreadsheet tools",
       "Materials",
       "Save a grade or note",
       "Conflicts",
@@ -105,6 +108,7 @@ describe("role navigation", () => {
       "Handoff reports",
       "Audit log",
       "Grant export",
+      "Spreadsheet tools",
       "Skill tags",
       "Courses",
       "Timetable",
@@ -137,6 +141,8 @@ describe("role navigation", () => {
     expect(currentDestinationId("TEACHER", "/teacher/sections/section-1/gradebook", "")).toBe("gradebook");
     expect(currentDestinationId("TEACHER", "/sections/section-1/sessions/session-1/attendance", "")).toBe("attendance");
     expect(currentDestinationId("TEACHER", "/teacher/records", "")).toBe("records");
+    expect(currentDestinationId("TEACHER", "/spreadsheet", "")).toBe("spreadsheet");
+    expect(currentDestinationId("CENTER_DIRECTOR", "/spreadsheet/print/roster", "")).toBe("spreadsheet");
     expect(currentDestinationId("STUDENT", "/student/homework", "")).toBe("homework");
     expect(currentDestinationId("STUDENT", "/student", "#today")).toBe("home");
     expect(currentDestinationId("STUDENT", "/student/offerings/offering-1", "")).toBe("sections");

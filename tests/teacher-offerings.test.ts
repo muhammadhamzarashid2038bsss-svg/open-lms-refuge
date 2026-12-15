@@ -598,6 +598,7 @@ describe("teacher work follows the assigned subject", () => {
       ["My sections", "/teacher/sections"],
       ["Attendance", "/teacher/attendance"],
       ["Gradebook", "/teacher/gradebook"],
+      ["Spreadsheet tools", "/spreadsheet"],
       ["Materials", "/courses"],
       ["Save a grade or note", "/teacher/records"],
       ["Conflicts", "/teacher/conflicts"],

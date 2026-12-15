@@ -466,6 +466,28 @@ summary:focus-visible {
   }
 }
 
+/* Spreadsheet reports are wide tables. Landscape keeps a learner row on one
+   line. The header row repeats on each printed page when the browser allows it. */
+@page spreadsheet-report {
+  size: A4 landscape;
+  margin: 12mm;
+}
+
+.spreadsheet-print {
+  page: spreadsheet-report;
+}
+
+@media print {
+  .spreadsheet-print thead {
+    display: table-header-group;
+  }
+
+  .spreadsheet-print tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
 /* Paper stays light. A dark screen would spend a lot of ink. */
 @media print {
   html.dark {

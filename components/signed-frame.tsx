@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import type { RoleName } from "@/lib/auth/permissions";
+import { isPlainPrintPath } from "@/lib/print-path";
 import { AppShell } from "@/src/components/ui/app-shell";
 import { RoleStatus } from "./role-status";
 import { SignOutButton } from "./sign-out-button";
@@ -27,7 +28,7 @@ export function SignedFrame({
   children: ReactNode;
 }) {
   const pathname = usePathname() ?? "";
-  if (/^\/handoff\/[^/]+\/print\/?$/.test(pathname)) return children;
+  if (isPlainPrintPath(pathname)) return children;
   return (
     <AppShell role={role} userName={userName} signOut={<SignOutButton />} timeZone={timeZone}>
       <div className="mb-3 min-w-0 print:hidden">
