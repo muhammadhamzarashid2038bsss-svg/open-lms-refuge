@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { signInLearner, type SignInState } from "@/app/actions/auth";
 import { Alert } from "@/src/components/ui/alert";
+import { useT } from "@/components/i18n/locale-provider";
 import { PasswordInput } from "./password-input";
 import { buttonClass, inputClass, labelClass } from "./ui";
 
@@ -10,18 +11,19 @@ const initial: SignInState = {};
 
 export function LearnerSignInForm() {
   const [state, action, pending] = useActionState(signInLearner, initial);
+  const t = useT();
   return (
     <form action={action} className="flex flex-col gap-4">
       <label className={labelClass}>
-        Center code
+        {t("common.centerCode")}
         <input className={inputClass} name="centerCode" defaultValue="DEMO" autoComplete="off" required />
       </label>
       <label className={labelClass}>
-        Learner code
+        {t("common.learnerCode")}
         <input className={inputClass} name="learnerCode" autoComplete="username" placeholder="LNR-0001" required />
       </label>
       <label className={labelClass} htmlFor="learner-pin">
-        PIN
+        {t("common.pin")}
         <PasswordInput
           id="learner-pin"
           name="pin"
@@ -33,9 +35,9 @@ export function LearnerSignInForm() {
           required
         />
       </label>
-      {state.error ? <Alert result variant="error" title="Not signed in">{state.error}</Alert> : null}
+      {state.error ? <Alert result variant="error" title={t("common.notSignedIn")}>{state.error}</Alert> : null}
       <button className={buttonClass} type="submit" disabled={pending}>
-        {pending ? "Checking…" : "Sign in"}
+        {pending ? t("common.checking") : t("common.signIn")}
       </button>
     </form>
   );

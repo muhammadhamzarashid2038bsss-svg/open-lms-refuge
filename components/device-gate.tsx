@@ -9,6 +9,7 @@ import { applyOnlineAccess, childrenVisible } from "@/lib/device/phone-online";
 import { settlePhoneCheck } from "@/lib/device/phone-check";
 import { revokeServerSession } from "@/lib/device/revoke-session";
 import type { RoleName } from "@/lib/auth/permissions";
+import { useT } from "@/components/i18n/locale-provider";
 import { Alert } from "@/src/components/ui/alert";
 import { PhoneSessionProvider } from "./phone-session";
 
@@ -110,17 +111,18 @@ export function DeviceGate({
   }, [authSessionId, centerId, home, mode, userId]);
 
   const session = { userId, centerId, authSessionId };
-  if (problem) return <PhoneMessage problem>{problem}</PhoneMessage>;
-  if (!ready) return <PhoneMessage>Checking this phone…</PhoneMessage>;
+  const t = useT();
+  if (problem) return <PhoneMessage problem title={t("common.thisPhone")}>{problem}</PhoneMessage>;
+  if (!ready) return <PhoneMessage>{t("phone.checking")}</PhoneMessage>;
   return <PhoneSessionProvider value={session}>{children}</PhoneSessionProvider>;
 }
 
-function PhoneMessage({ children, problem = false }: { children: ReactNode; problem?: boolean }) {
+function PhoneMessage({ children, problem = false, title }: { children: ReactNode; problem?: boolean; title?: string }) {
   return (
     <div className="app-foundation flex min-h-dvh items-center justify-center px-4">
       {problem ? (
         <div className="w-full max-w-lg">
-          <Alert variant="error" title="This phone">{children}</Alert>
+          <Alert variant="error" title={title ?? "This phone"}>{children}</Alert>
         </div>
       ) : (
         <p className="max-w-lg break-words text-center text-lg text-ink">{children}</p>

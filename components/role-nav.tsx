@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import type { RoleName } from "@/lib/auth/permissions";
+import { useT } from "@/components/i18n/locale-provider";
+import { menuMessageKey, navMessageKey } from "@/lib/i18n/nav";
 import { currentDestinationId, linkKind, navigationFor, visibleHref, type NavDestination } from "@/lib/navigation";
 
 const focusClass =
@@ -44,12 +46,14 @@ function scrollToHash(hash: string) {
 export const HASH_SECTION_WAIT_MS = 8000;
 
 function NavAnchor({
+  role,
   item,
   current,
   block,
   onActivate,
   onHash,
 }: {
+  role: RoleName;
   item: NavDestination;
   current: boolean;
   block: boolean;
@@ -57,13 +61,15 @@ function NavAnchor({
   onHash: (hash: string) => void;
 }) {
   const pathname = usePathname() ?? "/";
+  const t = useT();
   const shown = visibleHref(item.href, pathname);
   const kind = linkKind(item.href, pathname);
   const className = itemClass(current, block);
+  const labelKey = navMessageKey(role, item.id);
   const label = (
     <>
-      {item.label}
-      {current ? <span className="sr-only">, current page</span> : null}
+      {labelKey ? t(labelKey) : item.label}
+      {current ? <span className="sr-only">, {t("common.currentPage")}</span> : null}
     </>
   );
   if (kind === "hash") {
@@ -123,6 +129,7 @@ function NavAnchor({
 }
 
 function DestinationMenu({
+  role,
   label,
   menu,
   wide,
@@ -132,6 +139,7 @@ function DestinationMenu({
   hash,
   onHash,
 }: {
+  role: RoleName;
   label: string;
   menu: NavDestination[];
   wide: NavDestination[];
@@ -202,6 +210,7 @@ function DestinationMenu({
         {wide.map((item) => (
           <li key={`menu-${item.id}`} className="md:hidden">
             <NavAnchor
+              role={role}
               item={item}
               current={item.id === currentId && !wideScreen}
               block
@@ -213,6 +222,7 @@ function DestinationMenu({
         {menu.map((item) => (
           <li key={item.id}>
             <NavAnchor
+              role={role}
               item={item}
               current={item.id === currentId}
               block
@@ -252,6 +262,7 @@ function DestinationMenu({
 
 export function RoleNav({ role }: { role: RoleName }) {
   const pathname = usePathname() ?? "/";
+  const t = useT();
   const [hash, setHash] = useState("");
   const [wideScreen, setWideScreen] = useState(false);
 
@@ -310,19 +321,21 @@ export function RoleNav({ role }: { role: RoleName }) {
   const bar = nav.items.filter((item) => item.placement === "always");
   const wide = nav.items.filter((item) => item.placement === "wide");
   const menu = nav.items.filter((item) => item.placement === "menu");
+  const menuKey = menuMessageKey(role);
   const showMenu = nav.menuLabel !== null && (menu.length > 0 || wide.length > 0);
 
   return (
-    <nav aria-label="Main">
+    <nav aria-label={t("common.mainMenu")}>
       <ul className="flex flex-wrap items-start gap-2">
         {bar.map((item) => (
           <li key={item.id}>
-            <NavAnchor item={item} current={item.id === currentId} block={false} onActivate={() => undefined} onHash={setHash} />
+            <NavAnchor role={role} item={item} current={item.id === currentId} block={false} onActivate={() => undefined} onHash={setHash} />
           </li>
         ))}
         {wide.map((item) => (
           <li key={item.id} className="hidden md:block">
             <NavAnchor
+              role={role}
               item={item}
               current={item.id === currentId && wideScreen}
               block={false}
@@ -333,7 +346,8 @@ export function RoleNav({ role }: { role: RoleName }) {
         ))}
         {showMenu && nav.menuLabel ? (
           <DestinationMenu
-            label={nav.menuLabel}
+            role={role}
+            label={menuKey ? t(menuKey) : (nav.menuLabel ?? "")}
             menu={menu}
             wide={wide}
             wideScreen={wideScreen}

@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useT } from "@/components/i18n/locale-provider";
 import { buttonClass, secondaryButtonClass } from "./ui";
 
 export const NO_ASSIGNED_SUBJECTS = "You don't have any subjects assigned yet. Contact your centre director.";
@@ -22,8 +25,9 @@ export function TeacherSectionList({
   offerings: TeacherOfferingCard[];
   mode: "sections" | "attendance" | "gradebook";
 }) {
+  const t = useT();
   if (offerings.length === 0) {
-    return <p className="text-lg">{NO_ASSIGNED_SUBJECTS}</p>;
+    return <p className="text-lg">{t("list.noSubjects")}</p>;
   }
 
   return (
@@ -36,30 +40,30 @@ export function TeacherSectionList({
           {mode === "sections" ? (
             <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               <Link className={buttonClass} href={`/teacher/offerings/${offering.id}`}>
-                Open subject
+                {t("list.openSubject")}
               </Link>
               <Link className={secondaryButtonClass} href={timetableHref(offering)}>
-                Timetable
+                {t("list.timetable")}
               </Link>
               <Link className={secondaryButtonClass} href={`/teacher/offerings/${offering.id}/gradebook`}>
-                Gradebook
+                {t("list.gradebook")}
               </Link>
               <Link className={secondaryButtonClass} href={`/teacher/offerings/${offering.id}/performance`}>
-                Performance
+                {t("list.performance")}
               </Link>
             </div>
           ) : null}
           {mode === "attendance" ? (
             <div className="mt-3">
               <Link className={buttonClass} href={timetableHref(offering)}>
-                Take attendance
+                {t("list.takeAttendance")}
               </Link>
             </div>
           ) : null}
           {mode === "gradebook" ? (
             <div className="mt-3">
               <Link className={buttonClass} href={`/teacher/offerings/${offering.id}/gradebook`}>
-                Open gradebook
+                {t("list.openGradebook")}
               </Link>
             </div>
           ) : null}

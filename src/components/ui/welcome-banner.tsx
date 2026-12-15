@@ -1,5 +1,8 @@
+"use client";
+
 import type { RoleName } from "@/lib/auth/permissions";
-import { roleLabel } from "@/lib/navigation";
+import { useT } from "@/components/i18n/locale-provider";
+import { roleMessageKey } from "@/lib/i18n/nav";
 import { RoleIllustration } from "./role-illustration";
 import { ROLE_TONE, toneClasses, cx } from "./tones";
 
@@ -8,7 +11,7 @@ export function WelcomeBanner({
   name,
   lede,
   chip,
-  chipLabel = "Centre code",
+  chipLabel,
 }: {
   role: RoleName;
   name: string;
@@ -18,7 +21,9 @@ export function WelcomeBanner({
   chip?: string;
   chipLabel?: string;
 }) {
+  const t = useT();
   const tone = toneClasses[ROLE_TONE[role]];
+  const codeLabel = chipLabel ?? t("common.centreCode");
   return (
     <section
       className={cx(
@@ -30,15 +35,15 @@ export function WelcomeBanner({
       )}
     >
       <div className="min-w-0 flex-1">
-        <p className={cx("text-xs font-semibold lg:text-base", tone.ink)}>{roleLabel(role)}</p>
-        <p className={cx("break-words text-xl font-semibold leading-tight lg:text-2xl", tone.ink)}>Hello, {name}</p>
+        <p className={cx("text-xs font-semibold lg:text-base", tone.ink)}>{t(roleMessageKey(role))}</p>
+        <p className={cx("break-words text-xl font-semibold leading-tight lg:text-2xl", tone.ink)}>{t("common.hello", { name })}</p>
         {lede || chip ? (
           <p className={cx("mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-5 lg:text-base lg:leading-6", tone.ink)}>
             {lede ? <span className="min-w-0">{lede}</span> : null}
             {chip ? (
               <span
                 className="inline-flex max-w-full break-all rounded-full bg-chip px-2 py-0.5 text-sm font-medium text-ink"
-                aria-label={`${chipLabel} ${chip}`}
+                aria-label={`${codeLabel} ${chip}`}
               >
                 {chip}
               </span>

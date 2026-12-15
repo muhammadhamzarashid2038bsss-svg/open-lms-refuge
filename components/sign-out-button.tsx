@@ -4,6 +4,7 @@ import { readDeviceBackup } from "@/lib/device/browser";
 import { decideSignOut } from "@/lib/device/offline-decisions";
 import { performPhoneSignOut, PHONE_PRIVACY_EVENT } from "@/lib/device/phone-access";
 import { revokeServerSession } from "@/lib/device/revoke-session";
+import { useT } from "@/components/i18n/locale-provider";
 import { LogOut } from "lucide-react";
 import { Button } from "@/src/components/ui/button";
 import { usePhoneSession } from "./phone-session";
@@ -12,6 +13,7 @@ import { usePhoneSession } from "./phone-session";
 // moves where the control sits. It does not start a second sign-out.
 export function SignOutButton() {
   const session = usePhoneSession();
+  const t = useT();
   return (
     <Button
       variant="ghost"
@@ -41,7 +43,7 @@ export function SignOutButton() {
       }}
     >
       <LogOut aria-hidden="true" className="size-4" />
-      Sign out
+      {t("common.signOut")}
     </Button>
   );
 }

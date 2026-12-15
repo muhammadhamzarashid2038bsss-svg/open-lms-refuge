@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AttendanceSheetView } from "@/components/attendance-sheet";
+import { useT } from "@/components/i18n/locale-provider";
 import { Alert } from "@/src/components/ui/alert";
 import {
   applyLocalEvents,
@@ -11,7 +12,7 @@ import {
   storeAuthorizedClass,
   type AuthorizedClock,
 } from "@/lib/device/local-attendance";
-import { phoneAttendanceLines, phoneSyncNotes, PHONE_LIST_INTRO, type PhoneLine } from "@/lib/device/phone-lines";
+import { phoneAttendanceLines, phoneSyncNotes, type PhoneLine } from "@/lib/device/phone-lines";
 import { readRetryMeta } from "@/lib/sync/local";
 import { ATTENDANCE_SAVED_EVENT, ATTENDANCE_SYNC_EVENT } from "@/lib/sync/trigger";
 import type { AccountRef } from "@/lib/device/offline-decisions";
@@ -20,8 +21,6 @@ import {
   chooseStatus,
   draftFromLearner,
   pendingMarks,
-  reasonLabel,
-  statusLabel,
   type AbsenceReasonName,
   type AttendanceLearnerRow,
   type AttendanceStatusName,
@@ -29,6 +28,8 @@ import {
 } from "@/lib/lms/attendance";
 
 const UNAVAILABLE = "Local attendance saving is unavailable on this phone. The marks were not stored.";
+const SIGN_IN_UNAVAILABLE = "This sign-in cannot be kept on this phone. Local attendance saving is unavailable.";
+const CHOOSE_ONE = "Choose a status for at least one learner. Learners left unmarked are not saved.";
 
 export function AttendanceKiosk({
   sectionId,
@@ -95,7 +96,7 @@ export function AttendanceKiosk({
         if (stop) return;
         if (!stored.ok) setMessage(stored.message);
       } else if (!stop) {
-        setMessage("This sign-in cannot be kept on this phone. Local attendance saving is unavailable.");
+        setMessage(SIGN_IN_UNAVAILABLE);
       }
       const view = await readLocalAttendance(factory, owner, { sectionId, classSessionId: sessionId });
       if (stop) return;
@@ -148,7 +149,7 @@ export function AttendanceKiosk({
   async function onSave() {
     const marks = pendingMarks(drafts);
     if (marks.length === 0) {
-      setMessage("Choose a status for at least one learner. Learners left unmarked are not saved.");
+      setMessage(CHOOSE_ONE);
       return;
     }
     const factory = globalThis.indexedDB;
@@ -189,6 +190,15 @@ export function AttendanceKiosk({
   }
 
   const names = new Map(learners.map((learner) => [learner.id, learner.displayName]));
+  const t = useT();
+  const shownMessage =
+    message === UNAVAILABLE
+      ? t("attendance.localUnavailable")
+      : message === SIGN_IN_UNAVAILABLE
+        ? t("attendance.signInUnavailable")
+        : message === CHOOSE_ONE
+          ? t("attendance.chooseOne")
+          : message;
 
   return (
     <div className="flex flex-col gap-4">
@@ -202,7 +212,7 @@ export function AttendanceKiosk({
           learners={drafts}
           cancelled={cancelled}
           saving={saving}
-          message={message}
+          message={shownMessage}
           waitingCount={waiting}
           onStatus={(learnerId: string, status: AttendanceStatusName) => update(learnerId, (draft) => chooseStatus(draft, status, newLocalEventId))}
           onReason={(learnerId: string, reason: AbsenceReasonName) => update(learnerId, (draft) => chooseReason(draft, reason, newLocalEventId))}
@@ -211,23 +221,23 @@ export function AttendanceKiosk({
           }}
         />
       ) : (
-        <Alert variant="info" title="Checking">Checking marks saved on this phone…</Alert>
+        <Alert variant="info" title={t("common.checkingTitle")}>{t("attendance.checkingPhone")}</Alert>
       )}
       {lines.length > 0 ? (
         <section aria-labelledby="phone-attendance-heading" className="flex flex-col gap-3">
           <h2 id="phone-attendance-heading" className="text-2xl font-semibold">
-            On this phone
+            {t("attendance.onThisPhone")}
           </h2>
-          <p className="text-lg leading-7">{PHONE_LIST_INTRO}</p>
+          <p className="text-lg leading-7">{t("attendance.phoneIntro")}</p>
           <ol className="flex flex-col gap-3">
             {lines.map((line) => (
               <li key={line.clientEventId} className="rounded-lg border-2 border-zinc-950 p-3">
-                <p className="text-lg font-semibold">{names.get(line.learnerId) ?? "Learner"}</p>
+                <p className="text-lg font-semibold">{names.get(line.learnerId) ?? t("common.learner")}</p>
                 <p className="text-lg">
-                  {statusLabel(line.status)}
-                  {line.reasonCode ? ` · ${reasonLabel(line.reasonCode)}` : ""}
+                  {t(`attendance.status.${line.status}`)}
+                  {line.reasonCode ? ` · ${t(`attendance.reason.${line.reasonCode}`)}` : ""}
                 </p>
-                {line.correction ? <p className="text-lg">Corrects an earlier mark. The earlier mark is kept.</p> : null}
+                {line.correction ? <p className="text-lg">{t("attendance.correctsEarlier")}</p> : null}
                 <p className="text-lg">{line.detail}</p>
               </li>
             ))}

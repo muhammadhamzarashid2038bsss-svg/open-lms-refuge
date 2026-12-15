@@ -278,11 +278,14 @@ html[data-theme-lock="light"] {
   --teal-solid: #0f766e;
 }
 
-/* System fonts only. A web font is another download on prepaid data.
+/* System fonts only. A downloaded font would cost data on a shared phone.
    This class is for the new shell. The root layout still loads its own font
-   for the pages that have not moved yet. */
+   for the pages that have not moved yet.
+   Myanmar names sit after the Latin fonts. A browser uses the first font
+   that has each letter, so English stays in the original face and Myanmar
+   letters fall through. Nothing is downloaded. */
 .app-foundation {
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Noto Sans Myanmar", "Myanmar Text", sans-serif;
   font-size: 16px;
   line-height: 1.5;
   background: var(--page);
@@ -401,7 +404,16 @@ html[data-theme-lock="light"] {
 body {
   background: var(--page);
   color: var(--ink);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Arial, Helvetica, "Noto Sans Myanmar", "Myanmar Text", sans-serif;
+}
+
+/* English attendance words stay on one line at a fixed width. Myanmar status
+   words wrap inside that same control so vowel marks are not clipped. */
+html[lang="my"] [data-attendance-status] {
+  white-space: normal;
+  line-height: 1.35;
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
 }
 
 /* Section links clear the fixed header. The offset is the measured header

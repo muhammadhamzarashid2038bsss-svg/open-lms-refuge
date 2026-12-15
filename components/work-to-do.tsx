@@ -6,14 +6,9 @@ import { ListTodo } from "lucide-react";
 import type { FileOwner } from "@/lib/device/file-queue";
 import { listQueuedFiles } from "@/lib/device/file-queue";
 import { HOMEWORK_QUEUE_EVENT } from "@/lib/device/homework-pending";
-import {
-  WORK_STATUS_LABEL,
-  WORK_TO_DO_LIMIT,
-  phoneWorkFlags,
-  workToDoRows,
-  type WorkSource,
-  type WorkStatus,
-} from "@/lib/lms/work-to-do";
+import { phoneWorkFlags, workToDoRows, WORK_TO_DO_LIMIT, type WorkSource, type WorkStatus } from "@/lib/lms/work-to-do";
+import { useT } from "@/components/i18n/locale-provider";
+import type { MessageKey } from "@/lib/i18n/messages-en";
 import { WidgetCard } from "@/src/components/ui/widget-card";
 import { toneClasses, cx, type Tone } from "@/src/components/ui/tones";
 
@@ -32,23 +27,31 @@ function parsedNow(nowIso: string): Date {
   return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
 }
 
+const STATUS_KEY: Record<WorkStatus, MessageKey> = {
+  todo: "work.todo",
+  waiting: "work.waiting",
+  overdue: "work.overdue",
+};
+
 function StatusPill({ status }: { status: WorkStatus }) {
+  const t = useT();
   const colors = toneClasses[STATUS_TONE[status]];
   return (
-    <span className={cx("inline-flex w-fit shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-4", colors.fill, colors.ink)}>
-      {WORK_STATUS_LABEL[status]}
+    <span className={cx("inline-flex w-fit max-w-full shrink items-center whitespace-normal rounded-full px-2 py-0.5 text-xs font-medium leading-4", colors.fill, colors.ink)}>
+      {t(STATUS_KEY[status])}
     </span>
   );
 }
 
 function NothingToDo() {
+  const t = useT();
   return (
     <div className="flex items-center gap-3 py-1">
       <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" className="shrink-0">
         <rect x="7" y="5" width="22" height="26" rx="3" fill="none" stroke="currentColor" strokeWidth="2" />
         <path d="M12 14h12M12 19h12M12 24h7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
       </svg>
-      <p className="text-base font-medium">Nothing to do right now</p>
+      <p className="text-base font-medium">{t("work.empty")}</p>
     </div>
   );
 }
@@ -104,9 +107,10 @@ export function WorkToDoCard({
   const localSubmitted = waitingAssignmentIds ? new Set<string>() : (phone?.submitted ?? new Set<string>());
   const rows = workToDoRows(items, waiting, localSubmitted, parsedNow(nowIso), timeZone);
   const shown = rows.slice(0, WORK_TO_DO_LIMIT);
+  const t = useT();
 
   return (
-    <WidgetCard compact tone={tone} title="Work to do" icon={ListTodo}>
+    <WidgetCard compact tone={tone} title={t("work.title")} icon={ListTodo}>
       {shown.length === 0 ? (
         <NothingToDo />
       ) : (
@@ -124,14 +128,14 @@ export function WorkToDoCard({
                     <span className="min-w-0 truncate" title={row.context}>
                       {row.context}
                     </span>
-                    {undated ? <span className="sr-only">No due date</span> : <span className="shrink-0">· {row.dueLabel}</span>}
+                    {undated ? <span className="sr-only">{t("work.noDue")}</span> : <span className="shrink-0">· {row.dueLabel}</span>}
                   </p>
                 </li>
               );
             })}
           </ul>
           <Link className={textLinkClass} href={seeAllHref}>
-            See all ({rows.length})
+            {t("work.seeAll", { count: rows.length })}
           </Link>
         </div>
       )}

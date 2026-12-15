@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import type { RoleName } from "@/lib/auth/permissions";
-import { roleLabel } from "@/lib/navigation";
+import { useT } from "@/components/i18n/locale-provider";
+import { roleMessageKey } from "@/lib/i18n/nav";
 import { productName } from "@/lib/product";
 import { RoleNav } from "./role-nav";
 import { RoleStatus } from "./role-status";
@@ -20,6 +21,7 @@ export function SignedChrome({
   learnerId: string | null;
 }) {
   const headerRef = useRef<HTMLElement>(null);
+  const t = useT();
   useEffect(() => {
     const header = headerRef.current;
     if (!header) return;
@@ -53,7 +55,7 @@ export function SignedChrome({
               <p className="text-lg font-semibold leading-tight">{productName}</p>
               <p className="text-base leading-6">
                 <span className="sr-only">Signed in as </span>
-                {roleLabel(role)}
+                {t(roleMessageKey(role))}
               </p>
             </div>
             <SignOutButton />

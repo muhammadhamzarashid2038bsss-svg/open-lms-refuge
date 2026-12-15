@@ -9,12 +9,23 @@ import {
   sessionsOnDay,
   shortWeekLabel,
   visibleWeekdays,
-  weekdayShort,
   weekRangeLabel,
   type WeekBoardSession,
 } from "@/lib/lms/week-board";
+import { useT } from "@/components/i18n/locale-provider";
+import type { MessageKey } from "@/lib/i18n/messages-en";
 import { deviceTimeZone, displayTimeZone, localDateOfInstant, todayInDisplayedWeek, type WeekdayName } from "@/lib/lms/timetable";
 import { DASHBOARD_TONES, toneClasses, cx, type Tone } from "@/src/components/ui/tones";
+
+const WEEKDAY_KEY: Record<WeekdayName, MessageKey> = {
+  MONDAY: "weekday.MONDAY",
+  TUESDAY: "weekday.TUESDAY",
+  WEDNESDAY: "weekday.WEDNESDAY",
+  THURSDAY: "weekday.THURSDAY",
+  FRIDAY: "weekday.FRIDAY",
+  SATURDAY: "weekday.SATURDAY",
+  SUNDAY: "weekday.SUNDAY",
+};
 
 const chevronClass =
   "inline-flex h-11 min-h-11 items-center gap-1 rounded-lg border border-line bg-card px-2.5 text-sm font-medium text-ink focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ink lg:h-9 lg:min-h-9 lg:px-2";
@@ -39,22 +50,24 @@ function courseTones(sessions: readonly WeekBoardSession[]): Map<string, Tone> {
 }
 
 function TodayMark({ tone }: { tone: Tone }) {
+  const t = useT();
   const colors = toneClasses[tone];
   return (
     <span className={cx("inline-flex items-center rounded-full border bg-card px-1.5 py-0.5 text-xs font-medium leading-4", colors.ink, colors.border)}>
-      Today
+      {t("week.today")}
     </span>
   );
 }
 
 function EmptyWeek() {
+  const t = useT();
   return (
     <div className="flex items-center gap-2 text-sm text-muted">
       <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" className="shrink-0">
         <rect x="4" y="6" width="20" height="16" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
         <path d="M4 11h20M9 4v4M19 4v4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
-      <p>No classes this week</p>
+      <p>{t("week.empty")}</p>
     </div>
   );
 }
@@ -121,6 +134,7 @@ export function WeekBoard({
   roleTone?: Tone;
 }) {
   const headingId = useId();
+  const t = useT();
   const centreZone = displayTimeZone(timeZone);
   const [phoneZone, setPhoneZone] = useState<string | undefined>(undefined);
   const [liveNow, setLiveNow] = useState<Date | null>(null);
@@ -144,7 +158,7 @@ export function WeekBoard({
   const tones = courseTones(sessions);
   const range = weekRangeLabel(weekOf);
   const shortRange = shortWeekLabel(weekOf, todayCivil?.year ?? null);
-  const classCount = `${sessions.length} ${sessions.length === 1 ? "class" : "classes"} this week`;
+  const classCount = sessions.length === 1 ? t("week.classesOne", { count: sessions.length }) : t("week.classesMany", { count: sessions.length });
   const selected = picked && days.includes(picked) ? picked : today && days.includes(today) ? today : (days[0] ?? "MONDAY");
   const selectedSessions = sessionsOnDay(sessions, selected);
   const weekEmpty = sessions.length === 0;
@@ -157,39 +171,39 @@ export function WeekBoard({
     >
       {/* Always in the tree. The desktop title below is hidden from the reader so the name is not said twice. */}
       <h2 id={headingId} className="sr-only">
-        This week
+        {t("week.this")}
       </h2>
       {/* Below 640px the header is one row: small arrows, the short week, and the count.
           From 640px the title, the full week, and the text links stay as they were. */}
       <div className="flex items-center gap-2 sm:hidden">
-        <Link aria-label="Previous week" className={phoneChevronClass} href={previousHref}>
+        <Link aria-label={t("week.previous")} className={phoneChevronClass} href={previousHref}>
           <ChevronLeft aria-hidden="true" className="size-4 shrink-0" />
         </Link>
         <div className="min-w-0 flex-1 text-center">
           <p className="truncate text-sm font-medium text-ink" aria-hidden="true">
-            {shortRange ?? "This week"}
+            {shortRange ?? t("week.this")}
           </p>
-          {range ? <p className="sr-only">Week of {range}</p> : null}
+          {range ? <p className="sr-only">{t("week.of", { range })}</p> : null}
           <p className="text-xs text-muted">{classCount}</p>
         </div>
-        <Link aria-label="Next week" className={phoneChevronClass} href={nextHref}>
+        <Link aria-label={t("week.next")} className={phoneChevronClass} href={nextHref}>
           <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
         </Link>
       </div>
       <div className="hidden min-w-0 items-center justify-between gap-3 sm:flex">
         <div className="flex min-w-0 flex-col lg:flex-row lg:items-baseline lg:gap-2">
           <p aria-hidden="true" className="shrink-0 text-xl font-semibold text-ink lg:text-lg">
-            This week
+            {t("week.this")}
           </p>
-          {range ? <p className="truncate text-sm text-muted">Week of {range}</p> : null}
+          {range ? <p className="truncate text-sm text-muted">{t("week.of", { range })}</p> : null}
         </div>
         <div className="flex flex-wrap gap-2">
           <Link className={chevronClass} href={previousHref}>
             <ChevronLeft aria-hidden="true" className="size-4 shrink-0" />
-            Previous week
+            {t("week.previous")}
           </Link>
           <Link className={chevronClass} href={nextHref}>
-            Next week
+            {t("week.next")}
             <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
           </Link>
         </div>
@@ -223,7 +237,7 @@ export function WeekBoard({
                 )}
                 onClick={() => setPicked(day)}
               >
-                <span>{weekdayShort(day)}</span>
+                <span>{t(WEEKDAY_KEY[day])}</span>
                 {date != null ? <span className="text-base font-semibold leading-none">{date}</span> : null}
                 {count === 1 ? <span aria-hidden="true" className="mt-0.5 size-1.5 rounded-full bg-current" /> : null}
                 {count >= 2 ? (
@@ -236,7 +250,7 @@ export function WeekBoard({
           })}
         </div>
         {weekEmpty ? null : (
-          <ul aria-label={weekdayShort(selected)} data-week-day-list="" className="flex min-w-0 flex-col gap-2">
+          <ul aria-label={t(WEEKDAY_KEY[selected])} data-week-day-list="" className="flex min-w-0 flex-col gap-2">
             {selectedSessions.length === 0 ? <li className="text-sm text-faint">–</li> : null}
             {selectedSessions.map((session) => (
               <li key={session.id} className="min-w-0">
@@ -267,11 +281,11 @@ export function WeekBoard({
               <h3 className={cx("flex min-w-0 flex-nowrap items-center gap-1.5 whitespace-nowrap text-sm font-semibold leading-5", quiet)}>
                 {isToday && todayHref ? (
                   <Link href={todayHref} className="underline decoration-faint underline-offset-2">
-                    {weekdayShort(day)}
-                    <span className="sr-only">, Today&apos;s classes</span>
+                    {t(WEEKDAY_KEY[day])}
+                    <span className="sr-only">, {t("week.todayClasses")}</span>
                   </Link>
                 ) : (
-                  weekdayShort(day)
+                  t(WEEKDAY_KEY[day])
                 )}
                 <span className={cx("font-normal", weekEmpty ? "text-faint" : "text-muted")}>{dayMonthLabel(weekOf, day)}</span>
                 {isToday ? (
