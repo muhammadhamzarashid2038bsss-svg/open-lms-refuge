@@ -3,7 +3,9 @@ import { redirect } from "next/navigation";
 import { PhoneTools } from "@/components/phone-tools";
 import { PinResetForm } from "@/components/pin-reset-form";
 import { TeacherHome } from "@/components/teacher-home";
+import { LoadingLine } from "@/components/i18n/loading-line";
 import { Shell } from "@/components/ui";
+import { getTranslator } from "@/lib/i18n/server";
 import { ArrowLeftRight, ClipboardCheck, GraduationCap, PenLine, Scale, Smartphone } from "lucide-react";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
 import { homeToneAt } from "@/src/components/ui/tones";
@@ -13,9 +15,9 @@ import { pageGuard } from "@/lib/auth/permissions";
 
 export const instant = false;
 
-export default function TeacherPage() {
+export default async function TeacherPage() {
   return (
-    <Suspense fallback={<p className="p-4 text-lg">Loading your page…</p>}>
+    <Suspense fallback={<LoadingLine label="common.loadingPage" />}>
       <TeacherPageContent />
     </Suspense>
   );
@@ -25,53 +27,54 @@ async function TeacherPageContent() {
   const actor = await getActor();
   const guard = pageGuard(actor, "TEACHER");
   if (!guard.ok) redirect(guard.redirectTo);
+  const { t } = await getTranslator();
   const attendanceTone = homeToneAt("TEACHER", 0);
   const gradebookTone = homeToneAt("TEACHER", 1);
   const recordsTone = homeToneAt("TEACHER", 2);
   const conflictsTone = homeToneAt("TEACHER", 3);
   const handoffTone = homeToneAt("TEACHER", 4);
   return (
-    <Shell title="Home" srOnlyTitle>
+    <Shell title={t("nav.teacher.home")} srOnlyTitle>
       <WelcomeBanner
         role="TEACHER"
-        name={actor?.displayName ?? "Teacher"}
-        lede="You only see subjects assigned to you."
+        name={actor?.displayName ?? t("home.teacher.fallbackName")}
+        lede={t("home.teacher.lede")}
       />
       <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <WidgetCard tone={attendanceTone} title="Attendance" icon={ClipboardCheck}>
-          Mark who came, even when the phone is offline.
+        <WidgetCard tone={attendanceTone} title={t("nav.teacher.attendance")} icon={ClipboardCheck}>
+          {t("home.teacher.attendanceBody")}
           <WidgetLink tone={attendanceTone} href="/teacher/attendance">
-            Attendance
+            {t("nav.teacher.attendance")}
           </WidgetLink>
         </WidgetCard>
-        <WidgetCard tone={gradebookTone} title="Gradebook" icon={GraduationCap}>
-          Open a subject to record paper marks.
+        <WidgetCard tone={gradebookTone} title={t("nav.teacher.gradebook")} icon={GraduationCap}>
+          {t("home.teacher.gradebookBody")}
           <WidgetLink tone={gradebookTone} href="/teacher/gradebook">
-            Gradebook
+            {t("nav.teacher.gradebook")}
           </WidgetLink>
         </WidgetCard>
-        <WidgetCard tone={recordsTone} title="Save a grade or note" icon={PenLine}>
-          A save stays on this phone first. It is sent when you ask.
+        <WidgetCard tone={recordsTone} title={t("nav.teacher.records")} icon={PenLine}>
+          {t("home.teacher.recordsBody")}
           <WidgetLink tone={recordsTone} href="/teacher/records">
-            Save a grade or note
+            {t("nav.teacher.records")}
           </WidgetLink>
         </WidgetCard>
-        <WidgetCard tone={conflictsTone} title="Conflicts" icon={Scale}>
-          Two phones saved different copies. Both are kept.
+        <WidgetCard tone={conflictsTone} title={t("nav.teacher.conflicts")} icon={Scale}>
+          {t("home.teacher.conflictsBody")}
           <WidgetLink tone={conflictsTone} href="/teacher/conflicts">
-            Conflicts
+            {t("nav.teacher.conflicts")}
           </WidgetLink>
         </WidgetCard>
-        <WidgetCard tone={handoffTone} title="Handoff" icon={ArrowLeftRight}>
-          A report is ready when a teacher leaves a section.
+        <WidgetCard tone={handoffTone} title={t("nav.teacher.handoff")} icon={ArrowLeftRight}>
+          {t("home.teacher.handoffBody")}
           <WidgetLink tone={handoffTone} href="/handoff">
-            Handoff reports
+            {t("nav.teacher.handoff")}
           </WidgetLink>
         </WidgetCard>
-        <WidgetCard tone="plain" title="This phone" icon={Smartphone}>
-          Sign-in ends after 30 minutes with no use, or after 8 hours.
+        <WidgetCard tone="plain" title={t("nav.teacher.phone")} icon={Smartphone}>
+          {t("home.teacher.phoneBody")}
           <WidgetLink tone="plain" href="#this-phone">
-            This phone
+            {t("nav.teacher.phone")}
           </WidgetLink>
         </WidgetCard>
       </div>

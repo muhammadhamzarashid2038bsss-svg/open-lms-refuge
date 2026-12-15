@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { LoadingLine } from "@/components/i18n/loading-line";
 import { AttendanceHistory } from "@/components/attendance-history";
 import { AttendanceKiosk } from "@/components/attendance-kiosk";
 import { Shell } from "@/components/ui";
+import { getTranslator } from "@/lib/i18n/server";
 import { getActor } from "@/lib/auth/actor";
 import { readSessionClock } from "@/lib/auth/session";
 import { homeForRole } from "@/lib/auth/permissions";
@@ -11,13 +13,13 @@ import { readAttendanceSheet } from "@/lib/data/attendance";
 
 export const instant = false;
 
-export default function AttendancePage({
+export default async function AttendancePage({
   params,
 }: {
   params: Promise<{ sectionId: string; sessionId: string }>;
 }) {
   return (
-    <Suspense fallback={<p className="p-4 text-lg">Loading attendance…</p>}>
+    <Suspense fallback={<LoadingLine label="page.attendance.loading" />}>
       <Attendance params={params} />
     </Suspense>
   );
@@ -33,6 +35,7 @@ async function Attendance({ params }: { params: Promise<{ sectionId: string; ses
   // recognize this sign-in. It is not the cookie or the PIN.
   const clock = await readSessionClock();
   const sheet = result.sheet;
+  const { t } = await getTranslator();
   const back = sheet.weekOf
     ? `/sections/${sheet.sectionId}/timetable?week=${encodeURIComponent(sheet.weekOf)}`
     : `/sections/${sheet.sectionId}/timetable`;
@@ -45,7 +48,7 @@ async function Attendance({ params }: { params: Promise<{ sectionId: string; ses
     >
       <p className="text-base">
         <Link className="underline" href={back}>
-          Back to the timetable
+          {t("page.attendance.backTimetable")}
         </Link>
       </p>
       <AttendanceKiosk

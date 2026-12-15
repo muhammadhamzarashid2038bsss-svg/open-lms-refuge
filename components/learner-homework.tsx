@@ -1,18 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { LearnerHomeworkItem } from "@/lib/data/learner-homework";
+import { useT } from "@/components/i18n/locale-provider";
+import type { MessageKey } from "@/lib/i18n/messages-en";
 import { codecOrUnavailable } from "@/lib/device/browser-image";
 import { browserStorageProbe } from "@/lib/device/storage-readiness";
 import { sha256Hex } from "@/lib/device/sha256";
 import { listQueuedFiles, queueHomeworkFile, removeQueuedHomeworkFile, type FileQueueRecord } from "@/lib/device/file-queue";
 import { browserFileUploader, sendPendingSubmissions, type UploadProgress } from "@/lib/device/file-upload";
 import { HOMEWORK_QUEUE_EVENT } from "@/lib/device/homework-pending";
-import { fileStatusLabel } from "@/lib/lms/gradebook";
+import type { LearnerHomeworkItem } from "@/lib/data/learner-homework";
+import { buttonClass } from "./ui";
 import { formatFileSize, prepareStoredFile } from "@/lib/lms/photo-prepare";
 import { Alert } from "@/src/components/ui/alert";
 import { ConfirmDialog } from "@/src/components/ui/confirm-dialog";
-import { buttonClass } from "./ui";
 
 type Notice = { tone: "ok" | "error"; text: string };
 
@@ -63,14 +64,17 @@ function isRemovable(file: FileQueueRecord): boolean {
   return file.status === "queued" || file.status === "failed";
 }
 
-function localStatus(file: FileQueueRecord | undefined, server: LearnerHomeworkItem["serverStatus"]): string {
+function localStatusKey(file: FileQueueRecord | undefined, server: LearnerHomeworkItem["serverStatus"]): MessageKey {
   if (file && file.status !== "submitted") {
-    if (file.status === "queued") return fileStatusLabel("waiting");
-    if (file.status === "failed") return fileStatusLabel("failed");
-    return fileStatusLabel("uploading");
+    if (file.status === "queued") return "homework.waitingPhone";
+    if (file.status === "failed") return "homework.uploadFailed";
+    return "homework.uploading";
   }
-  if (file?.status === "submitted" || server === "submitted") return fileStatusLabel("submitted");
-  return fileStatusLabel(server);
+  if (file?.status === "submitted" || server === "submitted") return "homework.submitted";
+  if (server === "queued") return "homework.waitingUpload";
+  if (server === "uploading") return "homework.uploading";
+  if (server === "failed") return "homework.uploadFailed";
+  return "homework.notSubmitted";
 }
 
 function fileSummary(file: FileQueueRecord): string {
@@ -84,6 +88,7 @@ const compactRemoveClass =
   "inline-flex min-h-12 shrink-0 items-center justify-center rounded-lg border-2 border-zinc-950 bg-card px-4 text-lg font-medium text-zinc-950 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-zinc-950 disabled:opacity-60";
 
 function PendingFileRow({ file, busy, onRemove }: { file: FileQueueRecord; busy: boolean; onRemove: (file: FileQueueRecord) => void }) {
+  const t = useT();
   const [confirming, setConfirming] = useState(false);
   const openerRef = useRef<HTMLButtonElement>(null);
   const returnFocusToOpener = useRef(false);
@@ -111,17 +116,17 @@ function PendingFileRow({ file, busy, onRemove }: { file: FileQueueRecord; busy:
             className={compactRemoveClass}
             type="button"
             disabled={busy}
-            aria-label={`Remove ${file.displayFilename}`}
+            aria-label={t("homework.removeNamed", { name: file.displayFilename })}
             onClick={() => setConfirming(true)}
           >
-            Remove file
+            {t("homework.removeFile")}
           </button>
         ) : null}
       </div>
       <ConfirmDialog
         open={confirming}
-        title="Remove this file from this phone?"
-        confirmLabel="Remove file"
+        title={t("homework.removeTitle")}
+        confirmLabel={t("homework.removeFile")}
         danger
         pending={busy}
         onCancel={cancel}
@@ -147,6 +152,7 @@ export function LearnerHomework({
   /// Already-read phone files. The page does not pass this. Tests do.
   initialFiles?: FileQueueRecord[];
 }) {
+  const t = useT();
   const owner = { centerId, userId, learnerId };
   const [files, setFiles] = useState<FileQueueRecord[]>(initialFiles ?? []);
   // Results stay on the task that produced them. A message above the whole
@@ -320,11 +326,8 @@ export function LearnerHomework({
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-lg leading-7">
-        Send a JPEG, PNG, WebP, or PDF. A photo is made smaller on this phone when the writing can stay readable. The
-        limit is 1 MB. The file stays here until the server confirms it.
-      </p>
-      {assignments.length === 0 ? <p className="text-lg">No file homework yet.</p> : null}
+      <p className="text-lg leading-7">{t("homework.intro")}</p>
+      {assignments.length === 0 ? <p className="text-lg">{t("homework.empty")}</p> : null}
       <ul className="flex flex-col gap-6">
         {assignments.map((assignment) => {
           const { pending, submitted } = assignmentFiles(files, assignment.id);
@@ -333,11 +336,11 @@ export function LearnerHomework({
           const activeUpload = activeUploadAssignment(files);
           const sendingThis = Boolean(progress && progress.total > 0 && activeUpload === assignment.id);
           const notice = result ? (
-            <Alert result variant={result.tone === "error" ? "error" : "success"} title={result.tone === "error" ? "Not saved" : "Saved"}>
+            <Alert result variant={result.tone === "error" ? "error" : "success"} title={result.tone === "error" ? t("common.notSaved") : t("common.saved")}>
               {result.text}
             </Alert>
           ) : pending?.lastError ? (
-            <Alert result variant="error" title="Not saved">{pending.lastError}</Alert>
+            <Alert result variant="error" title={t("common.notSaved")}>{pending.lastError}</Alert>
           ) : null;
           return (
             <li key={assignment.id} className="flex flex-col gap-4 border-t-2 border-zinc-950 pt-4">
@@ -345,23 +348,23 @@ export function LearnerHomework({
               <p className="text-lg">
                 {assignment.courseTitle} — {assignment.sectionName}
               </p>
-              <p className="text-lg">{assignment.kind === "BOTH" ? "Both" : "Digital"} · Maximum {assignment.maxPoints}</p>
-              {assignment.dueAt ? <p className="text-lg">Due {assignment.dueAt.slice(0, 10)}</p> : null}
+              <p className="text-lg">{assignment.kind === "BOTH" ? t("homework.both") : t("homework.digital")} · {t("homework.maximum", { points: assignment.maxPoints })}</p>
+              {assignment.dueAt ? <p className="text-lg">{t("homework.due", { date: assignment.dueAt.slice(0, 10) })}</p> : null}
               {hasPrevious ? (
-                <section aria-label="Previously submitted" className="flex flex-col gap-1 rounded-lg border-2 border-zinc-300 bg-zinc-50 p-3">
-                  <h3 className="text-base font-semibold">Previously submitted</h3>
-                  <p className="text-lg">Submitted</p>
+                <section aria-label={t("homework.previous")} className="flex flex-col gap-1 rounded-lg border-2 border-zinc-300 bg-zinc-50 p-3">
+                  <h3 className="text-base font-semibold">{t("homework.previous")}</h3>
+                  <p className="text-lg">{t("homework.submitted")}</p>
                   {submitted ? <p className="break-words text-base text-zinc-700">{fileSummary(submitted)}</p> : null}
                 </section>
               ) : (
-                <p className="text-lg">{localStatus(pending, assignment.serverStatus)}</p>
+                <p className="text-lg">{t(localStatusKey(pending, assignment.serverStatus))}</p>
               )}
-              <section aria-label={hasPrevious ? "Submit another file" : undefined} className="flex flex-col gap-2">
-                {hasPrevious ? <h3 className="text-base font-semibold">Submit another file</h3> : null}
-                {hasPrevious && pending ? <p className="text-lg">{localStatus(pending, assignment.serverStatus)}</p> : null}
+              <section aria-label={hasPrevious ? t("homework.submitAnother") : undefined} className="flex flex-col gap-2">
+                {hasPrevious ? <h3 className="text-base font-semibold">{t("homework.submitAnother")}</h3> : null}
+                {hasPrevious && pending ? <p className="text-lg">{t(localStatusKey(pending, assignment.serverStatus))}</p> : null}
                 {pending ? <PendingFileRow file={pending} busy={busy} onRemove={(file) => void removeFile(file)} /> : null}
                 <label className="flex min-h-12 w-full flex-col justify-center gap-2 rounded-lg border-2 border-zinc-950 px-3 py-2 text-lg font-medium focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-[3px] focus-within:outline-zinc-950">
-                  Choose a photo or file
+                  {t("homework.chooseFile")}
                   <input
                     className="block min-h-12 w-full cursor-pointer text-lg file:mr-3 file:min-h-12 file:rounded-lg file:border-0 file:bg-ink file:px-4 file:text-lg file:font-medium file:text-page focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-zinc-950"
                     type="file"
@@ -395,7 +398,7 @@ export function LearnerHomework({
         </p>
       ) : null}
       <button className={buttonClass} type="button" disabled={busy} onClick={() => void send()}>
-        Send pending submissions
+        {t("homework.send")}
       </button>
     </div>
   );

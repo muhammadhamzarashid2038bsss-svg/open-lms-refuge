@@ -3,23 +3,21 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 import { usePathname } from "next/navigation";
+import { useT } from "@/components/i18n/locale-provider";
 import { THEME_EVENT, applyTheme, readThemeChoice, writeThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { cx } from "./tones";
 
-const CHOICES: { id: ThemeChoice; label: string }[] = [
-  { id: "system", label: "System" },
-  { id: "light", label: "Light" },
-  { id: "dark", label: "Dark" },
-];
-
-function labelFor(choice: ThemeChoice): string {
-  return CHOICES.find((item) => item.id === choice)?.label ?? "System";
-}
+const CHOICE_KEYS: Record<ThemeChoice, "theme.system" | "theme.light" | "theme.dark"> = {
+  system: "theme.system",
+  light: "theme.light",
+  dark: "theme.dark",
+};
 
 /// Sun when the page is light, moon when it is dark. The name says System,
 /// Light, or Dark, which is the saved choice rather than only the paint.
 export function ThemeToggle({ placement }: { placement: "down" | "up" }) {
   const pathname = usePathname() ?? "";
+  const t = useT();
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -72,7 +70,7 @@ export function ThemeToggle({ placement }: { placement: "down" | "up" }) {
         ref={buttonRef}
         type="button"
         className="inline-flex size-11 items-center justify-center rounded-lg text-ink hover:bg-ink/5"
-        aria-label={`Theme: ${labelFor(choice)}`}
+        aria-label={t("theme.current", { choice: t(CHOICE_KEYS[choice]) })}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
@@ -84,18 +82,18 @@ export function ThemeToggle({ placement }: { placement: "down" | "up" }) {
         <div
           id={menuId}
           role="menu"
-          aria-label="Theme"
+          aria-label={t("theme.menu")}
           className={
             placement === "up"
               ? "absolute right-0 bottom-full z-50 mb-1 flex min-w-36 flex-col rounded-lg border border-line bg-card p-1 shadow-sm"
               : "absolute right-0 top-full z-50 mt-1 flex min-w-36 flex-col rounded-lg border border-line bg-card p-1 shadow-sm"
           }
         >
-          {CHOICES.map((item) => {
-            const selected = choice === item.id;
+          {(Object.keys(CHOICE_KEYS) as ThemeChoice[]).map((item) => {
+            const selected = choice === item;
             return (
               <button
-                key={item.id}
+                key={item}
                 type="button"
                 role="menuitemradio"
                 aria-checked={selected}
@@ -104,9 +102,9 @@ export function ThemeToggle({ placement }: { placement: "down" | "up" }) {
                     ? "flex min-h-11 items-center rounded-md bg-ink/10 px-3 text-left text-base font-medium text-ink"
                     : "flex min-h-11 items-center rounded-md px-3 text-left text-base font-medium text-ink hover:bg-ink/5"
                 }
-                onClick={() => choose(item.id)}
+                onClick={() => choose(item)}
               >
-                {item.label}
+                {t(CHOICE_KEYS[item])}
               </button>
             );
           })}
@@ -120,6 +118,7 @@ export function ThemeToggle({ placement }: { placement: "down" | "up" }) {
 /// opened upward and was cut off by the drawer, leaving a white sliver.
 export function DrawerThemeSwitch() {
   const pathname = usePathname() ?? "";
+  const t = useT();
   const [choice, setChoice] = useState<ThemeChoice>("system");
   const [dark, setDark] = useState(false);
 
@@ -151,7 +150,7 @@ export function DrawerThemeSwitch() {
         onClick={() => choose(dark ? "light" : "dark")}
       >
         <Icon aria-hidden="true" className="size-5 shrink-0" />
-        <span className="min-w-0 flex-1">Dark mode</span>
+        <span className="min-w-0 flex-1">{t("theme.darkMode")}</span>
         <span
           aria-hidden="true"
           className={cx(
@@ -173,7 +172,7 @@ export function DrawerThemeSwitch() {
           className="self-start px-4 py-1 text-sm font-medium text-muted underline underline-offset-2 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ink"
           onClick={() => choose("system")}
         >
-          Match device setting
+          {t("theme.matchDevice")}
         </button>
       ) : null}
     </div>

@@ -4,7 +4,9 @@ import { LearnerHome } from "@/components/learner-home";
 import { PhoneTools } from "@/components/phone-tools";
 import { WeekBoard } from "@/components/week-board";
 import { WorkToDoCard } from "@/components/work-to-do";
+import { LoadingLine } from "@/components/i18n/loading-line";
 import { Shell } from "@/components/ui";
+import { getTranslator } from "@/lib/i18n/server";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
 import { Alert } from "@/src/components/ui/alert";
 import { homeToneAt, ROLE_TONE } from "@/src/components/ui/tones";
@@ -20,9 +22,9 @@ export const instant = false;
 
 type StudentSearch = { week?: string | string[] };
 
-export default function StudentPage({ searchParams }: { searchParams: Promise<StudentSearch> }) {
+export default async function StudentPage({ searchParams }: { searchParams: Promise<StudentSearch> }) {
   return (
-    <Suspense fallback={<p className="p-4 text-lg">Loading your page…</p>}>
+    <Suspense fallback={<LoadingLine label="common.loadingPage" />}>
       <StudentHome searchParams={searchParams} />
     </Suspense>
   );
@@ -50,9 +52,10 @@ async function StudentHome({ searchParams }: { searchParams: Promise<StudentSear
     dueAt: item.dueAt,
     submitted: item.serverStatus === "submitted",
   }));
+  const { t } = await getTranslator();
   const timeZone = week && week.ok ? week.timeZone : null;
   return (
-    <Shell title="Home" srOnlyTitle>
+    <Shell title={t("nav.student.home")} srOnlyTitle>
       {record && actor?.learnerId ? (
         <>
           {/* From 1024px the greeting is two thirds and work is the right-hand
@@ -63,9 +66,9 @@ async function StudentHome({ searchParams }: { searchParams: Promise<StudentSear
               <WelcomeBanner
                 role="STUDENT"
                 name={record.displayName}
-                lede="Your classes and files for this centre."
+                lede={t("home.student.lede")}
                 chip={record.learnerCode}
-                chipLabel="Learner code"
+                chipLabel={t("common.learnerCode")}
               />
             </div>
             <div className="min-w-0 lg:col-span-1">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useT } from "@/components/i18n/locale-provider";
 import {
   dismissRiskFlagAction,
   markCheckInDoneAction,
@@ -56,7 +57,6 @@ const BAR_FILL: Record<SuggestionBucket, string> = {
 export function RiskCheckIns({
   watch,
   high,
-  belowWatch,
   suggestions,
   earlier,
   belowWatch: _belowWatch,
@@ -70,11 +70,12 @@ export function RiskCheckIns({
   earlier: SuggestionCard[];
 }) {
   void _belowWatch;
+  const t = useT();
   const lastRun = latestScoringLabel(suggestions.map((card) => card.scoringDate));
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <header className="flex min-w-0 flex-col gap-3">
-        <h1 className="text-2xl font-semibold text-balance text-ink lg:text-3xl">Check-in suggestions</h1>
+        <h1 className="text-2xl font-semibold text-balance text-ink lg:text-3xl">{t("page.checkIns.title")}</h1>
         <div className="rounded-lg border border-line bg-card px-3 py-2 text-base leading-snug text-ink">
           <p>This is an early-support tool. A person decides what to do.</p>
           <p>Nothing happens automatically.</p>

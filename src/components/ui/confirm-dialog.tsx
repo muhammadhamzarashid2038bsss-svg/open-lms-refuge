@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./button";
+import { useT } from "@/components/i18n/locale-provider";
 
 function focusableIn(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])")].filter(
@@ -15,7 +16,7 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel,
-  cancelLabel = "Cancel",
+  cancelLabel,
   danger = false,
   pending = false,
   onConfirm,
@@ -36,6 +37,7 @@ export function ConfirmDialog({
   form?: string;
 }) {
   const titleId = useId();
+  const t = useT();
   const panelRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const onCancelRef = useRef(onCancel);
@@ -87,7 +89,7 @@ export function ConfirmDialog({
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center">
-      <button type="button" className="absolute inset-0 bg-ink/40" aria-label="Close" onClick={onCancel} />
+      <button type="button" className="absolute inset-0 bg-ink/40" aria-label={t("common.close")} onClick={onCancel} />
       {/* A sheet on a phone stays in thumb reach. From 1024px it sits in the middle. */}
       <div
         ref={panelRef}
@@ -108,7 +110,7 @@ export function ConfirmDialog({
             disabled={pending}
             onClick={onCancel}
           >
-            {cancelLabel}
+            {cancelLabel ?? t("common.cancel")}
           </Button>
           <Button
             variant={danger ? "danger" : "primary"}

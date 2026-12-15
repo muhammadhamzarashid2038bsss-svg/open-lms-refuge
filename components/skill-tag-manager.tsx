@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { createSkillTagAction, setSkillTagActiveAction, type SkillTagFormState } from "@/app/actions/skill-tags";
-import { SKILL_TAG_GUIDANCE } from "@/lib/lms/skill-tags";
+import { useT } from "@/components/i18n/locale-provider";
 import { Alert } from "@/src/components/ui/alert";
 import { cardSurface, contentCardClass, FormCard } from "@/src/components/ui/card";
 import { cx } from "@/src/components/ui/tones";
@@ -12,34 +12,36 @@ const initial: SkillTagFormState = {};
 
 function TagSwitch({ tagId, active }: { tagId: string; active: boolean }) {
   const [state, action, pending] = useActionState(setSkillTagActiveAction, initial);
+  const t = useT();
   return (
     <form action={action} className="flex flex-col gap-2">
       <input type="hidden" name="tagId" value={tagId} />
       <input type="hidden" name="active" value={active ? "false" : "true"} />
       <button className={secondaryButtonClass} type="submit" disabled={pending}>
-        {pending ? "Saving…" : active ? "Turn off for new notes" : "Turn on for new notes"}
+        {pending ? t("common.saving") : active ? t("skill.turnOff") : t("skill.turnOn")}
       </button>
-      {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
-      {state.message ? <Alert result variant="success" title="Saved">{state.message}</Alert> : null}
+      {state.error ? <Alert result variant="error" title={t("common.notSaved")}>{state.error}</Alert> : null}
+      {state.message ? <Alert result variant="success" title={t("common.saved")}>{state.message}</Alert> : null}
     </form>
   );
 }
 
 export function SkillTagManager({ tags }: { tags: { id: string; name: string; active: boolean }[] }) {
   const [state, action, pending] = useActionState(createSkillTagAction, initial);
+  const t = useT();
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-lg">{SKILL_TAG_GUIDANCE}</p>
+      <p className="text-lg">{t("skill.guidance")}</p>
       <FormCard action={action}>
         <label className={labelClass}>
-          New skill tag
+          {t("skill.new")}
           <input className={inputClass} name="name" maxLength={40} required />
         </label>
         <button className={buttonClass} type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Add skill tag"}
+          {pending ? t("common.saving") : t("skill.add")}
         </button>
-        {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
-        {state.message ? <Alert result variant="success" title="Saved">{state.message}</Alert> : null}
+        {state.error ? <Alert result variant="error" title={t("common.notSaved")}>{state.error}</Alert> : null}
+        {state.message ? <Alert result variant="success" title={t("common.saved")}>{state.message}</Alert> : null}
       </FormCard>
       <ul className="flex flex-col gap-4">
         {tags.map((tag) => (

@@ -3,13 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { Alert } from "@/src/components/ui/alert";
+import { useT } from "@/components/i18n/locale-provider";
 import {
   ABSENCE_REASONS,
   ATTENDANCE_STATUSES,
   pendingMarks,
-  reasonLabel,
   sheetCounts,
-  statusLabel,
   type AbsenceReasonName,
   type AttendanceStatusName,
   type LearnerDraft,
@@ -88,21 +87,23 @@ export function AttendanceSheetView({
   onSave: () => void;
 }) {
   void _waitingCount;
+  const t = useT();
   const counts = sheetCounts(learners);
-  const changeLabel = counts.pending === 1 ? "1 change to save" : `${counts.pending} changes to save`;
+  const changeLabel = counts.pending === 1 ? t("attendance.changesOne") : t("attendance.changesMany", { count: counts.pending });
   const canSave = !saving && counts.pending > 0;
   const total = learners.length;
   const late = countStatus(learners, "LATE");
   const excused = countStatus(learners, "EXCUSED");
+  const learnerCount = total === 1 ? t("attendance.learnersOne", { count: total }) : t("attendance.learnersMany", { count: total });
   const summaryItems: { key: string; label: string; dot: string }[] = [
-    { key: "present", label: `${countStatus(learners, "PRESENT")} present`, dot: dotClass.PRESENT },
-    { key: "absent", label: `${countStatus(learners, "ABSENT")} absent`, dot: dotClass.ABSENT },
+    { key: "present", label: t("attendance.count.present", { count: countStatus(learners, "PRESENT") }), dot: dotClass.PRESENT },
+    { key: "absent", label: t("attendance.count.absent", { count: countStatus(learners, "ABSENT") }), dot: dotClass.ABSENT },
   ];
-  if (late > 0) summaryItems.push({ key: "late", label: `${late} late`, dot: dotClass.LATE });
-  if (excused > 0) summaryItems.push({ key: "excused", label: `${excused} excused`, dot: dotClass.EXCUSED });
+  if (late > 0) summaryItems.push({ key: "late", label: t("attendance.count.late", { count: late }), dot: dotClass.LATE });
+  if (excused > 0) summaryItems.push({ key: "excused", label: t("attendance.count.excused", { count: excused }), dot: dotClass.EXCUSED });
   summaryItems.push({
     key: "unmarked",
-    label: `${countStatus(learners, null)} not marked`,
+    label: t("attendance.count.unmarked", { count: countStatus(learners, null) }),
     dot: "border border-muted bg-transparent",
   });
 
@@ -152,7 +153,7 @@ export function AttendanceSheetView({
               and never starts a line with a separator. */}
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-ink" data-attendance-summary="">
             <span className="font-semibold whitespace-nowrap">
-              {total} {total === 1 ? "learner" : "learners"}
+              {learnerCount}
             </span>
             {summaryItems.map((item) => (
               <span key={item.key} className="inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -173,7 +174,7 @@ export function AttendanceSheetView({
                 }
               }}
             >
-              Mark everyone present
+              {t("attendance.markAllPresent")}
             </button>
           ) : null}
         </div>
@@ -185,7 +186,7 @@ export function AttendanceSheetView({
             ref={listRef}
             data-learner-list=""
             tabIndex={0}
-            aria-label="Learner attendance list"
+            aria-label={t("attendance.listLabel")}
             className="flex max-h-none flex-col overflow-visible focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ink sm:h-[clamp(420px,62vh,720px)] sm:overflow-y-auto sm:[scrollbar-gutter:stable] sm:[scrollbar-width:thin] sm:[&::-webkit-scrollbar]:w-2 sm:[&::-webkit-scrollbar-thumb]:rounded-full sm:[&::-webkit-scrollbar-thumb]:bg-line"
           >
             {learners.map((learner) => {
@@ -209,14 +210,14 @@ export function AttendanceSheetView({
                         </h2>
                         <p className="text-[12px] text-muted tabular-nums">{learner.learnerCode}</p>
                       </div>
-                      {unsaved ? <p className="text-sm text-muted">Not saved yet</p> : null}
+                      {unsaved ? <p className="text-sm text-muted">{t("attendance.notSavedYet")}</p> : null}
                     </div>
                     {/* Two columns at 360px and below, where four words plus a
                         check do not keep 6px of space on each side. */}
                     <div
                       className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-1 min-[361px]:grid-cols-[repeat(4,minmax(0,1fr))] min-[361px]:gap-1 sm:flex sm:shrink-0 sm:justify-end sm:gap-2"
                       role="group"
-                      aria-label={`Status for ${learner.displayName}`}
+                      aria-label={t("attendance.statusFor", { name: learner.displayName })}
                     >
                       {ATTENDANCE_STATUSES.map((status) => {
                         const selected = learner.status === status;
@@ -225,21 +226,22 @@ export function AttendanceSheetView({
                             key={status}
                             className={statusClass(status, selected)}
                             type="button"
+                            data-attendance-status=""
                             aria-pressed={selected}
                             onClick={() => onStatus(learner.learnerId, status)}
                           >
                             {selected ? (
                               <Check aria-hidden="true" className="size-[9px] shrink-0 sm:size-[11px]" strokeWidth={2.5} />
                             ) : null}
-                            <span>{statusLabel(status)}</span>
+                            <span>{t(`attendance.status.${status}`)}</span>
                           </button>
                         );
                       })}
                     </div>
                   </div>
                   {learner.status === "ABSENT" ? (
-                    <div className="mt-2" role="group" aria-label={`Optional reason for ${learner.displayName}`}>
-                      <p className="text-sm leading-5 text-muted">Reason, optional. Tap again to clear it.</p>
+                    <div className="mt-2" role="group" aria-label={t("attendance.reasonFor", { name: learner.displayName })}>
+                      <p className="text-sm leading-5 text-muted">{t("attendance.reasonHint")}</p>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {ABSENCE_REASONS.map((reason) => {
                           const selected = learner.reasonCode === reason;
@@ -254,7 +256,7 @@ export function AttendanceSheetView({
                               onClick={() => onReason(learner.learnerId, reason)}
                             >
                               {selected ? <Check aria-hidden="true" className="size-4 shrink-0" strokeWidth={2.5} /> : null}
-                              {reasonLabel(reason)}
+                              {t(`attendance.reason.${reason}`)}
                             </button>
                           );
                         })}
@@ -294,11 +296,11 @@ export function AttendanceSheetView({
               onClick={onSave}
               disabled={saving || counts.pending === 0}
             >
-              {saving ? "Saving…" : "Save attendance"}
+              {saving ? t("common.saving") : t("attendance.save")}
             </button>
           </div>
           {message ? (
-            <Alert result variant="error" title="Not saved">
+            <Alert result variant="error" title={t("common.notSaved")}>
               {message}
             </Alert>
           ) : null}

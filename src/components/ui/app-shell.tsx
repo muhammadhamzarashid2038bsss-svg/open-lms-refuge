@@ -3,9 +3,12 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { LogOut, Menu, X } from "lucide-react";
+import { LanguageSelector } from "@/components/i18n/language-selector";
+import { useT } from "@/components/i18n/locale-provider";
+import { navMessageKey, roleMessageKey } from "@/lib/i18n/nav";
 import { DrawerThemeSwitch, ThemeToggle } from "./theme-toggle";
 import type { RoleName } from "@/lib/auth/permissions";
-import { currentDestinationId, roleLabel } from "@/lib/navigation";
+import { currentDestinationId } from "@/lib/navigation";
 import { productName } from "@/lib/product";
 import { Badge } from "./badge";
 import { Button } from "./button";
@@ -34,6 +37,7 @@ function ShellNav({
   hash: string;
   onNavigate: () => void;
 }) {
+  const t = useT();
   const items = shellNavigation(role);
   const tone = toneClasses[ROLE_TONE[role]];
   // "This phone" and "Home" share /teacher. Only the hash decides between
@@ -42,12 +46,14 @@ function ShellNav({
   const current = navOwnsPath(items, pathname) ? currentDestinationId(role, pathname, hash) : null;
   return (
     <nav
-      aria-label="Main"
+      aria-label={t("common.mainMenu")}
       className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:[scrollbar-color:var(--line)_transparent] lg:[scrollbar-width:thin]"
     >
       <ul className="flex flex-col gap-1 lg:gap-0.5">
         {items.map((item) => {
           const active = item.id === current;
+          const labelKey = navMessageKey(role, item.id);
+          const label = labelKey ? t(labelKey) : item.label;
           const Icon = item.icon;
           return (
             <li key={item.id}>
@@ -61,7 +67,7 @@ function ShellNav({
                 )}
               >
                 <Icon aria-hidden="true" className={cx("size-5 shrink-0", active ? tone.accentText : "text-muted")} />
-                <span className="min-w-0 break-words">{item.label}</span>
+                <span className="min-w-0 break-words">{label}</span>
               </HashLink>
             </li>
           );
@@ -94,6 +100,7 @@ export function AppShell({
   timeZone?: string | null;
 }) {
   const pathname = usePathname() ?? "/";
+  const t = useT();
   const [hash, setHash] = useState("");
   const [open, setOpen] = useState(false);
   const drawerId = useId();
@@ -174,7 +181,7 @@ export function AppShell({
   const quietSignOut = signOut ?? (
     <Button variant="ghost" className="shrink-0 px-3" onClick={onSignOut}>
       <LogOut aria-hidden="true" className="size-4" />
-      Sign out
+      {t("common.signOut")}
     </Button>
   );
 
@@ -202,7 +209,7 @@ export function AppShell({
                 onClick={() => setOpen((value) => !value)}
               >
                 {open ? <X aria-hidden="true" className="size-5" /> : <Menu aria-hidden="true" className="size-5" />}
-                <span className="sr-only">{open ? "Close menu" : "Open menu"}</span>
+                <span className="sr-only">{open ? t("common.closeMenu") : t("common.openMenu")}</span>
               </button>
               <p className="min-w-0 flex-1 truncate text-base font-semibold text-ink lg:hidden">{productName}</p>
               <div className="min-w-0 lg:hidden">
@@ -218,7 +225,8 @@ export function AppShell({
               </button>
               <div className="ml-auto hidden min-w-0 items-center justify-end gap-2 lg:flex">
                 <p className="min-w-0 truncate text-base font-semibold text-ink">{userName}</p>
-                <Badge tone={tone}>{roleLabel(role)}</Badge>
+                <Badge tone={tone}>{t(roleMessageKey(role))}</Badge>
+                <LanguageSelector />
                 <ThemeToggle placement="down" />
                 {quietSignOut}
               </div>
@@ -231,12 +239,12 @@ export function AppShell({
       </div>
       {open ? (
         <div className="lg:hidden print:hidden">
-          <button type="button" className="fixed inset-0 z-40 bg-ink/40" aria-label="Close menu" onClick={close} />
+          <button type="button" className="fixed inset-0 z-40 bg-ink/40" aria-label={t("common.closeMenu")} onClick={close} />
           <div
             id={drawerId}
             role="dialog"
             aria-modal="true"
-            aria-label="Menu"
+            aria-label={t("common.menu")}
             className="fixed inset-y-0 left-0 z-50 flex w-full flex-col gap-4 overflow-x-hidden overflow-y-auto border-r border-line bg-page px-3 py-4 sm:max-w-xs"
           >
             <div className="flex items-center justify-between gap-2">
@@ -247,12 +255,12 @@ export function AppShell({
                 onClick={close}
               >
                 <X aria-hidden="true" className="size-5" />
-                <span className="sr-only">Close menu</span>
+                <span className="sr-only">{t("common.closeMenu")}</span>
               </button>
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-2 px-4">
               <p className="min-w-0 break-words text-base font-semibold text-ink">{userName}</p>
-              <Badge tone={tone}>{roleLabel(role)}</Badge>
+              <Badge tone={tone}>{t(roleMessageKey(role))}</Badge>
             </div>
             <ShellNav role={role} pathname={pathname} hash={hash} onNavigate={close} />
             <div className="mt-auto flex flex-col items-stretch gap-3">
@@ -260,6 +268,7 @@ export function AppShell({
                 <CenterClock timeZone={timeZone} role={role} variant="drawer" />
               </div>
               <div className="flex flex-col border-t border-line pt-2">
+                <LanguageSelector placement="drawer" />
                 <DrawerThemeSwitch />
                 {/* Same left edge and height as Dark mode. The ghost Sign out
                     button is forced full width here only; the top bar is unchanged. */}

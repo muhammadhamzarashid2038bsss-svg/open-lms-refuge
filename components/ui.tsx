@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import { BackLink } from "@/components/i18n/back-link";
 
 export function Shell({
   title,
@@ -44,20 +44,12 @@ export function Shell({
   const stack = compact || srOnlyTitle ? "gap-3" : "gap-4";
   const titleSize = srOnlyTitle ? "sr-only" : "min-w-0 break-words text-2xl font-semibold text-balance lg:text-3xl";
   const ledeSize = "text-base leading-normal text-pretty";
-  const backRest = backLabel?.replace(/^Back\s+/i, "") ?? "";
   const paper = printPlain ? "print:hidden" : "";
   return (
     <div className={`flex w-full min-w-0 flex-col text-ink ${stack}`}>
       {backHref && backLabel ? (
         <p className={`text-sm ${paper}`}>
-          <Link
-            href={backHref}
-            className="inline-flex items-center gap-1 font-medium text-ink underline-offset-2 hover:underline"
-          >
-            <span aria-hidden="true">←</span>
-            Back
-            {backRest ? <span className="sr-only"> {backRest}</span> : null}
-          </Link>
+          <BackLink href={backHref} label={backLabel} />
         </p>
       ) : null}
       {suppressTitle ? null : <h1 className={`${titleSize} ${paper}`}>{title}</h1>}

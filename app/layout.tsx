@@ -1,5 +1,7 @@
+import { LocaleProvider } from "@/components/i18n/locale-provider";
 import { ReloadAfterCache } from "@/components/reload-after-cache";
 import { ServiceWorkerRegistration } from "@/components/service-worker-registration";
+import { getTranslator } from "@/lib/i18n/server";
 import { themeBootScript } from "@/lib/theme";
 import { productName, productTagline } from "@/lib/product";
 import { ThemeSync } from "@/src/components/ui/theme-sync";
@@ -27,10 +29,11 @@ export const viewport: Viewport = {
   themeColor: "#09090b",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const { locale, t } = await getTranslator();
   return (
     <html
-      lang="en"
+      lang={locale}
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
@@ -38,13 +41,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>
       <body className="relative flex min-h-full flex-col bg-page text-ink">
-        <ThemeSync />
-        <a className="skip-link" href="#main-content">
-          Skip to main content
-        </a>
-        <ServiceWorkerRegistration />
-        <ReloadAfterCache />
-        {children}
+        <LocaleProvider locale={locale}>
+          <ThemeSync />
+          <a className="skip-link" href="#main-content">
+            {t("common.skipToContent")}
+          </a>
+          <ServiceWorkerRegistration />
+          <ReloadAfterCache />
+          {children}
+        </LocaleProvider>
       </body>
     </html>
   );

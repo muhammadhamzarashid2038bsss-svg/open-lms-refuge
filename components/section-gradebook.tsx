@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Alert } from "@/src/components/ui/alert";
 import { EmptyState } from "@/src/components/ui/empty-state";
+import { useT } from "@/components/i18n/locale-provider";
+import type { MessageKey } from "@/lib/i18n/messages-en";
 import Link from "next/link";
 import type { GradebookView } from "@/lib/data/assignments";
 import { listLocalRecords, type LocalRecordMutation } from "@/lib/device/local-records";
@@ -33,8 +35,6 @@ type PhoneSnapshot = { deviceId: string | null; mutations: LocalRecordMutation[]
 
 const NOT_SAVED = "This edit was not saved on this phone.";
 const NO_FACTORY = "This phone cannot safely keep an offline edit. This edit was not saved.";
-const EDITING_LOADING = "Checking marks saved on this phone. Editing stays off until that check finishes.";
-const EDITING_UNSAFE = "Grade editing is unavailable because the marks saved on this phone could not be safely read.";
 const inputClass =
   "min-h-12 w-full max-w-xs rounded-lg border-2 border-zinc-950 bg-card px-2 text-lg focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-zinc-950";
 
@@ -51,10 +51,33 @@ function cellKey(assignmentId: string, learnerId: string): string {
   return `${assignmentId}-${learnerId}`;
 }
 
-function statusWords(status: "phone" | "unsaved" | "acknowledged" | "server"): string | null {
-  if (status === "phone") return "On this phone";
-  if (status === "unsaved") return "Not saved yet";
-  if (status === "acknowledged") return "On the server";
+const KIND_KEY = {
+  PAPER: "assignment.kind.PAPER",
+  DIGITAL: "assignment.kind.DIGITAL",
+  BOTH: "assignment.kind.BOTH",
+  IN_CLASS_EXAM: "assignment.kind.IN_CLASS_EXAM",
+} as const;
+
+const KIND_NOTE_KEY = {
+  PAPER: "assignment.note.PAPER",
+  DIGITAL: "assignment.note.DIGITAL",
+  BOTH: "assignment.note.BOTH",
+  IN_CLASS_EXAM: "assignment.note.IN_CLASS_EXAM",
+} as const;
+
+function kindKey(kind: string): MessageKey | null {
+  if (kind === "PAPER" || kind === "DIGITAL" || kind === "BOTH" || kind === "IN_CLASS_EXAM") return KIND_KEY[kind];
+  return null;
+}
+
+function kindNoteKey(kind: string): MessageKey | null {
+  if (kind === "PAPER" || kind === "DIGITAL" || kind === "BOTH" || kind === "IN_CLASS_EXAM") return KIND_NOTE_KEY[kind];
+  return null;
+}
+function statusKey(status: "phone" | "unsaved" | "acknowledged" | "server"): MessageKey | null {
+  if (status === "phone") return "grade.onPhone";
+  if (status === "unsaved") return "attendance.notSavedYet";
+  if (status === "acknowledged") return "grade.onServer";
   return null;
 }
 
@@ -80,6 +103,7 @@ export function SectionGradebook({
   const owner = useMemo(() => ({ centerId, userId }), [centerId, userId]);
   const [entered, setEntered] = useState<Record<string, string>>({});
   // Accepted during this visit only. A reload leaves this empty so the server copy leads.
+  const t = useT();
   const [confirmed, setConfirmed] = useState<Record<string, PendingGrade>>(initialConfirmed ?? {});
   const [phone, setPhone] = useState<PhoneSnapshot | null>(initialPhone ?? null);
   const [phoneRead, setPhoneRead] = useState<GradePhoneRead>(localRead ?? (initialPhone ? "ready" : "loading"));
@@ -236,24 +260,21 @@ export function SectionGradebook({
   return (
     <div className="flex flex-col gap-6">
       <p className="text-lg">
-        <Link className="underline" href="/teacher/records">
-          Academic notes and progress notes
-        </Link>
+          <Link className="underline" href="/teacher/records">
+            {t("grade.notesLink")}
+          </Link>
       </p>
-      {phoneRead === "loading" ? <Alert variant="warning" title="Checking">{EDITING_LOADING}</Alert> : null}
-      {phoneRead === "unavailable" || phoneRead === "failed" ? <Alert variant="warning" title="Check this">{EDITING_UNSAFE}</Alert> : null}
+      {phoneRead === "loading" ? <Alert variant="warning" title={t("common.checkingTitle")}>{t("grade.editingLoading")}</Alert> : null}
+      {phoneRead === "unavailable" || phoneRead === "failed" ? <Alert variant="warning" title={t("grade.checkThis")}>{t("grade.editingUnsafe")}</Alert> : null}
       {book.assignments.length === 0 ? (
-        <p className="text-lg">This section has no assignment yet. Add one below.</p>
+        <p className="text-lg">{t("grade.noAssignment")}</p>
       ) : null}
       {book.learners.length === 0 ? (
-        <EmptyState title="No learners">No learner is enrolled in this section.</EmptyState>
+        <EmptyState title={t("grade.noLearnersTitle")}>{t("grade.noLearnersBody")}</EmptyState>
       ) : null}
       {book.assignments.length > 0 && book.learners.length > 0 ? (
         <>
-          <p className="text-base leading-6 text-zinc-700">
-            An empty box means no mark yet. Save keeps the marks on this phone. Send saved edits uses the same send as
-            other grades, up to ten at a time.
-          </p>
+          <p className="text-base leading-6 text-zinc-700">{t("grade.intro")}</p>
           <div className="flex flex-col gap-4" data-gradebook-layout="learners">
             {book.learners.map((learner) => (
               <section key={learner.id} aria-labelledby={`learner-${learner.id}`} className="rounded-lg border-2 border-zinc-950 bg-card p-3">
@@ -270,9 +291,9 @@ export function SectionGradebook({
                       return (
                         <div key={assignment.id}>
                           <p className="text-base font-semibold">{assignment.title}</p>
-                          <p className="text-base">{assignmentKindLabel(assignment.kind)}</p>
+                          <p className="text-base">{kindKey(assignment.kind) ? t(kindKey(assignment.kind)!) : assignmentKindLabel(assignment.kind)}</p>
                           <p className="text-lg">{grade.points}</p>
-                          <p className="text-base text-zinc-700">Waiting for a conflict choice.</p>
+                          <p className="text-base text-zinc-700">{t("grade.conflict")}</p>
                           <Link className="underline" href="/teacher/conflicts">
                             Review conflicts
                           </Link>
@@ -288,7 +309,8 @@ export function SectionGradebook({
                       acknowledgedPoints: acknowledged?.points ?? null,
                       fallbackPoints: grade?.points ?? null,
                     });
-                    const words = statusWords(view.status);
+                    const statusTextKey = statusKey(view.status);
+                    const words = statusTextKey ? t(statusTextKey) : null;
                     const statusId = words ? `status-${key}` : undefined;
                     return (
                       <div key={assignment.id}>
@@ -298,15 +320,20 @@ export function SectionGradebook({
                           </span>
                           <span className="font-semibold">{assignment.title}</span>
                           <span>
-                            {assignmentKindLabel(assignment.kind)}. Maximum {assignment.maxPoints}.
+                            {t("grade.maximum", {
+                              kind: kindKey(assignment.kind) ? t(kindKey(assignment.kind)!) : assignmentKindLabel(assignment.kind),
+                              points: assignment.maxPoints,
+                            })}
                           </span>
-                          <span className="text-zinc-700">{assignmentKindNote(assignment.kind)}</span>
+                          <span className="text-zinc-700">
+                            {kindNoteKey(assignment.kind) ? t(kindNoteKey(assignment.kind)!) : assignmentKindNote(assignment.kind)}
+                          </span>
                           <input
                             id={inputId}
                             className={inputClass}
                             inputMode="decimal"
                             value={view.display}
-                            placeholder="No mark"
+                            placeholder={t("grade.noMark")}
                             aria-describedby={statusId}
                             disabled={!editing}
                             onChange={(event) => {
@@ -336,7 +363,7 @@ export function SectionGradebook({
             disabled={!editing || busy}
             onClick={() => {
               if (!gradeEditingAllowed(phoneRead)) {
-                setNotice({ tone: "error", text: EDITING_UNSAFE });
+                setNotice({ tone: "error", text: t("grade.editingUnsafe") });
                 return;
               }
               const factory = browserFactory();
@@ -365,7 +392,7 @@ export function SectionGradebook({
                 });
             }}
           >
-            {busy ? "Saving…" : "Save marks on this phone"}
+            {busy ? t("common.saving") : t("grade.savePhone")}
           </button>
           <ResultLine notice={notice} noticeRef={noticeRef} />
           <button
@@ -422,7 +449,7 @@ export function SectionGradebook({
                 });
             }}
           >
-            {sendBusy ? "Sending…" : "Send saved edits"}
+            {sendBusy ? t("common.sending") : t("grade.sendEdits")}
           </button>
           <ResultLine notice={sendNotice} noticeRef={sendNoticeRef} />
         </>

@@ -1,16 +1,16 @@
 import Link from "next/link";
 import { StaffSignInForm } from "@/components/staff-sign-in";
+import { getTranslator } from "@/lib/i18n/server";
 import { GuestFrame } from "@/src/components/ui/guest-frame";
 
-export default function StaffSignInPage() {
+export default async function StaffSignInPage() {
+  const { t } = await getTranslator();
   return (
-    <GuestFrame title="Staff sign-in" lede="Teachers, directors, and admins sign in with email and a password.">
+    <GuestFrame title={t("auth.staffTitle")} lede={t("auth.staffLede")}>
       <StaffSignInForm />
-      <p className="text-lg">
-        The demo password is written in docs/DATABASE.md. It is for the fake center only.
-      </p>
+      <p className="text-lg">{t("auth.staffDemo")}</p>
       <Link className="text-lg underline" href="/sign-in/learner">
-        Learner sign-in
+        {t("home.learnerDoor")}
       </Link>
     </GuestFrame>
   );

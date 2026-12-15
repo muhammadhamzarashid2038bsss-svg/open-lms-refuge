@@ -7,7 +7,9 @@ import { PasswordResetForm } from "@/components/password-reset-form";
 import { PhoneTools } from "@/components/phone-tools";
 import { PinResetForm } from "@/components/pin-reset-form";
 import { Notice } from "@/components/notice";
+import { LoadingLine } from "@/components/i18n/loading-line";
 import { Shell } from "@/components/ui";
+import { getTranslator } from "@/lib/i18n/server";
 import { ArrowLeftRight, HeartHandshake, NotebookPen, TrendingUp, Users } from "lucide-react";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
 import { homeToneAt } from "@/src/components/ui/tones";
@@ -21,9 +23,9 @@ import { listAccounts, readCenterSummary } from "@/lib/data/records";
 
 export const instant = false;
 
-export default function DirectorPage({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
+export default async function DirectorPage({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
   return (
-    <Suspense fallback={<p className="p-4 text-lg">Loading your page…</p>}>
+    <Suspense fallback={<LoadingLine label="common.loadingPage" />}>
       <DirectorHome searchParams={searchParams} />
     </Suspense>
   );
@@ -39,49 +41,61 @@ async function DirectorHome({ searchParams }: { searchParams: Promise<{ notice?:
   const staffing = actor ? await listReassignmentChoices(actor) : null;
   const unstaffed = actor ? await listUnstaffedSections(actor) : null;
   const sections = actor ? await listTimetableSections(actor) : [];
+  const { t } = await getTranslator();
   const learnersTone = homeToneAt("CENTER_DIRECTOR", 0);
   const performanceTone = homeToneAt("CENTER_DIRECTOR", 1);
   const checkInsTone = homeToneAt("CENTER_DIRECTOR", 2);
   const notesTone = homeToneAt("CENTER_DIRECTOR", 3);
   const handoffTone = homeToneAt("CENTER_DIRECTOR", 4);
   return (
-    <Shell title={summary?.name ?? "Center home"} lede="You see this center only.">
+    <Shell title={summary?.name ?? t("home.director.centerHome")} lede={t("home.director.onlyThisCenter")}>
       <WelcomeBanner
         role="CENTER_DIRECTOR"
-        name={actor?.displayName ?? "Director"}
-        lede={summary ? summary.name : "You see this center only."}
+        name={actor?.displayName ?? t("home.director.fallbackName")}
+        lede={summary ? summary.name : t("home.director.onlyThisCenter")}
         chip={summary?.code}
       />
       {summary ? (
         <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <WidgetCard tone={learnersTone} title="Learners" icon={Users}>
-            {summary.learnerCount} learner{summary.learnerCount === 1 ? "" : "s"} at this centre.
+          <WidgetCard tone={learnersTone} title={t("role.STUDENT")} icon={Users}>
+            {summary.learnerCount === 1
+              ? t("home.director.learnersOne", { count: summary.learnerCount })
+              : t("home.director.learnersMany", { count: summary.learnerCount })}
             <WidgetLink tone={learnersTone} href="#people">
-              People
+              {t("nav.director.people")}
             </WidgetLink>
           </WidgetCard>
-          <WidgetCard tone={performanceTone} title="Center performance" icon={TrendingUp}>
-            {`${summary.learnerCount} learner${summary.learnerCount === 1 ? "" : "s"} and ${summary.sectionCount} section${summary.sectionCount === 1 ? "" : "s"} at this centre.`}
+          <WidgetCard tone={performanceTone} title={t("nav.director.performance")} icon={TrendingUp}>
+            {t("home.director.performanceBody", {
+              learners:
+                summary.learnerCount === 1
+                  ? t("attendance.learnersOne", { count: summary.learnerCount })
+                  : t("attendance.learnersMany", { count: summary.learnerCount }),
+              sections:
+                summary.sectionCount === 1
+                  ? t("home.director.sectionOne", { count: summary.sectionCount })
+                  : t("home.director.sectionMany", { count: summary.sectionCount }),
+            })}
             <WidgetLink tone={performanceTone} href="/director/performance">
-              Center performance
+              {t("nav.director.performance")}
             </WidgetLink>
           </WidgetCard>
-          <WidgetCard tone={checkInsTone} title="Check-ins" icon={HeartHandshake}>
-            A person decides what to do with a suggestion.
+          <WidgetCard tone={checkInsTone} title={t("nav.director.check-ins")} icon={HeartHandshake}>
+            {t("home.director.checkInsBody")}
             <WidgetLink tone={checkInsTone} href="/director/check-ins">
-              Check-ins
+              {t("nav.director.check-ins")}
             </WidgetLink>
           </WidgetCard>
-          <WidgetCard tone={notesTone} title="Progress notes" icon={NotebookPen}>
-            You can read notes for this center. You cannot change them.
+          <WidgetCard tone={notesTone} title={t("nav.director.notes")} icon={NotebookPen}>
+            {t("home.director.notesBody")}
             <WidgetLink tone={notesTone} href="/director/notes">
-              Progress notes
+              {t("nav.director.notes")}
             </WidgetLink>
           </WidgetCard>
-          <WidgetCard tone={handoffTone} title="Handoff reports" icon={ArrowLeftRight}>
-            A report is prepared when a teacher is switched off or a section assignment ends.
+          <WidgetCard tone={handoffTone} title={t("nav.director.handoff")} icon={ArrowLeftRight}>
+            {t("home.director.handoffBody")}
             <WidgetLink tone={handoffTone} href="/handoff">
-              Handoff reports
+              {t("nav.director.handoff")}
             </WidgetLink>
           </WidgetCard>
         </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useT } from "@/components/i18n/locale-provider";
 import { useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   createCourseAction,
@@ -28,16 +29,15 @@ export function CreateCourseForm({
   centres: { id: string; name: string }[];
 }) {
   const [state, action, pending] = useActionState(createCourseAction, initial);
+  const t = useT();
   return (
     <FormCard action={action}>
-      <h2 className="text-xl font-semibold">New course</h2>
-      <p className="text-base leading-6 text-zinc-700">
-        A course is a subject in the catalogue. It does not create a learner group. Link a subject to a group from Offerings.
-      </p>
+      <h2 className="text-xl font-semibold">{t("course.new")}</h2>
+      <p className="text-base leading-6 text-zinc-700">{t("course.newLede")}</p>
       <FormFields>
         {centres.length > 1 ? (
           <label className={labelClass}>
-            Centre
+            {t("course.centre")}
             <select className={inputClass} name="centerId" required defaultValue={centres[0]?.id}>
               {centres.map((centre) => (
                 <option key={centre.id} value={centre.id}>
@@ -50,33 +50,33 @@ export function CreateCourseForm({
           <input type="hidden" name="centerId" value={centres[0]?.id ?? ""} />
         )}
         <label className={labelClass}>
-          Course name
+          {t("course.name")}
           <input className={inputClass} name="title" required minLength={3} />
         </label>
         <label className={labelClass}>
-          Short code
+          {t("course.code")}
           <input className={inputClass} name="code" required minLength={2} maxLength={12} placeholder="ENG-101" />
         </label>
         <label className={labelClass}>
-          Academic year
+          {t("course.year")}
           <input className={inputClass} name="academicYear" type="number" required defaultValue={defaultYear} />
         </label>
         <label className={labelClass}>
-          Semester
+          {t("course.semester")}
           <select className={inputClass} name="semester" defaultValue="SEMESTER_1">
-            <option value="SEMESTER_1">Semester 1</option>
-            <option value="SEMESTER_2">Semester 2</option>
+            <option value="SEMESTER_1">{t("course.semester1")}</option>
+            <option value="SEMESTER_2">{t("course.semester2")}</option>
           </select>
         </label>
         <label className={labelClass}>
-          Short summary (optional)
+          {t("course.summary")}
           <input className={inputClass} name="summary" maxLength={500} />
         </label>
       </FormFields>
       {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
       <FormActions>
         <button className={buttonClass} type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Create course"}
+          {pending ? t("common.saving") : t("course.create")}
         </button>
       </FormActions>
     </FormCard>
@@ -89,39 +89,40 @@ export function EditCourseForm({
   course: { id: string; title: string; code: string; academicYear: number; semester: string; summary: string | null };
 }) {
   const [state, action, pending] = useActionState(updateCourseAction, initial);
+  const t = useT();
   return (
     <FormCard action={action}>
-      <h2 className="text-xl font-semibold">Edit course</h2>
+      <h2 className="text-xl font-semibold">{t("course.edit")}</h2>
       <input type="hidden" name="courseId" value={course.id} />
       <FormFields>
         <label className={labelClass}>
-          Course name
+          {t("course.name")}
           <input className={inputClass} name="title" required minLength={3} defaultValue={course.title} />
         </label>
         <label className={labelClass}>
-          Short code
+          {t("course.code")}
           <input className={inputClass} name="code" required minLength={2} maxLength={12} defaultValue={course.code} />
         </label>
         <label className={labelClass}>
-          Academic year
+          {t("course.year")}
           <input className={inputClass} name="academicYear" type="number" required defaultValue={course.academicYear} />
         </label>
         <label className={labelClass}>
-          Semester
+          {t("course.semester")}
           <select className={inputClass} name="semester" defaultValue={course.semester}>
-            <option value="SEMESTER_1">Semester 1</option>
-            <option value="SEMESTER_2">Semester 2</option>
+            <option value="SEMESTER_1">{t("course.semester1")}</option>
+            <option value="SEMESTER_2">{t("course.semester2")}</option>
           </select>
         </label>
         <label className={labelClass}>
-          Short summary (optional)
+          {t("course.summary")}
           <input className={inputClass} name="summary" maxLength={500} defaultValue={course.summary ?? ""} />
         </label>
       </FormFields>
       {state.error ? <Alert result variant="error" title="Not saved">{state.error}</Alert> : null}
       <FormActions>
         <button className={buttonClass} type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Save course"}
+          {pending ? t("common.saving") : t("course.save")}
         </button>
       </FormActions>
     </FormCard>

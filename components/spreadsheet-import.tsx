@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useT } from "@/components/i18n/locale-provider";
 import { GRADEBOOK_IMPORT_BLOCK } from "@/lib/spreadsheet/import-messages";
 import type { ImportPreview } from "@/lib/spreadsheet/import-plan";
 import { ImportResult } from "./spreadsheet-import-result";
@@ -15,6 +16,7 @@ export function SpreadsheetImport({
   role: "TEACHER" | "CENTER_DIRECTOR";
   offerings: readonly Choice[];
 }) {
+  const t = useT();
   const [kind, setKind] = useState<"roster" | "attendance" | "gradebook">("attendance");
   const [offering, setOffering] = useState(offerings[0]?.id ?? "");
   const [file, setFile] = useState<File | null>(null);
@@ -29,7 +31,7 @@ export function SpreadsheetImport({
 
   async function send(path: string, confirmed: boolean) {
     if (!file) {
-      setError("Choose a CSV file.");
+      setError(t("sheet.chooseCsv"));
       return;
     }
     setBusy(true);
@@ -43,7 +45,7 @@ export function SpreadsheetImport({
       const response = await fetch(path, { method: "POST", body });
       const payload = (await response.json()) as ImportPreview & { error?: string };
       if (!response.ok) {
-        setError(payload.error ?? "The file could not be checked. Nothing was saved.");
+        setError(payload.error ?? t("sheet.checkFailed"));
         return;
       }
       if (confirmed) {
@@ -56,7 +58,7 @@ export function SpreadsheetImport({
         setConfirm(false);
       }
     } catch {
-      setError("The file could not be checked. Nothing was saved.");
+      setError(t("sheet.checkFailed"));
     } finally {
       setBusy(false);
     }
@@ -65,13 +67,11 @@ export function SpreadsheetImport({
   return (
     <section id="import" aria-labelledby="import-heading" className="flex flex-col gap-3 border-t border-line pt-4">
       <h2 id="import-heading" className="text-xl font-semibold text-ink">
-        Import spreadsheets
+        {t("sheet.importTitle")}
       </h2>
-      <p className="max-w-prose text-base text-pretty text-ink">
-        Bring in a CSV from Excel or Google Sheets. Preview the rows first. Nothing is saved until you confirm.
-      </p>
+      <p className="max-w-prose text-base text-pretty text-ink">{t("sheet.importLede")}</p>
       <label className={labelClass}>
-        Type of data
+        {t("sheet.dataType")}
         <select
           className={inputClass}
           value={kind}
@@ -86,23 +86,21 @@ export function SpreadsheetImport({
             }
           }}
         >
-          <option value="attendance">Attendance records</option>
-          <option value="roster">Learner roster</option>
-          <option value="gradebook">Gradebook</option>
+          <option value="attendance">{t("sheet.attendance")}</option>
+          <option value="roster">{t("sheet.roster")}</option>
+          <option value="gradebook">{t("sheet.gradebook")}</option>
         </select>
       </label>
       {kind === "gradebook" ? <p className="max-w-prose text-base text-ink">{GRADEBOOK_IMPORT_BLOCK}</p> : null}
       {kind === "roster" && rosterBlocked ? (
-        <p className="max-w-prose text-base text-ink">
-          A teacher cannot change who is in a group. The centre director can import a roster.
-        </p>
+          <p className="max-w-prose text-base text-ink">{t("sheet.teacherRosterBlock")}</p>
       ) : null}
       {kind === "attendance" ? (
         offerings.length === 0 ? (
-          <p className="text-base text-ink">There is no subject you can import.</p>
+          <p className="text-base text-ink">{t("sheet.noImportSubject")}</p>
         ) : (
           <label className={labelClass}>
-            Group and subject
+            {t("sheet.groupSubject")}
             <select className={inputClass} value={offering} onChange={(event) => setOffering(event.target.value)}>
               {offerings.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -117,11 +115,11 @@ export function SpreadsheetImport({
         <>
           <p>
             <a className="text-base underline" href={`/api/spreadsheet/import/template?kind=${kind}`}>
-              Download a CSV template
+              {t("sheet.template")}
             </a>
           </p>
           <label className={labelClass}>
-            CSV file
+            {t("sheet.csvFile")}
             <input
               className={inputClass}
               type="file"
@@ -135,7 +133,7 @@ export function SpreadsheetImport({
             />
           </label>
           <button className={secondaryButtonClass} type="button" disabled={busy} onClick={() => void send("/api/spreadsheet/import/preview", false)}>
-            Preview rows
+            {t("sheet.preview")}
           </button>
         </>
       )}
@@ -151,7 +149,7 @@ export function SpreadsheetImport({
             <>
               <label className="flex min-h-11 items-center gap-3 text-base text-ink">
                 <input type="checkbox" checked={confirm} onChange={(event) => setConfirm(event.target.checked)} />
-                Save these {preview.counts.create} changes. Rows that are already saved, in conflict, or invalid stay as they are.
+                {t("sheet.confirmSave", { count: preview.counts.create })}
               </label>
               <button
                 className={buttonClass}
@@ -159,11 +157,11 @@ export function SpreadsheetImport({
                 disabled={busy || !confirm}
                 onClick={() => void send("/api/spreadsheet/import/commit", true)}
               >
-                Import confirmed rows
+                {t("sheet.importConfirmed")}
               </button>
             </>
           ) : (
-            <p className="text-base text-ink">Nothing new will be saved from this file.</p>
+            <p className="text-base text-ink">{t("sheet.nothingNew")}</p>
           )}
         </div>
       ) : null}

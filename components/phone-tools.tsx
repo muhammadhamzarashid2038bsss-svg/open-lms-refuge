@@ -5,6 +5,7 @@ import { readDeviceBackup } from "@/lib/device/browser";
 import { addVerifiedPractice, waitingForAccount } from "@/lib/device/phone-access";
 import { decideSignOut } from "@/lib/device/offline-decisions";
 import { Alert } from "@/src/components/ui/alert";
+import { useT } from "@/components/i18n/locale-provider";
 import { Card } from "@/src/components/ui/card";
 import { usePhoneSession } from "./phone-session";
 import { ATTENDANCE_SYNC_EVENT } from "@/lib/sync/trigger";
@@ -12,6 +13,7 @@ import { secondaryButtonClass } from "./ui";
 
 export function PhoneTools({ userId, centerId }: { userId: string; centerId: string }) {
   const session = usePhoneSession();
+  const t = useT();
   const [waiting, setWaiting] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const aligned = session !== null && session.userId === userId && session.centerId === centerId;
@@ -60,21 +62,12 @@ export function PhoneTools({ userId, centerId }: { userId: string; centerId: str
 
   return (
     <Card id="this-phone" data-nav-target="">
-      <h2 className="text-xl font-semibold">This phone</h2>
+      <h2 className="text-xl font-semibold">{t("phone.heading")}</h2>
+      <p className="text-lg leading-7">{t("phone.signInEnds")}</p>
       <p className="text-lg leading-7">
-        Sign-in ends after 30 minutes with no use, or after 8 hours. Use Sign out at the top of the page before you hand
-        the phone to someone else.
+        {waiting === null ? t("phone.checkBelow") : t("phone.counted", { count: waiting })}
       </p>
-      {/* The number is practice rows plus pending attendance only. Practice
-          rows never upload. The second sentence says that, so the count is
-          not read as every grade, note, or homework file on the phone. */}
-      <p className="text-lg leading-7">
-        {waiting === null ? "On this phone: check below." : `On this phone: ${waiting} items counted here.`}
-      </p>
-      <p className="text-lg leading-7">
-        This count includes practice records saved only on this phone and attendance marks waiting to send. Practice
-        records are not sent. Grades, notes, and homework are not included.
-      </p>
+      <p className="text-lg leading-7">{t("phone.countExplain")}</p>
       <button
         className={secondaryButtonClass}
         type="button"
@@ -107,9 +100,9 @@ export function PhoneTools({ userId, centerId }: { userId: string; centerId: str
           })();
         }}
       >
-        Save a practice record on this phone
+        {t("phone.practice")}
       </button>
-      {problem ? <Alert variant="error" title="This phone">{problem}</Alert> : null}
+      {problem ? <Alert variant="error" title={t("common.thisPhone")}>{problem}</Alert> : null}
     </Card>
   );
 }
