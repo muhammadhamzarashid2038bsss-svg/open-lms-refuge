@@ -258,6 +258,26 @@ export function canEditAssignedRecords(
   return teacherHasSection(actor, section.id);
 }
 
+/// Operational spreadsheets name real learners. They use the same read rule as
+/// a progress note: the teacher assigned to that subject now, or the director
+/// of that centre. An administrator does not gain a back door into rosters,
+/// attendance, or marks. A donor export is a different check and stays separate.
+/// A closed subject stays available to the director, because the records still
+/// belong to the centre. A teacher loses it when the assignment is no longer active.
+export function canExportSpreadsheet(
+  actor: Actor,
+  offering: { id: string; centerId: string; active: boolean },
+): boolean {
+  if (!canOpenSpreadsheetTools(actor) || offering.id.length === 0 || offering.centerId.length === 0) return false;
+  if (!sharesCenter(actor, offering.centerId)) return false;
+  if (actor.role === "CENTER_DIRECTOR") return true;
+  return offering.active && actor.assignedOfferingIds.includes(offering.id);
+}
+
+export function canOpenSpreadsheetTools(actor: Actor): boolean {
+  return activeActor(actor) && (actor.role === "TEACHER" || actor.role === "CENTER_DIRECTOR");
+}
+
 // Reading a progress note is separate from editing one. The assigned teacher
 // and the center director can read. A director does not gain the edit or
 // conflict-resolution job through this check. Admins and learners do not.
