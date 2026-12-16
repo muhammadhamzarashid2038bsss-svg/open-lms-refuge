@@ -11,6 +11,7 @@ const PROTECTED = [
   "/teacher",
   "/director",
   "/admin",
+  "/parent",
   "/courses",
   "/sections",
   "/export",
@@ -27,7 +28,11 @@ export function proxy(request: NextRequest) {
   // that post makes the browser report an unexpected response and can leave
   // the previous account on screen.
   if (request.headers.has("next-action")) {
-    return NextResponse.next();
+    const response = NextResponse.next();
+    const actionPath = request.nextUrl.pathname;
+    const parentPage = actionPath === "/parent" || actionPath.startsWith("/parent/");
+    if (parentPage) response.headers.set("Cache-Control", "no-store");
+    return response;
   }
 
   const path = request.nextUrl.pathname;

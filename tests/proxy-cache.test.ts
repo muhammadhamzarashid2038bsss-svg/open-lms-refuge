@@ -47,6 +47,22 @@ describe("private page cache protection", () => {
     }
   });
 
+  it("tells caches not to store a parent page or a parent server action", () => {
+    for (const path of ["/parent", "/parent/children/link-1"]) {
+      const page = callProxy(path, { signedIn: true });
+      expect(page.headers.get("cache-control"), path).toBe("no-store");
+      expect(page.headers.get("location"), path).toBeNull();
+      const action = callProxy(path, { signedIn: true, action: true });
+      expect(action.headers.get("cache-control"), path).toBe("no-store");
+      expect(action.headers.get("location"), path).toBeNull();
+    }
+  });
+
+  it("sends a signed-out visitor away from the parent pages", () => {
+    const response = callProxy("/parent/children/link-1");
+    expect(new URL(response.headers.get("location") ?? "", "http://127.0.0.1:3000").pathname).toBe("/");
+  });
+
   it("leaves a server action on its existing path", () => {
     const response = callProxy("/export", { signedIn: true, action: true });
     expect(response.headers.get("cache-control")).toBeNull();

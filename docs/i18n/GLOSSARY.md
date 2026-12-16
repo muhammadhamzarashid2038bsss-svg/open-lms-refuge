@@ -9,6 +9,7 @@ These are draft choices. A native Myanmar-speaking educator still needs to confi
 | Learner | သင်ယူသူ | A person enrolled at the centre, any age | Confirm against ကျောင်းသား/ကျောင်းသူ if the centre prefers that |
 | Teacher | ဆရာ/ဆရာမ | The person who teaches a subject | |
 | Centre director | စင်တာတာဝန်ခံ | The person responsible for one learning centre | |
+| Parent | မိဘ/အုပ်ထိန်းသူ | An adult account linked to one or more learners | Needs review. Confirm မိဘ/အုပ်ထိန်းသူ for guardians who are not parents |
 | Administrator | စီမံခန့်ခွဲသူ | Account and catalogue administration | |
 | Home | ပင်မ | The role home screen | |
 | Attendance | တက်ရောက်မှု | Who came to class | |
@@ -35,6 +36,8 @@ These are draft choices. A native Myanmar-speaking educator still needs to confi
 | Grant export | ထောက်ပံ့ကြေးထုတ်ယူ | An aggregate report for a funder | Needs review |
 | Centre performance | စင်တာအခြေအနေ | A summary of the centre, not a ranking of children | Needs review |
 | This phone | ဤဖုန်း | The shared device, not the person's account | |
+| My children | ကျွန်ုပ်၏ကလေးများ | The learners linked to the signed-in parent | Needs review |
+| Learning group | သင်ယူအုပ်စု | The class group a linked child attends | Needs review. Glossary already uses သင်ယူသူအုပ်စု for learner group |
 | Sign in | ဝင်မည် | Enter the app | |
 | Sign out | ထွက်မည် | Leave so the next person does not see records | |
 

@@ -20,6 +20,8 @@ import { listTimetableSections } from "@/lib/data/timetable";
 import { listReassignmentChoices, listUnstaffedSections } from "@/lib/data/handoff";
 import { managedSections } from "@/lib/lms/section-management";
 import { listAccounts, readCenterSummary } from "@/lib/data/records";
+import { listGuardianDesk } from "@/lib/data/guardians";
+import { GuardianManager } from "@/components/guardian-manager";
 
 export const instant = false;
 
@@ -38,6 +40,7 @@ async function DirectorHome({ searchParams }: { searchParams: Promise<{ notice?:
   if (!guard.ok) redirect(guard.redirectTo);
   const summary = actor ? await readCenterSummary(actor) : null;
   const accounts = actor ? await listAccounts(actor) : null;
+  const guardians = actor ? await listGuardianDesk(actor) : null;
   const staffing = actor ? await listReassignmentChoices(actor) : null;
   const unstaffed = actor ? await listUnstaffedSections(actor) : null;
   const sections = actor ? await listTimetableSections(actor) : [];
@@ -138,6 +141,7 @@ async function DirectorHome({ searchParams }: { searchParams: Promise<{ notice?:
                 emptyTeacherText="No other active teacher is at this centre yet. Leave the choice blank and you will receive the reports."
               />
             ) : null}
+            {guardians ? <GuardianManager desk={guardians} /> : null}
           </>
         }
         phone={actor ? <PhoneTools userId={actor.id} centerId={actor.centerId} /> : null}

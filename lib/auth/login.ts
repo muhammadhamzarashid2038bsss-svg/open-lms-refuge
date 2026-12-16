@@ -25,6 +25,14 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+export function staffDoorAllows(role: StaffCredential["role"]): boolean {
+  return role === "TEACHER" || role === "CENTER_DIRECTOR" || role === "ADMIN";
+}
+
+export function parentDoorAllows(role: StaffCredential["role"]): boolean {
+  return role === "PARENT";
+}
+
 export function normalizeCode(value: string): string {
   return value.trim().toUpperCase();
 }

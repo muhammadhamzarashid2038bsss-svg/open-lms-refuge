@@ -1163,7 +1163,7 @@ export async function readHandoffReport(
   reportId: string,
   mode: "view" | "print",
 ): Promise<HandoffView | null> {
-  if (!actor.active || !isUuid(reportId)) return null;
+  if (!actor.active || actor.role === "PARENT" || !isUuid(reportId)) return null;
   const row = await prisma.handoffReport.findUnique({
     where: { id: reportId },
     select: {

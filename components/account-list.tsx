@@ -42,7 +42,7 @@ export function AccountList({
             <li key={account.id} className="min-w-0 rounded-xl border border-ink/15 p-3">
               <p className="break-words text-lg font-medium">{account.displayName}</p>
               <p className="break-all text-base">
-                {account.role}
+                {account.role === "PARENT" ? "Parent" : account.role}
                 {account.email ? ` · ${account.email}` : ""}
                 {account.learnerCode ? ` · ${account.learnerCode}` : ""}
                 {account.active ? " · on" : " · off"}

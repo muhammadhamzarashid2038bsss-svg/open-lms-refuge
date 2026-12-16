@@ -116,19 +116,24 @@ export async function readLearnerRecord(
   learnerId: string,
   db: Db = prisma,
 ): Promise<LearnerView | null> {
-  if (!actor.active || actor.role === "ADMIN") return null;
+  if (!actor.active || actor.role === "ADMIN" || actor.role === "PARENT") return null;
+
+  const where =
+    actor.role === "STUDENT"
+      ? { id: learnerId, userId: actor.id }
+      : actor.role === "TEACHER"
+        ? {
+            id: learnerId,
+            centerId: actor.centerId,
+            enrollments: { some: { sectionId: { in: actor.assignedSectionIds } } },
+          }
+        : actor.role === "CENTER_DIRECTOR"
+          ? { id: learnerId, centerId: actor.centerId }
+          : null;
+  if (!where) return null;
 
   const row = await db.learnerProfile.findFirst({
-    where:
-      actor.role === "STUDENT"
-        ? { id: learnerId, userId: actor.id }
-        : actor.role === "TEACHER"
-          ? {
-              id: learnerId,
-              centerId: actor.centerId,
-              enrollments: { some: { sectionId: { in: actor.assignedSectionIds } } },
-            }
-          : { id: learnerId, centerId: actor.centerId },
+    where,
     select: {
       id: true,
       userId: true,
@@ -263,7 +268,7 @@ export async function readSectionRecord(
   sectionId: string,
   db: Db = prisma,
 ): Promise<SectionView | null> {
-  if (!actor.active || actor.role === "ADMIN") return null;
+  if (!actor.active || actor.role === "ADMIN" || actor.role === "PARENT") return null;
   const row = await db.section.findFirst({
     where: {
       AND: [
@@ -400,7 +405,7 @@ export async function readPrivateFile(
 }
 
 async function loadResource(actor: Actor, resourceId: string, db: Db) {
-  if (!actor.active || actor.role === "ADMIN") return null;
+  if (!actor.active || actor.role === "ADMIN" || actor.role === "PARENT") return null;
   const row = await db.resource.findFirst({
     where: {
       id: resourceId,

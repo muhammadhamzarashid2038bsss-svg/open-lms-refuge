@@ -66,11 +66,17 @@ const ADMIN: NavDestination[] = [
   { id: "export", label: "Export", href: "/export", placement: "always" },
 ];
 
+// Parents do not use this sidebar. Their pages have a family header, the
+// child list, and a link back. An empty list keeps a parent out of staff links
+// if this shell is ever opened by mistake.
+const PARENT: NavDestination[] = [];
+
 const MENUS: Record<RoleName, string | null> = {
   STUDENT: null,
   TEACHER: "More",
   CENTER_DIRECTOR: "Reports",
   ADMIN: "More",
+  PARENT: null,
 };
 
 // Paths the nav is allowed to name. Hash targets are the same page.
@@ -105,6 +111,7 @@ const ALLOWED_PATHS: Record<RoleName, readonly string[]> = {
     "/spreadsheet",
   ],
   ADMIN: ["/admin", "/audit", "/export", "/courses", "/sections", "/offerings", "/manage/timetable"],
+  PARENT: ["/parent"],
 };
 
 export function roleLabel(role: RoleName): string {
@@ -117,11 +124,22 @@ export function roleLabel(role: RoleName): string {
       return "Centre director";
     case "ADMIN":
       return "Administrator";
+    case "PARENT":
+      return "Parent";
   }
 }
 
 export function navigationFor(role: RoleName): RoleNavigation {
-  const items = role === "STUDENT" ? LEARNER : role === "TEACHER" ? TEACHER : role === "CENTER_DIRECTOR" ? DIRECTOR : ADMIN;
+  const items =
+    role === "STUDENT"
+      ? LEARNER
+      : role === "TEACHER"
+        ? TEACHER
+        : role === "CENTER_DIRECTOR"
+          ? DIRECTOR
+          : role === "PARENT"
+            ? PARENT
+            : ADMIN;
   return { menuLabel: MENUS[role], items };
 }
 
@@ -253,5 +271,14 @@ export function currentDestinationId(role: RoleName, pathname: string, hash: str
       return currentDirector(path, mark);
     case "ADMIN":
       return currentAdmin(path, mark);
+    case "PARENT":
+      return currentParent(path, mark);
   }
+}
+
+function currentParent(path: string, hash: string): string {
+  if (path.startsWith("/parent/children")) return "children";
+  if (path === "/parent" && hash === "#children") return "children";
+  if (path === "/parent" && hash === "#this-phone") return "phone";
+  return "home";
 }

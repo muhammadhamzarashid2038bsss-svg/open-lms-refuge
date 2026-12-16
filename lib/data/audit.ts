@@ -88,7 +88,7 @@ export async function writeAuditEvent(
   event: {
     actor: Pick<Actor, "id" | "centerId">;
     action: "VIEW" | "CREATE" | "UPDATE" | "DEACTIVATE" | "EXPORT" | "RESOLVE_CONFLICT" | "GENERATE_HANDOFF" | "UPDATE_RISK_FLAG";
-    entityType: "GRADE_ENTRY" | "PROGRESS_NOTE" | "HANDOFF_REPORT" | "RISK_FLAG" | "EXPORT" | "USER" | "ATTENDANCE" | "SUBMISSION" | "SKILL_TAG" | "FUNDER_REQUIREMENT";
+    entityType: "GRADE_ENTRY" | "PROGRESS_NOTE" | "HANDOFF_REPORT" | "RISK_FLAG" | "EXPORT" | "USER" | "ATTENDANCE" | "SUBMISSION" | "SKILL_TAG" | "FUNDER_REQUIREMENT" | "GUARDIAN_LINK";
     entityId: string;
     metadata: Record<string, string | number | boolean | null>;
     deviceId?: string | null;

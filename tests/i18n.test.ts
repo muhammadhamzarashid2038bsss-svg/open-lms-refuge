@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { en } from "@/lib/i18n/messages-en";
-import { isLocale, localeCookieHeader, parseLocale, LOCALE_COOKIE } from "@/lib/i18n/locale";
+import { isLocale, localeBootScript, localeCookieHeader, parseLocale, LOCALE_COOKIE } from "@/lib/i18n/locale";
 import { missingMyanmarKeys, templateFor, translate } from "@/lib/i18n/translate";
 import { navMessageKey } from "@/lib/i18n/nav";
 
@@ -33,6 +33,26 @@ describe("translation catalogue", () => {
     expect(templateFor("my", "common.signIn", { "common.signIn": "   " })).toBe(en["common.signIn"]);
   });
 
+  it("gives the family and public entrances a Myanmar draft that is not the English sentence", () => {
+    const keys = (Object.keys(en) as (keyof typeof en)[]).filter(
+      (key) =>
+        key.startsWith("parent.") ||
+        key.startsWith("auth.parent") ||
+        key.startsWith("auth.login") ||
+        key === "home.gateLede" ||
+        key === "home.parentDoor" ||
+        key === "home.staffDoor" ||
+        key === "home.learnerDoor" ||
+        key === "common.signOut" ||
+        key === "common.signIn",
+    );
+    for (const key of keys) {
+      expect(translate("en", key)).toBe(en[key]);
+      expect(translate("my", key).trim().length).toBeGreaterThan(0);
+      expect(translate("my", key)).not.toBe(en[key]);
+    }
+  });
+
   it("uses the Myanmar text and fills placeholders", () => {
     expect(translate("en", "common.signIn")).toBe("Sign in");
     expect(translate("my", "common.signIn")).toBe("ဝင်မည်");
@@ -54,5 +74,11 @@ describe("translation catalogue", () => {
     expect(header).toContain("SameSite=Lax");
     expect(header).not.toContain("Secure");
     expect(localeCookieHeader("en", true)).toContain("Secure");
+  });
+
+  it("sets the document language from the allowlist only", () => {
+    expect(localeBootScript).toContain(`${LOCALE_COOKIE}=`);
+    expect(localeBootScript).toContain('v==="en"||v==="my"');
+    expect(localeBootScript).not.toContain("document.write");
   });
 });

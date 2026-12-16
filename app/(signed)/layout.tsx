@@ -15,6 +15,8 @@ export const instant = false;
 export default async function SignedInLayout({ children }: { children: ReactNode }) {
   const actor = await getActor();
   if (!actor) redirect("/session/clear");
+  // Parent pages use the family layout. This shell is the staff phone.
+  if (actor.role === "PARENT") redirect("/parent");
   // The session id is printed into the page by the server. The cookie itself
   // stays httpOnly, and the service worker is not given this value.
   const clock = await readSessionClock();

@@ -24,6 +24,7 @@ const roleAccentClass: Record<RoleName, string> = {
   TEACHER: "[--role-accent:var(--lavender-solid)]",
   CENTER_DIRECTOR: "[--role-accent:var(--peach-solid)]",
   ADMIN: "[--role-accent:var(--pink-solid)]",
+  PARENT: "[--role-accent:var(--stone-solid)]",
 };
 
 function ShellNav({
@@ -102,7 +103,21 @@ export function AppShell({
   const pathname = usePathname() ?? "/";
   const t = useT();
   const [hash, setHash] = useState("");
-  const [open, setOpen] = useState(false);
+  // The open flag belongs to one route. A new path or hash closes the drawer
+  // during render, including back and forward, without an effect.
+  const routeKey = `${pathname}${hash}`;
+  const [menuState, setMenuState] = useState({ open: false, routeKey });
+  if (menuState.routeKey !== routeKey) {
+    setMenuState({ open: false, routeKey });
+  }
+  const open = menuState.routeKey === routeKey && menuState.open;
+  const setOpen = (next: boolean | ((value: boolean) => boolean)) => {
+    setMenuState((current) => {
+      const currentOpen = current.routeKey === routeKey && current.open;
+      const value = typeof next === "function" ? next(currentOpen) : next;
+      return { open: value, routeKey };
+    });
+  };
   const drawerId = useId();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
@@ -154,10 +169,6 @@ export function AppShell({
   }, [pathname]);
 
   useEffect(() => {
-    setOpen(false);
-  }, [pathname, hash]);
-
-  useEffect(() => {
     if (open || !returnFocus.current) return;
     returnFocus.current = false;
     menuButtonRef.current?.focus();
@@ -167,11 +178,15 @@ export function AppShell({
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      setOpen(false);
+      if (open) returnFocus.current = true;
+      setMenuState((current) => {
+        if (!current.open || current.routeKey !== routeKey) return current;
+        return { open: false, routeKey: current.routeKey };
+      });
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, routeKey]);
 
   const close = () => {
     if (open) returnFocus.current = true;

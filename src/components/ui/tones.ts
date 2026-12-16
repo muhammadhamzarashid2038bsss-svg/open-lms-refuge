@@ -25,6 +25,7 @@ export const ROLE_TONE: Record<RoleName, Tone> = {
   TEACHER: "lavender",
   CENTER_DIRECTOR: "peach",
   ADMIN: "pink",
+  PARENT: "stone",
 };
 
 export type ToneFamily = "red" | "orange" | "green" | "blue" | "violet" | "pink" | "stone" | "amber";

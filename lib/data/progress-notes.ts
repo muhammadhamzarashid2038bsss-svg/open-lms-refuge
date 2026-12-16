@@ -99,7 +99,8 @@ function toView(note: {
 /// for a missing id and a forbidden id, so a guess does not reveal the text.
 /// A failed audit throws instead of returning the note.
 export async function readProgressNote(actor: Actor, noteId: string): Promise<ProgressNoteView | null> {
-  if (!actor.active) return null;
+  // Parents never receive a teacher's private note, even by guessing an id.
+  if (!actor.active || actor.role === "PARENT") return null;
   const note = await prisma.progressNote.findUnique({ where: { id: noteId }, select: noteSelect });
   if (!note) return null;
   const centerId = note.section.centerId;

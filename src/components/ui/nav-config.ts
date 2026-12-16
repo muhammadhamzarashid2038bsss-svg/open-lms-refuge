@@ -28,7 +28,7 @@ import type { RoleName } from "@/lib/auth/permissions";
 import { hrefPath, navigationFor, type NavDestination } from "@/lib/navigation";
 
 const ICONS: Record<string, LucideIcon> = {
-  home: House,
+  children: Users,
   today: CalendarDays,
   sections: BookOpen,
   homework: FileText,

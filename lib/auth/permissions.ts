@@ -6,7 +6,7 @@
 // do not get a back door into grades or notes. A switched-off account cannot
 // do any of this, even if an old cookie remains.
 
-export const ROLES = ["STUDENT", "TEACHER", "CENTER_DIRECTOR", "ADMIN"] as const;
+export const ROLES = ["STUDENT", "TEACHER", "CENTER_DIRECTOR", "ADMIN", "PARENT"] as const;
 export type RoleName = (typeof ROLES)[number];
 
 export type Actor = {
@@ -138,11 +138,14 @@ export function homeForRole(role: RoleName): string {
       return "/director";
     case "ADMIN":
       return "/admin";
+    case "PARENT":
+      return "/parent";
   }
 }
 
 export function canReadLearner(actor: Actor, learner: LearnerScope): boolean {
   if (!activeActor(actor) || !sharesCenter(actor, learner.centerId)) return false;
+  if (actor.role === "PARENT") return false;
   if (actor.role === "STUDENT") return actor.learnerId === learner.id;
   if (actor.role === "TEACHER") {
     return learner.sectionIds.some((sectionId) => teacherHasSection(actor, sectionId));
@@ -153,6 +156,7 @@ export function canReadLearner(actor: Actor, learner: LearnerScope): boolean {
 
 export function canReadSection(actor: Actor, section: SectionScope): boolean {
   if (!activeActor(actor) || !sharesCenter(actor, section.centerId)) return false;
+  if (actor.role === "PARENT") return false;
   if (actor.role === "STUDENT") return learnerHasSection(actor, section.id);
   if (actor.role === "TEACHER") return teacherHasSection(actor, section.id);
   if (actor.role === "CENTER_DIRECTOR") return true;
@@ -286,6 +290,7 @@ export function canViewProgressNote(
   note: { centerId: string; sectionId: string; offeringId?: string | null },
 ): boolean {
   if (!activeActor(actor) || !sharesCenter(actor, note.centerId)) return false;
+  if (actor.role === "PARENT") return false;
   if (actor.role === "CENTER_DIRECTOR") return true;
   if (actor.role === "TEACHER") {
     if (note.offeringId) return actor.assignedOfferingIds.includes(note.offeringId);
@@ -303,6 +308,7 @@ export function canViewHandoff(
   report: { centerId: string; sectionId: string; assignedToId: string; offeringId?: string | null },
 ): boolean {
   if (!activeActor(actor) || !sharesCenter(actor, report.centerId)) return false;
+  if (actor.role === "PARENT") return false;
   if (actor.role === "CENTER_DIRECTOR") return true;
   if (actor.role === "TEACHER") {
     if (!report.offeringId || !actor.assignedOfferingIds.includes(report.offeringId)) return false;
@@ -346,6 +352,7 @@ export function canManageSkillTags(actor: Actor, centerId: string): boolean {
 // do not receive that list. Teachers and learners do not run the score.
 // Hiding the button is not the check. The server uses this on every action.
 export function canViewRiskSuggestions(actor: Actor): boolean {
+  if (actor.role === "PARENT") return false;
   return activeActor(actor) && actor.role === "CENTER_DIRECTOR";
 }
 
@@ -436,6 +443,14 @@ export function canReleaseDevice(actor: Actor, locked: AccountScope, learnerSect
     return learnerSections.some((sectionId) => teacherHasSection(actor, sectionId));
   }
   return false;
+}
+
+export function canManageGuardians(actor: Actor): boolean {
+  return activeActor(actor) && actor.role === "CENTER_DIRECTOR";
+}
+
+export function canOpenParentHome(actor: Actor): boolean {
+  return activeActor(actor) && actor.role === "PARENT";
 }
 
 export function pageGuard(
