@@ -36,6 +36,7 @@ const NAMES: Record<RoleName, string> = {
   TEACHER: "Demo teacher",
   CENTER_DIRECTOR: "Demo director",
   ADMIN: "Demo administrator",
+  PARENT: "Demo parent",
 };
 
 const FAMILY: Record<(typeof PALETTE_SWATCHES)[number], string> = {

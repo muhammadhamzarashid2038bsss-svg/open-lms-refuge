@@ -10,6 +10,7 @@ const PAINT: Record<RoleName, Paint> = {
   TEACHER: { fill: "var(--lavender-fill)", accent: "var(--lavender-accent)", ink: "var(--lavender-ink)" },
   CENTER_DIRECTOR: { fill: "var(--peach-fill)", accent: "var(--peach-accent)", ink: "var(--peach-ink)" },
   ADMIN: { fill: "var(--pink-fill)", accent: "var(--pink-accent)", ink: "var(--pink-ink)" },
+  PARENT: { fill: "var(--stone-fill)", accent: "var(--stone-accent)", ink: "var(--stone-ink)" },
 };
 
 function Frame({ children, className }: { children: ReactNode; className?: string }) {
@@ -90,5 +91,6 @@ export function RoleIllustration({ role, className }: { role: RoleName; classNam
   if (role === "STUDENT") return <Learner className={className} paint={paint} />;
   if (role === "TEACHER") return <Teacher className={className} paint={paint} />;
   if (role === "CENTER_DIRECTOR") return <Director className={className} paint={paint} />;
+  if (role === "PARENT") return <Learner className={className} paint={paint} />;
   return <Admin className={className} paint={paint} />;
 }

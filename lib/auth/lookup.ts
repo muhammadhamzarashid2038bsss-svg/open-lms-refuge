@@ -18,6 +18,7 @@ export type LearnerCredential = {
 };
 
 const STAFF_ROLES = new Set<RoleName>(["TEACHER", "CENTER_DIRECTOR", "ADMIN"]);
+const PARENT_ROLE = new Set<RoleName>(["PARENT"]);
 
 export async function findStaffByEmail(email: string): Promise<StaffCredential | null> {
   const user = await prisma.user.findUnique({
@@ -29,6 +30,21 @@ export async function findStaffByEmail(email: string): Promise<StaffCredential |
     id: user.id,
     centerId: user.centerId,
     role: user.role as StaffCredential["role"],
+    active: user.active,
+    passwordHash: user.passwordHash,
+  };
+}
+
+export async function findParentByEmail(email: string): Promise<StaffCredential | null> {
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, centerId: true, role: true, active: true, passwordHash: true },
+  });
+  if (!user || !PARENT_ROLE.has(user.role)) return null;
+  return {
+    id: user.id,
+    centerId: user.centerId,
+    role: "PARENT",
     active: user.active,
     passwordHash: user.passwordHash,
   };

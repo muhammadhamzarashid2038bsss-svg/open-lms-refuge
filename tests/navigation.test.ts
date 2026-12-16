@@ -52,6 +52,22 @@ const FORBIDDEN: Record<RoleName, string[]> = {
     "/handoff",
     "/spreadsheet",
   ],
+  PARENT: [
+    "/student",
+    "/student/homework",
+    "/teacher",
+    "/teacher/sections",
+    "/teacher/attendance",
+    "/teacher/gradebook",
+    "/teacher/records",
+    "/director",
+    "/director/check-ins",
+    "/admin",
+    "/audit",
+    "/export",
+    "/handoff",
+    "/spreadsheet",
+  ],
 };
 
 describe("role navigation", () => {
@@ -60,6 +76,7 @@ describe("role navigation", () => {
     expect(roleLabel("TEACHER")).toBe("Teacher");
     expect(roleLabel("CENTER_DIRECTOR")).toBe("Centre director");
     expect(roleLabel("ADMIN")).toBe("Administrator");
+    expect(roleLabel("PARENT")).toBe("Parent");
   });
 
   it("shows the learner destinations", () => {
@@ -150,6 +167,9 @@ describe("role navigation", () => {
     expect(currentDestinationId("CENTER_DIRECTOR", "/handoff/report-1", "")).toBe("handoff");
     expect(currentDestinationId("ADMIN", "/export", "")).toBe("export");
     expect(currentDestinationId("ADMIN", "/audit", "")).toBe("audit");
+    expect(currentDestinationId("PARENT", "/parent", "")).toBe("home");
+    expect(currentDestinationId("PARENT", "/parent/children/link-1", "")).toBe("children");
+    expect(currentDestinationId("PARENT", "/parent", "#this-phone")).toBe("phone");
   });
 
   it("matches the hash exactly and ignores a hash on another page", () => {

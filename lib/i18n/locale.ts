@@ -37,3 +37,8 @@ export function localeCookieHeader(locale: Locale, secure: boolean): string {
   const suffix = secure ? "; Secure" : "";
   return `${LOCALE_COOKIE}=${locale}; Path=/; Max-Age=${LOCALE_MAX_AGE}; SameSite=Lax${suffix}`;
 }
+
+// Runs before the first paint. The root layout cannot read this cookie while
+// the static shell is built, and the cookie is not httpOnly so the phone can
+// set the document language itself. Only the two allowlisted values are used.
+export const localeBootScript = `(function(){try{var m=document.cookie.match(/(?:^|; )${LOCALE_COOKIE}=([^;]*)/);var v=m?decodeURIComponent(m[1]):"";if(v==="en"||v==="my")document.documentElement.lang=v;}catch(e){}})();`;

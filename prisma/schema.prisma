@@ -26,6 +26,9 @@ enum UserRole {
   TEACHER
   CENTER_DIRECTOR
   ADMIN
+  /// A parent or guardian. They sign in with email and a password, and they
+  /// see only children linked in GuardianLink. They are not learners.
+  PARENT
 }
 
 /// Coarse age bands only. Exact birth dates are not stored (FEAT-4).
@@ -234,6 +237,8 @@ enum AuditEntityType {
   /// A saved funder requirement that allows a learner-level donor export.
   /// The audit row stores this id and a short reference, not the reason text.
   FUNDER_REQUIREMENT
+  /// A parent-to-child link. The audit row stores this id, not a name.
+  GUARDIAN_LINK
 }
 
 /// Editable records that can conflict. Attendance is not here: it is append-only.
@@ -304,6 +309,7 @@ model Center {
   deviceHandovers  DeviceHandover[]
   skillTags          CenterSkillTag[]
   funderRequirements FunderRequirement[]
+  guardianLinks      GuardianLink[]
 
   @@map("centers")
 }
@@ -415,8 +421,12 @@ model User {
   authSessions            AuthSession[]
   deviceHandoversFrom     DeviceHandover[] @relation("DeviceHandoverFrom")
   deviceHandoversReleased DeviceHandover[] @relation("DeviceHandoverReleasedBy")
+  guardianLinks           GuardianLink[]   @relation("GuardianAccount")
+  guardianLinksCreated    GuardianLink[]   @relation("GuardianCreatedBy")
 
   @@unique([email])
+  /// Lets a guardian link point at this account and its centre together.
+  @@unique([id, centerId])
   @@index([centerId, role, active])
   @@map("users")
 }
@@ -448,8 +458,11 @@ model LearnerProfile {
   progressNotes       ProgressNote[]
   transitionProfiles  TransitionProfile[]
   riskFlags           RiskFlag[]
+  guardianLinks       GuardianLink[]
 
   @@unique([centerId, learnerCode])
+  /// Lets a guardian link point at this learner and its centre together.
+  @@unique([id, centerId])
   @@index([centerId, ageBand])
   @@map("learner_profiles")
 }
@@ -473,6 +486,30 @@ model LearnerOptionalContact {
   updatedAt DateTime @updatedAt
 
   @@map("learner_optional_contacts")
+}
+
+/// One parent account linked to one learner. revokedAt is the only switch:
+/// a link is usable only while that time is empty. Linking the same pair again
+/// clears revokedAt instead of inserting a second row.
+/// The centre on this row has to match both the parent account and the learner.
+model GuardianLink {
+  id             String    @id @default(uuid()) @db.Uuid
+  guardianUserId String    @db.Uuid
+  guardian       User      @relation("GuardianAccount", fields: [guardianUserId, centerId], references: [id, centerId], onDelete: Restrict)
+  learnerId      String    @db.Uuid
+  learner        LearnerProfile @relation(fields: [learnerId, centerId], references: [id, centerId], onDelete: Restrict)
+  centerId       String    @db.Uuid
+  center         Center    @relation(fields: [centerId], references: [id], onDelete: Restrict)
+  createdById    String    @db.Uuid
+  createdBy      User      @relation("GuardianCreatedBy", fields: [createdById, centerId], references: [id, centerId], onDelete: Restrict)
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@unique([guardianUserId, learnerId])
+  @@index([guardianUserId, revokedAt])
+  @@index([learnerId, revokedAt])
+  @@index([centerId])
+  @@map("guardian_links")
 }
 
 /// A phone or laptop that syncs. Its id is the key inside a version vector.

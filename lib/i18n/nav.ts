@@ -47,6 +47,11 @@ const NAV: Record<RoleName, Record<string, MessageKey>> = {
     audit: "nav.admin.audit",
     export: "nav.admin.export",
   },
+  PARENT: {
+    home: "nav.parent.home",
+    children: "nav.parent.children",
+    phone: "nav.parent.phone",
+  },
 };
 
 const MENU: Record<RoleName, MessageKey | null> = {
@@ -54,6 +59,7 @@ const MENU: Record<RoleName, MessageKey | null> = {
   TEACHER: "nav.teacher.menu",
   CENTER_DIRECTOR: "nav.director.menu",
   ADMIN: "nav.admin.menu",
+  PARENT: null,
 };
 
 const ROLE: Record<RoleName, MessageKey> = {
@@ -61,6 +67,7 @@ const ROLE: Record<RoleName, MessageKey> = {
   TEACHER: "role.TEACHER",
   CENTER_DIRECTOR: "role.CENTER_DIRECTOR",
   ADMIN: "role.ADMIN",
+  PARENT: "role.PARENT",
 };
 
 export function navMessageKey(role: RoleName, id: string): MessageKey | null {
