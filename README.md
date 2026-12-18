@@ -2,7 +2,7 @@
 
 Open LMS Refuge is an open-source school management system and learning app for community learning centres that teach refugee learners. It is built for shared phones, weak internet, small mobile-data budgets, volunteer teachers who change often, and families who have strong reasons to limit what a centre stores about them.
 
-It is a working prototype, not a finished product in daily use at a centre. **Learning Space v0.1.0 — Educator Feedback Release** is the name for demonstrations, controlled evaluation, and educator feedback. It is not a production deployment and not approval to store real learner records. No learning centre has formally committed to adoption or a pilot. The description, the limits, and the checks are in [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md). The sections below say what works, what only partly works, and what is still planned.
+It is a working prototype, not a finished product in daily use at a centre. **Learning Space v0.1.0 — Educator Feedback Release** is the name for demonstrations, controlled evaluation, and educator feedback. It is not a production deployment and not approval to store real learner records. No learning centre has formally committed to adoption or a pilot. The description, the limits, and the checks are in [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md). Those automated checks were run on application commit `f0e6db4` (18 December 2026). The release note was merged into `main` afterwards. The sections below say what works, what only partly works, and what is still planned.
 
 ## Why this exists
 
