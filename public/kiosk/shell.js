@@ -1426,12 +1426,16 @@ exports.materialLabel = materialLabel;
 exports.clockLabel = clockLabel;
 exports.formatCivilDate = formatCivilDate;
 exports.formatShortDate = formatShortDate;
+exports.formatDayMonth = formatDayMonth;
+exports.formatFriendlyDate = formatFriendlyDate;
 exports.parseIsoDate = parseIsoDate;
 exports.addCalendarDays = addCalendarDays;
 exports.mondayOnOrBefore = mondayOnOrBefore;
 exports.isWeekdayName = isWeekdayName;
 exports.isDeliveryModeName = isDeliveryModeName;
 exports.isValidTimeZone = isValidTimeZone;
+exports.displayTimeZone = displayTimeZone;
+exports.deviceTimeZone = deviceTimeZone;
 exports.zonedParts = zonedParts;
 exports.zonedDateTimeToUtc = zonedDateTimeToUtc;
 exports.weekdayOfInstant = weekdayOfInstant;
@@ -1464,6 +1468,7 @@ const WEEKDAY_FROM_MONDAY = {
     SUNDAY: 6,
 };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const SHORT_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 function weekdayLabel(weekday) {
     switch (weekday) {
         case "MONDAY":
@@ -1520,6 +1525,17 @@ function formatShortDate(date) {
     const month = MONTHS[date.month - 1] ?? "";
     return `${date.day} ${month} ${date.year}`;
 }
+function formatDayMonth(date) {
+    const month = MONTHS[date.month - 1] ?? "";
+    return `${date.day} ${month}`;
+}
+/// "Fri 4 Dec". The year is left off so a home widget stays short on a phone.
+function formatFriendlyDate(date) {
+    const utc = new Date(Date.UTC(date.year, date.month - 1, date.day));
+    const weekday = SHORT_WEEKDAYS[utc.getUTCDay()] ?? "Day";
+    const month = MONTHS[date.month - 1] ?? "";
+    return `${weekday} ${date.day} ${month}`;
+}
 function parseIsoDate(value) {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
     if (!match)
@@ -1568,6 +1584,29 @@ function isValidTimeZone(timeZone) {
     }
     catch {
         return false;
+    }
+}
+/// Shared by the sidebar clock and the learner week. A centre zone that Intl
+/// can read is used. Phone clocks in a classroom are often wrong, so a valid
+/// centre zone wins. An empty or unreadable zone returns undefined and the
+/// caller uses the phone clock, which is what the sidebar clock already does.
+function displayTimeZone(timeZone) {
+    if (!timeZone || !isValidTimeZone(timeZone))
+        return undefined;
+    return timeZone;
+}
+/// The phone's own zone. Used only after the page has loaded, and only when
+/// the centre zone cannot be read. Calling this during the first server paint
+/// would use the server's clock and then disagree with the phone.
+function deviceTimeZone() {
+    try {
+        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (!zone || !isValidTimeZone(zone))
+            return undefined;
+        return zone;
+    }
+    catch {
+        return undefined;
     }
 }
 function zonedParts(date, timeZone) {
@@ -1825,6 +1864,7 @@ exports.chooseStatus = chooseStatus;
 exports.chooseReason = chooseReason;
 exports.pendingMarks = pendingMarks;
 exports.sheetCounts = sheetCounts;
+exports.attendanceSummary = attendanceSummary;
 exports.normalizeAttendanceBatch = normalizeAttendanceBatch;
 exports.compareAttendanceOrder = compareAttendanceOrder;
 exports.latestEventByLearner = latestEventByLearner;
@@ -1962,6 +2002,28 @@ function sheetCounts(drafts) {
         pending: pendingMarks(drafts).length,
         unmarkedNames,
     };
+}
+/// One line for the top of the sheet. Late and excused are included only when
+/// someone has that status, so a class of present and absent stays short.
+/// The counts describe the screen. They are not a save.
+function attendanceSummary(drafts) {
+    const total = drafts.length;
+    const present = drafts.filter((draft) => draft.status === "PRESENT").length;
+    const absent = drafts.filter((draft) => draft.status === "ABSENT").length;
+    const late = drafts.filter((draft) => draft.status === "LATE").length;
+    const excused = drafts.filter((draft) => draft.status === "EXCUSED").length;
+    const unmarked = drafts.filter((draft) => draft.status === null).length;
+    const parts = [
+        `${total} ${total === 1 ? "learner" : "learners"}`,
+        `${present} present`,
+        `${absent} absent`,
+    ];
+    if (late > 0)
+        parts.push(`${late} late`);
+    if (excused > 0)
+        parts.push(`${excused} excused`);
+    parts.push(`${unmarked} not marked`);
+    return parts.join(" · ");
 }
 function reasonMessage() {
     return "That reason is not allowed. Use Illness, Family care, Transport or cost, Family circumstances (details not recorded), or Unknown. Leave it blank if you do not know.";

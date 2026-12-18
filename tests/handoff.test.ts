@@ -218,6 +218,8 @@ describe("student transition profiles and audit trail", () => {
     await session(ids.d1, "away", "2026-10-03T08:00:00.000Z", "HELD");
     await session(ids.d1, "family", "2026-10-04T08:00:00.000Z", "SCHEDULED");
     await session(ids.d1, "cancelled", "2026-10-05T08:00:00.000Z", "CANCELLED");
+    // These classes are still ahead of the fixed handoff clock below
+    // (15 Nov 2026). A future class is left out of the eligible count.
     await session(ids.d1, "future", "2026-12-01T08:00:00.000Z", "SCHEDULED");
     await session(ids.d2, "d2future", "2026-12-02T08:00:00.000Z", "SCHEDULED");
     await session(ids.move, "movePast", "2026-10-06T08:00:00.000Z", "HELD");
@@ -559,7 +561,8 @@ describe("student transition profiles and audit trail", () => {
     const gradesBefore = await prisma.gradeEntry.count({ where: { learnerId: ids.l1 } });
     const notesBefore = await prisma.progressNote.count({ where: { id: ids.note } });
     const session = await createSessionRow(ids.teacherD, new Date());
-    const first = await setAccountActive(admin, ids.teacherD, false);
+    // Frozen before the December classes, so those rows stay future classes.
+    const first = await setAccountActive(admin, ids.teacherD, false, null, new Date("2026-11-15T12:00:00.000Z"));
     expect(first.status).toBe("saved");
     const reports = await prisma.handoffReport.findMany({
       where: { outgoingTeacherId: ids.teacherD, reason: "TEACHER_DEACTIVATED" },
