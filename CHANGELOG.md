@@ -2,7 +2,7 @@
 
 This log follows the development days in [docs/DEV_LOG.md](docs/DEV_LOG.md) and the Git history. Dates are the days recorded in the log or on the commits. It summarises finished work. It does not treat a planned requirement as a finished feature.
 
-`package.json` says 0.1.0. That number was the starting project number. The educator feedback description for that number is [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md), written against `main` commit `f0e6db4` (18 December 2026). A Git tag and a GitHub Release have not been created. The day-by-day notes below are history. They are not separate published versions. The note that once pointed at `e1cf2f6` (30 November 2026) is still in the 28–30 November section.
+`package.json` says 0.1.0. That number was the starting project number. The educator feedback description is [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md). Automated checks of the application were recorded against `main` commit `f0e6db4` (18 December 2026). The release documentation was merged into `main` afterwards in pull request #26 (`324a805`). When that documentation was merged, a Git tag and a GitHub Release had not yet been published. That file is the description prepared for the v0.1.0 GitHub Release. The day-by-day notes below are history. They are not separate published versions. The note that once pointed at `e1cf2f6` (30 November 2026) is still in the 28–30 November section.
 
 ## 23–24 October 2026 · Project start
 
@@ -203,6 +203,6 @@ This work was developed on `feat/course-offering-architecture` and merged to `ma
 
 ## 18 December 2026 · Educator feedback description for v0.1.0
 
-Documented in [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md) against `main` commit `f0e6db4`. This is a description for demonstrations and educator feedback. It is not a hosted deployment, a pilot agreement, or a GitHub Release.
+Documented in [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md). Automated checks were recorded against application commit `f0e6db4` (18 December 2026). The documentation was merged into `main` in pull request #26 (`324a805`). The description is for demonstrations and educator feedback, and it is the text prepared for the v0.1.0 GitHub Release. It is not a hosted deployment or a pilot agreement.
 
-Work already on `main` by this commit includes the family portal, an AI-assisted Myanmar draft, the Day 2 test fixes, and the React hooks lint cleanup. The release note records the automated results from that commit and separates them from manual checks the maintainer reported. It does not add a centre endorsement.
+Work already on `main` at `f0e6db4` includes the family portal, an AI-assisted Myanmar draft, the Day 2 test fixes, and the React hooks lint cleanup. The release note records the automated results from that commit and separates them from manual checks the maintainer reported. It does not add a centre endorsement.
