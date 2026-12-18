@@ -2,7 +2,7 @@
 
 This log follows the development days in [docs/DEV_LOG.md](docs/DEV_LOG.md) and the Git history. Dates are the days recorded in the log or on the commits. It summarises finished work. It does not treat a planned requirement as a finished feature.
 
-There is no release. `package.json` still says 0.1.0 because that is the starting project number, not a published release. The current `main` commit described by the later notes is `e1cf2f65c325b407d5aa4995e37fa7294e5fe700` (30 November 2026). This page does not publish that version.
+`package.json` says 0.1.0. That number was the starting project number. The educator feedback description for that number is [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md), written against `main` commit `f0e6db4` (18 December 2026). A Git tag and a GitHub Release have not been created. The day-by-day notes below are history. They are not separate published versions. The note that once pointed at `e1cf2f6` (30 November 2026) is still in the 28–30 November section.
 
 ## 23–24 October 2026 · Project start
 
@@ -191,7 +191,7 @@ A full validation reported for `e1cf2f6` passed 596 Vitest tests in 72 files, 67
 
 ## December 2026 · Course offering architecture
 
-This work is on branch `feat/course-offering-architecture`. It is not merged here as a release, and `package.json` stays at 0.1.0. No centre has piloted it.
+This work was developed on `feat/course-offering-architecture` and merged to `main` in pull request #20 (`2df6218`, 3 December 2026). It is part of the software described for the educator feedback release. It was not published as its own GitHub Release, and `package.json` stays at 0.1.0. No centre has piloted it.
 
 - A course stays the catalogue subject. A section is the learner group. A course offering is one subject taught to that group. Teachers are dated rows on the offering. Learners still enrol in the group and then open each active subject.
 - Directors and administrators create offerings, assign teachers to an offering, and retire a subject without deleting its history.
@@ -200,3 +200,9 @@ This work is on branch `feat/course-offering-architecture`. It is not merged her
 - A handoff pack is one subject. Switching a teacher off closes that teacher's current offering assignments and writes one pack per offering. Assigning a replacement uses the same teacher double-booking check. A group with no subject is not treated as a subject waiting for a teacher.
 - `Section.courseId` and `SectionTeacher` are still in the database. New handoff and staffing screens use the offering. Older handoff packs that do not name an offering are left unchanged. A teacher cannot open those packs. A director of the centre still can.
 - Decision 15 and Decision 16 in `docs/DECISIONS.md` record the choice. The original requirements in `docs/PRD.md` were not rewritten.
+
+## 18 December 2026 · Educator feedback description for v0.1.0
+
+Documented in [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md) against `main` commit `f0e6db4`. This is a description for demonstrations and educator feedback. It is not a hosted deployment, a pilot agreement, or a GitHub Release.
+
+Work already on `main` by this commit includes the family portal, an AI-assisted Myanmar draft, the Day 2 test fixes, and the React hooks lint cleanup. The release note records the automated results from that commit and separates them from manual checks the maintainer reported. It does not add a centre endorsement.

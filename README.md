@@ -2,7 +2,7 @@
 
 Open LMS Refuge is an open-source school management system and learning app for community learning centres that teach refugee learners. It is built for shared phones, weak internet, small mobile-data budgets, volunteer teachers who change often, and families who have strong reasons to limit what a centre stores about them.
 
-It is a working prototype, not a finished product in daily use at a centre. The sections below say what works, what only partly works, and what is still planned.
+It is a working prototype, not a finished product in daily use at a centre. **Learning Space v0.1.0 — Educator Feedback Release** is the name for demonstrations, controlled evaluation, and educator feedback. It is not a production deployment and not approval to store real learner records. No learning centre has formally committed to adoption or a pilot. The description, the limits, and the checks are in [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md). The sections below say what works, what only partly works, and what is still planned.
 
 ## Why this exists
 
@@ -64,7 +64,7 @@ The product requirements in [docs/PRD.md](docs/PRD.md) sort the work into three 
 | Courses, sections, offerings, and learning materials | LMS-1 | Phase 1. Saving a resource on the phone is Phase 2. | A course is the subject, a section is the learner group, and an offering is that subject taught to that group. Links work, and course PDFs and MP3s work when the private Backblaze bucket is configured. A course PDF upload and a learner download were checked by hand. Saving materials for offline reading is not built. |
 | Weekly timetable and Today's classes | LMS-2 | Phase 1 for the schedule and links. Offline media is Phase 2. | Works for one subject at a time. Live classes can store a Google Meet, Zoom, or Jitsi link. A save is refused when it would double-book the subject, the group, or the teacher. |
 | Attendance kiosk and offline marks | LMS-3 | Phase 1. Automatic tracking of online classes is Phase 2. | The kiosk and offline save exist. A save can succeed when there is enough free space and the app reads the rows back, even if the browser refuses to promise it will keep them. Without that promise, the app does not claim the browser will retain the data. |
-| Attendance sync | FEAT-1 | Phase 1 | Partly works. Automated tests cover compression, fallback to plain JSON, and server storage. A Chrome check on 21 November 2026 saved a mark, kept it after reload, and sent it until the waiting count was zero. Still unfinished: 30 synthetic learners in under two minutes, a PostgreSQL row check, an interrupted upload and retry, and a shared-device account switch with an unsent mark. |
+| Attendance sync | FEAT-1 | Phase 1 | The ordinary path works in tests and in the maintainer's reported checks. Automated tests cover compression, fallback to plain JSON, and server storage. A Chrome check on 21 November 2026 saved a mark, kept it after reload, and sent it until the waiting count was zero. The maintainer later reported that offline attendance and synchronization worked, including on Android, and that this was shown at an MRLC presentation. That demonstration is not a centre adoption. Not recorded as separate checks: 30 synthetic learners in under two minutes, a direct PostgreSQL row check, an interrupted upload and retry, and an account switch that leaves an unsent mark. |
 | Shared-phone lock and handover | SYS-1 | Phase 1 | The screen lock and a staff handover note exist. Local records are not encrypted or deleted on sign-out. |
 | Grades, homework files, and the gradebook | LMS-4 | Phase 1 | **Save marks on this phone** keeps a grade on the phone. **Send saved edits** sends it. Homework files go to the same private Backblaze B2 bucket, under `submissions/`. A file still on the learner's phone is **Waiting on this phone** until they tap **Send pending submissions**. Not every homework file type has been uploaded to that bucket by hand. |
 | Progress notes and skill gaps | FEAT-2 | Phase 1 | Works, including offline edits and conflicts. Custom skill tags are chosen from a centre list. |
@@ -200,7 +200,7 @@ The offline kiosk was checked with a production build, not with `npm run dev`. T
 
 ## Deployment
 
-There is no production deployment in this repository. No demo URL, host name, or production database is configured here. No private pilot deployment exists. No successful database restore has been demonstrated. The project is not production-ready or pilot-ready. A public demonstration must use synthetic data only.
+There is no production deployment in this repository. No demo URL, host name, or production database is configured here. No private pilot deployment exists. No learning centre has formally committed to adoption. The project is not production-ready or pilot-ready. A public demonstration must use synthetic data only. The maintainer reported a local backup and restore drill. This repository does not include that backup, and a hosted production restore has not been set up. See [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md).
 
 Development has used Prisma's local Postgres. A hosted Postgres database is the intended next step. The website on Vercel should use Neon’s pooled address and `DATABASE_POOL_MAX=1`. If that setting is missing in production, the app uses 1 connection per running copy instead of the driver default of 10. Table updates are a separate manual command, `npm run db:migrate:deploy`, using Neon’s direct address. Do not run `npm run db:migrate` or `npm run db:seed` against a hosted database. The steps are in [docs/DATABASE.md](docs/DATABASE.md). That deployment has not been completed or tested.
 
@@ -237,7 +237,7 @@ The scoring rules are in [docs/RISK_MODEL.md](docs/RISK_MODEL.md). What the app 
 | --- | --- |
 | Works | Sign-in, role checks, course and section materials, weekly timetable, Today's classes, progress notes, skill tags, performance dashboard, aggregate CSV and PDF export, and the audit log. Attendance can be saved when there is enough free space and the read-back succeeds. A refused browser persistence promise does not, by itself, block that save, and it is not a promise that the browser will keep the rows. |
 | Works, with a condition | Risk scores, when `RISK_SERVICE_URL` and `RISK_SERVICE_API_KEY` are set and a director opens **Check-in suggestions**. Homework upload and course PDF and MP3 upload, when the private Backblaze B2 settings are present. A course PDF upload and a learner download were checked by hand. Not every storage case has been tested against the live bucket. |
-| Partly works | Attendance gzip sync. The code and automated tests cover compression, fallback to plain JSON, and server storage. Day 19 checked a Chrome save, a reload, and a send that brought the waiting count to zero. Still unfinished: 30 synthetic learners in under two minutes, a PostgreSQL row check, an interrupted upload and retry, and a shared-device account switch with an unsent mark. |
+| Works on the reported path | Attendance can be recorded offline and sent later. Automated tests cover compression, fallback to plain JSON, and server storage. Day 19 checked a Chrome save, a reload, and a send that brought the waiting count to zero. The maintainer later reported the same kind of check on Android, shown at an MRLC presentation. That was a demonstration, not an adoption. Still not recorded as their own checks: 30 synthetic learners in under two minutes, a direct PostgreSQL row check, an interrupted upload and retry, and an account switch that leaves an unsent mark. |
 | Partly works | Homework photo compression. Large JPEG, PNG, and WebP files are reduced before queueing. PDFs and already-small photos are not. The compression tests use a stand-in encoder. A 1.4 MB PNG was reduced to 532 KB during a manual test. |
 | Partly works | The attendance kiosk. It is a real offline attendance screen. It is not a restricted mode for every page. A save still needs enough free space and a successful read-back. Refusing the persistence promise does not, by itself, block the save. The installed kiosk can still say **Saved:** for a mark that is only on the phone. |
 | Partly works | Teacher handoff. A director names the incoming teacher for one subject, or receives the report if nobody is named. An administrator's blank choice needs exactly one director at that centre. An offering with no current teacher can be given a teacher later, without a new report. Lesson completion appears when those rows already exist. Teachers have no screen to record lesson completion. |
@@ -246,7 +246,7 @@ The scoring rules are in [docs/RISK_MODEL.md](docs/RISK_MODEL.md). What the app 
 | Planned | In-app learner registration. Learner accounts in the demo come from the seed. There is no registration form. |
 | Planned | Learner erasure. Accounts are switched off, not deleted. There is no workflow that erases a learner's profile and history. |
 | Not built | Editing a saved learner-level explanation. Recording and turning a requirement off are on the Export page. |
-| Not in place | A private pilot, a hosted production deployment, and a demonstrated database restore. A retention procedure is not in the application. [docs/USER_FEEDBACK.md](docs/USER_FEEDBACK.md) has headings only. |
+| Not in place | A private pilot, a centre adoption agreement, and a hosted production deployment. A retention procedure is not in the application. [docs/USER_FEEDBACK.md](docs/USER_FEEDBACK.md) has headings only. The maintainer reported a local backup and restore drill. A hosted restore has not been set up. |
 | Not a readiness claim | Passing tests and a production build do not make this prototype production-ready or pilot-ready. A public demonstration must stay synthetic-data-only. |
 | Planned | Cloud deployment, quizzes, offline copies of course files, digital attendance import, and the Phase 2 AI assistant. |
 | Not a privacy guarantee | Free-text notes, grade comments, and uploaded photos can still contain a legal status, an address, a date of birth, or a family story. Local phone storage is not encrypted. |
@@ -269,6 +269,7 @@ The code for Open LMS Refuge was developed with AI assistance under my direction
 - [Test database](docs/TEST_DATABASE.md)
 - [Future improvements](docs/future-improvements.md)
 - [User feedback](docs/USER_FEEDBACK.md)
+- [v0.1.0 educator feedback release](docs/releases/v0.1.0.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
 - [Teacher quick guide](docs/pilot/TEACHER_QUICK_GUIDE.md)
