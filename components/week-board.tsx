@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
@@ -38,6 +38,26 @@ function parsedNow(nowIso: string | undefined): Date | null {
   if (!nowIso) return null;
   const parsed = new Date(nowIso);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function ignoreStore(): () => void {
+  return () => {};
+}
+
+// The centre clock is known on the server. The phone zone and the current
+// time are not. These snapshots stay fixed after the first client read so
+// React can hydrate without guessing a different day.
+let phoneZoneSnapshot: string | undefined;
+let liveNowSnapshot: Date | null = null;
+
+function readPhoneZone(): string | undefined {
+  phoneZoneSnapshot ??= deviceTimeZone();
+  return phoneZoneSnapshot;
+}
+
+function readLiveNow(): Date | null {
+  liveNowSnapshot ??= new Date();
+  return liveNowSnapshot;
 }
 
 function courseTones(sessions: readonly WeekBoardSession[]): Map<string, Tone> {
@@ -136,19 +156,9 @@ export function WeekBoard({
   const headingId = useId();
   const t = useT();
   const centreZone = displayTimeZone(timeZone);
-  const [phoneZone, setPhoneZone] = useState<string | undefined>(undefined);
-  const [liveNow, setLiveNow] = useState<Date | null>(null);
+  const phoneZone = useSyncExternalStore(ignoreStore, readPhoneZone, () => undefined);
+  const liveNow = useSyncExternalStore(ignoreStore, readLiveNow, () => null);
   const [picked, setPicked] = useState<WeekdayName | null>(null);
-
-  useEffect(() => {
-    if (centreZone) return;
-    setPhoneZone(deviceTimeZone());
-  }, [centreZone]);
-
-  useEffect(() => {
-    if (nowIso) return;
-    setLiveNow(new Date());
-  }, [nowIso]);
 
   const now = parsedNow(nowIso) ?? liveNow;
   const zone = centreZone ?? phoneZone;
