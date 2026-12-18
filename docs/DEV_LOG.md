@@ -941,19 +941,107 @@ The three decisions above shaped the project around accuracy, privacy, and relia
 
 Later review, 30 November 2026: the Chrome save, reload, and sync above are a basic check. They are not the full attendance acceptance list. Still outstanding: 30 synthetic learners in under two minutes, a PostgreSQL row check that the event appears once, an interrupted upload and retry, and a shared-device account switch while a mark is unsent.
 
-## After Day 19 · recorded 30 November 2026
+## Day 20 of 20 · 2026-11-22 to 2026-11-23
 
-This section was added from the Git history on `main` at `e1cf2f65c325b407d5aa4995e37fa7294e5fe700`. It is not another day of the original plan, and it is not a published release. `package.json` still says 0.1.0 as the starting project number.
+This is the last day of the original 20-day schedule. The commits below were made on branch `fix/day20-nextjs-security`. That branch was merged to `main` on 27 November 2026 in pull request #2 (`673f1e1`). The merge also contained later commits. Those later commits are not part of Day 20. They stay in the follow-up section.
 
-### 22 November 2026 · Next.js 16.4.6
+### What I built
 
-- Commit `ce99436` upgraded Next.js from 16.4.2 to 16.4.6. The branch was named `fix/day20-nextjs-security`.
-- That commit was merged on 27 November 2026 in pull request #2 (`673f1e1`).
-- The commit message does not name an advisory. This log does not add one.
+- Reviewed the application for security and privacy before any public demonstration. The review found changes worth making, and it also found requirements that were still open. It did not clear the project for real learner records.
+- Upgraded Next.js from 16.4.2 to 16.4.6 in commit `ce99436`, timestamped 2026-11-22 06:39:38 +0800. That instant is 2026-11-21 22:39:38 UTC, so a GitHub comparison set to UTC can show 21 November. In this log it is 22 November, and it is the first commit of this security branch. The commit changes `package.json` and `package-lock.json` only. The commit message does not name an advisory, and this log does not add one. The upgrade followed two production-build failures under 16.4.2, described under Verification. A later reported build under 16.4.6 is also recorded there. That report was not rerun for this log entry.
+- Added `npm run db:migrate:deploy` in commit `2cbba1b` (22 November 2026, 14:14 +0800). It runs `prisma migrate deploy` with the production Prisma config. `docs/DATABASE.md` says to run that command by hand against a direct database address, and not to run the development migrate command or the demo seed against a hosted database. I did not run it against a hosted database on this day.
+- Rejected the published example values for `SESSION_SECRET` and `RISK_SERVICE_API_KEY` in commit `4a3fff2` (22 November 2026, 14:39 +0800). The Next.js app and the Python risk service both refuse those example strings. Tests cover that refusal.
+- Changed the production PostgreSQL pool default to one connection in commit `7bb7dea` (22 November 2026, 14:54 +0800). If `DATABASE_POOL_MAX` is unset in production, the app uses 1 rather than the driver default of 10. The pool-size tests use their own Vitest config and do not open a database.
+- Turned off the risk service's `/docs`, `/redoc`, and `/openapi.json` pages in commit `f0333a0` (22 November 2026, 15:28 +0800). The same commit states that a learner code sent to the service is not anonymous, and that a synthetic public demonstration must use HTTPS and must not receive real learner records. No Render service was created.
+- Stopped shared caches from storing `/export`, `/audit`, and `/handoff` in commit `8a0002e` (22 November 2026, 15:47 +0800). The proxy sends `Cache-Control: no-store` for those protected pages. The cookie check is still not the permission check.
+- Limited DEMO seed cleanup to known synthetic DEMO sign-in lockouts in commit `c0bdf78` (23 November 2026, 01:50 +0800). Reseeding the DEMO centre no longer deletes every lockout row. Lockouts for other centres, unknown accounts, and a shared network address stay. Those checks also use a Vitest config that does not open a database.
+- Strengthened learner PIN checks in commit `89cc577` (23 November 2026, 03:19 +0800). A PIN that is not four digits cannot open a session, including when the request skips the form, and that attempt still counts toward the lock. A new test records that resetting a PIN revokes that learner's existing session and that the audit row stores the field name `pinHash` only, not the old PIN or the new PIN. Signing the learner out on a PIN reset was already in the account code from 5 November 2026 (`29a483e`). Day 20 checked that behaviour and said so on the reset screen. The PIN is still four digits.
+- Corrected deployment, privacy, and setup notes in the same stretch of commits, including `README.md`, `docs/DATABASE.md`, `docs/DECISIONS.md`, `docs/PRIVACY.md`, `docs/RISK_MODEL.md`, and `services/risk_engine/README.md`. Commit `7f18465` (23 November 2026, 03:42 +0800) removed named organisations from the earlier outreach notes in this log and corrected the older description of the risk-service identifier. Calling that code anonymous was too strong. The service receives the centre's learner code.
+- Closed a teacher's current class access immediately when the account is switched off, in commit `bc0021e` (23 November 2026, 07:39 +0800). A date-only end still includes the whole UTC day, so a row that started that day would have stayed open until midnight. The commit adds `accessClosed` on `section_teachers` and sets it during the switch-off. Switching the account back on does not clear that flag. The audit row records whether an incoming teacher was named. It does not store that teacher's id. The handoff reports from that switch-off are part of this commit.
 
-### 23 and 26 November 2026 · Handoff and section assignments
+### What went wrong
 
-- On 23 November 2026, `bc0021e` closes a teacher's current class rows immediately when the account is switched off, including a row that started that UTC day.
+- The initial security review's production build failed twice while Next.js was still 16.4.2. Both failures were `SecurityFatalError`, and both stopped before the service-worker build. Those failures are not a passing build. The recorded response is the upgrade in `ce99436`. A later reported build under 16.4.6 passed. That report is under Verification. It was not rerun for this log entry, and it was made at `7f18465`, before the class-access commit `bc0021e`.
+- `npm audit` reported vulnerabilities in the dependency tree. The counts are under Verification. The later report still had an unresolved Effect and Prisma advisory. Day 20 did not clear it.
+- Gitleaks and pip-audit were not run. Those tools were not installed. Ruff was not part of the initial review. A later reported check did run Ruff, under Verification. A manual review of the tracked files in the review found no live secret. That manual look is not a complete automated secret scan.
+- Local checks during this work were also described as hitting an unavailable Prisma database and a server/client module-boundary failure. I could not find a commit from 22 or 23 November that records either failure or a fix for it. The separate Vitest configs for the pool-size tests and the DEMO lockout tests say those checks must not use the database setup, because that setup connects. That avoids needing a database for those two files. It does not show that an unavailable database was repaired, and it is not a passing run of the full database suite. This entry does not treat either local failure as a successful test.
+- The original Day 20 goal included a deployment and a release. No Vercel application, hosted PostgreSQL database, or Render risk service was created. No production migration and no demo seed were run against a hosted database.
+
+### What I learned
+
+- A passing test suite is not the same as a passing production build. The initial review had both, and the build failed.
+- An example secret printed in `.env.example` can be copied into a real deployment. Rejecting that exact published value is a small check. It does not prove that the real secret is strong.
+- One hosted copy of the site with the driver's default of 10 database connections can use up a small PostgreSQL allowance. The production default is now one connection per copy. The site still has to be pointed at a pooled address on purpose, and that hosted database did not exist on this day.
+- Ending a class with a date can leave access open for the rest of that UTC day. Immediate switch-off needs its own flag.
+- Finishing the 20 scheduled days is not the same as meeting every Phase 1 success criterion.
+
+### Verification
+
+These counts were reported during the Day 20 work. They were not rerun while this log entry was written. Automated checks and manual acceptance are separate. A passing automated run is not a completed attendance drill, a live cache check, a browser walkthrough, a hosted restore, or a deployment.
+
+**Initial security review.** Reported before the fixes, while Next.js was 16.4.2.
+
+- Vitest: 434 tests passed across 43 files.
+- Python risk-service pytest: 64 passed.
+- ESLint and TypeScript passed.
+- `npm run build` failed twice with `SecurityFatalError`, before the service-worker build.
+- `npm audit` reported unresolved dependency vulnerabilities: no critical findings, 8 high and 9 moderate across the full tree, and 3 high and 1 moderate in the production tree.
+- Gitleaks and pip-audit were not run because those tools were not installed.
+- A manual review of the tracked files found no live secret. That review was not a complete automated secret scan.
+
+**Intermediate verification.** Reported while the fixes were still in progress, including after the pool-size change and again after the risk-service documentation change. This is an intermediate result, not the final result.
+
+- Vitest: 443 tests passed across 45 files.
+- ESLint and TypeScript passed.
+
+**Later Day 20 verification.** Reported on 23 November 2026 at commit `7f18465`, before `bc0021e` closed class access. It is the latest automated report from that day's work. It does not include tests added in `bc0021e`, and it does not mean every security finding was fixed.
+
+- Vitest: 461 tests passed across 47 files. The suite used the isolated test database. It did not migrate or seed.
+- Python risk-service pytest: 67 passed.
+- ESLint and TypeScript passed.
+- `npm run build` passed under Next.js 16.4.6. It generated 50 pages, and the service-worker build wrote `public/sw.js` and precached 50 URLs.
+- Ruff passed for the risk-service `app` and `tests` folders.
+- `npm audit` reported 16 findings: 8 high and 8 moderate. These figures are from this later report. They are not the initial review's 8 high and 9 moderate.
+- `npm audit --omit=dev` reported 3 high findings. Those three findings were the same Effect chain through `prisma` and `@prisma/config`.
+- The production-relevant advisory was GHSA-7589-6fvf-x4pw, involving Effect 3.20.0 through `@prisma/config` 7.10.1. It was still unresolved. This report does not say that every vulnerability was fixed.
+- `pip-audit` was not installed and was not run.
+
+These automated results do not include the following as separate completed checks:
+
+- A timed attendance submission for 30 synthetic learners.
+- A live check of cache behaviour.
+- A browser walkthrough of all roles.
+- A hosted backup and restore drill.
+- A production deployment.
+
+### Final Day 20 result and Phase 1 decision
+
+The scheduled 20-day development cycle was completed on 23 November 2026. The full original Day 20 deployment and release goal was not achieved. The application was not deployed as a live public demonstration.
+
+The security review identified important improvements, and those improvements were committed on this branch. It also left unresolved requirements. No qualified external security or privacy review had been completed. A hosted backup and restore procedure had not been demonstrated. Phone storage remained unencrypted. The learner PIN remained four digits. The dependency findings from `npm audit`, and the privacy limits already recorded in the project, remained for later review. I do not claim that all security risks were fixed.
+
+The project was not considered production-ready, and it was not approved for real learner records. Rather than marking every Phase 1 success criterion complete, I closed the original 20-day schedule with deployment, external review, and operational readiness still outstanding. Further work would continue as post-plan development, based on further verification and on actual educator feedback. This decision describes the end of 23 November 2026. It does not describe later events.
+
+By the end of Day 20, all of the following were still true:
+
+- No Vercel application had been deployed.
+- No hosted PostgreSQL database had been provisioned.
+- No Render risk-service deployment had been created.
+- No production migration or demo seed had been run against a hosted database.
+- No qualified external security or privacy review had been completed.
+- A hosted backup and restore procedure had not been demonstrated.
+- Phone storage remained unencrypted.
+- The learner PIN remained four digits.
+- Dependency and privacy findings remained for later review.
+
+Day 20 closes the original 20-day development schedule. It does not mean that every Phase 1 success criterion was met or that the application was production-ready.
+
+## Follow-up development after the original 20-day schedule · recorded 30 November 2026
+
+This section was added from the Git history on `main` at `e1cf2f65c325b407d5aa4995e37fa7294e5fe700`. It records work after the original 20-day schedule. It is not a published release. `package.json` still says 0.1.0 as the starting project number. The 22 November Next.js upgrade and the 23 November class-access closure are in Day 20. The same branch was merged on 27 November 2026 in pull request #2 (`673f1e1`) and also contained the 26 and 27 November commits listed here.
+
+### 26 November 2026 · Section assignments
+
 - On 26 November 2026, `8e1ad54` puts staffed and unstaffed sections in one place, Manage section assignments. A section with no current teacher can be given an active teacher from that centre. That assignment does not create another handoff report.
 
 ### 27 November 2026 · Export screen and Backblaze B2
@@ -961,6 +1049,15 @@ This section was added from the Git history on `main` at `e1cf2f65c325b407d5aa49
 - Commit `2e533c1` adds the Export page controls that record a learner-level requirement and turn one off. The form asks for an explanation and an optional short reference. It does not ask for a funder name. The saved explanation cannot be edited. A learner-level download still needs the requirement to be active and a separate confirmation that the file is still sensitive and is not anonymous.
 - Commit `c970784` stores homework files and course PDFs and MP3s in one private Backblaze B2 bucket. Homework object names start with `submissions/`. Course files start with `course-resources/`. The application key is not in this repository.
 - A course PDF upload and a learner download of that file were checked by hand. Automated storage tests still use a stand-in. That hand check does not cover every homework file type, an interrupted homework upload, or every permission case on the live bucket.
+
+### 26–27 November 2026 · Additional handoff and course-file safeguards
+
+- Extended the teacher handoff workflow so a Centre Director explicitly selects the incoming teacher when preparing a handoff. Different sections can be reassigned to different eligible teachers.
+- Restricted incoming-teacher selection to active teachers at the same centre. Teachers cannot select or reassign another teacher themselves.
+- Preserved previous assignments, handoff notes, and reports, and added protection against generating duplicate handoff reports.
+- Added course-file upload safeguards for the private Backblaze B2 storage workflow. The server verifies file type, size, and checksum before saving the material record. PDF files are limited to 25 MB and MP3 files to 20 MB.
+- Kept course-resource uploads separate from learner homework submissions and prevented course materials still linked to timetable sessions from being deleted.
+- Focused handoff tests covered report generation, duplicate-trigger protection, assignment handling, and access rules. Seventeen targeted tests across two files and ESLint passed during the initial implementation checks. The live browser check was not completed during that initial test run because the local database could not be started at the time. This is not recorded as a completed manual browser test for those dates.
 
 ### 28 November 2026 · UX Stage 2
 
@@ -994,3 +1091,163 @@ The original screens treated a section as one course's class. A learner group ca
 - Legacy compatibility. `Section.courseId` and `SectionTeacher` are still in the schema. The seed and the one-offering mirror trigger still use `SectionTeacher`. New handoff and staffing paths do not. The two tables can disagree because a new offering assignment is not copied back. Older handoff packs with an empty offering id are not rewritten. Teachers cannot open them. Directors of that centre still can.
 
 The schema step is commit `dc4326c`. Authorization is `f19b0fa`. Director and administrator screens are `60c2dab`. Teacher workspaces are `03f00f1`. Learner subject visibility is `21b42d8`. Retired-subject timetable protection is `3900716`. The offering handoff, lesson links, and documentation follow those commits and were not given a commit in this note.
+
+## Follow-up development, acceptance testing, and v0.1.0 release · 30 November–18 December 2026
+
+This section records work after the original 20-day schedule. It includes the separate Day 1–Day 2 acceptance plan, continued UX work, preparation for stakeholder discussions, features requested by learning-centre stakeholders, and the first educator-feedback release. It does not imply that the application was deployed for production use or approved for real learner records.
+
+### 30 November 2026 · Day 1 acceptance checks
+
+This was Day 1 of a separate acceptance-testing plan, not Day 1 of the original 20-day development schedule.
+
+- Reviewed the automated testing baseline and corrected documentation that no longer matched the implementation.
+- Checked corrupt-file validation and the handling of invalid files.
+- Checked attendance correction records, including their linkage and ordering.
+- Reviewed timetable integrity and the related validation rules.
+- Ran the focused tests for the areas covered by the Day 1 checklist.
+- The maintainer later confirmed that all Day 1 manual checks passed. This is a retrospective confirmation; individual screenshots and a separate detailed test log were not retained here.
+
+The broader baseline recorded at commit `e1cf2f6` was 596 Vitest tests across 72 files, 67 Python risk-service tests, ESLint, and a production build. These baseline results should not be confused with the individual Day 1 acceptance checks.
+
+### 1–3 December 2026 · Further learner experience and UX refinement
+
+- Continued reviewing the learner experience with Claude, focusing on how learners could understand their weekly timetable and identify work they needed to complete.
+- Refined the learner home around a weekly timetable and a clearer work-to-do area.
+- Improved learner-facing widgets, dark-mode presentation, and contrast.
+- Commit `b62511f` added the learner weekly timetable and work-to-do improvements. Commit `655e03d` followed with learner-widget and visual refinements. The work was merged through pull request #19, merge commit `73f6e22`.
+- The later compact learner-home and timetable polish was recorded in commit `2a29bfb` on 4 December. It is not treated as a separate course-offering architecture change.
+
+The aim was to make the learner home more useful for everyday learning rather than simply displaying administrative information.
+
+### 4 December 2026 · Day 2 acceptance testing
+
+This was Day 2 of the separate acceptance-testing plan. It was not Day 2 of the original 20-day development schedule.
+
+The Day 2 work covered the main operational risks identified for an educator-feedback release:
+
+- **Offline attendance:** Tested attendance for 30 synthetic learners, including saving locally, reloading, synchronizing, and checking that records were not duplicated. The functional checks were reported as successful, but the strict target for completing the operation within two minutes was not established.
+- **Grade and progress-note conflicts:** Tested conflicting edits from two browser sessions. The checks confirmed that the conflict was surfaced and that the competing changes could be preserved and resolved rather than silently overwriting one another.
+- **Homework uploads:** Tested supported image and PDF formats, invalid or oversized files, interrupted-upload recovery, duplicate handling, private storage, and access restrictions. These checks were reported as successful.
+- **Shared-device isolation:** Checked that signing out and switching accounts did not expose the previous account's information in the tested desktop workflow.
+- **Android:** Checked sign-in and navigation on an Android phone using local HTTPS. Android offline attendance synchronization was not conclusively demonstrated, so successful Android navigation should not be treated as proof that the complete offline synchronization workflow worked on Android.
+- **Backup and restore:** Restored a custom-format PostgreSQL backup into an isolated PostgreSQL 18.7 test instance on port 55432. The restored database contained 39 public tables, and the checked row counts matched. This was an isolated restore drill, not a production recovery test or a byte-for-byte verification of every database object.
+- **Role-based workflows:** Reviewed the relevant Director, teacher, and learner demonstration workflows.
+
+These results were reported by the maintainer as completed manual checks. The available record does not include a full set of screenshots, device logs, or a retained restore artifact. The restore result therefore demonstrates the tested isolated recovery procedure, not a production backup and disaster-recovery capability.
+
+### 13–14 December 2026 · Preparation for the Metadarsi discussion
+
+- Prepared a synthetic risk-scoring demonstration using the existing Python FastAPI risk service and the LMS Director's Check-in Suggestions page.
+- Added an idempotent synthetic demo-data command so the demonstration cases could be prepared without replacing the existing DEMO centre data.
+- Prepared examples covering High, Watch, below-threshold, and insufficient-data outcomes. The demonstration retained the existing scoring approach: absence pattern, missing work, and grade trend, with Watch beginning at 40 and High at 70.
+- Kept the risk feature framed as a prompt for supportive human review. The scores do not make automatic decisions about learners.
+- Refined the Director's Check-in Suggestions page with clearer summary information, filters, ordering, compact learner cards, and expandable details. The insufficient-data section was kept separate so missing evidence would not be presented as a reassuring score.
+- Revised the teacher attendance interface to make learner status, absence reasons, summary counts, and saving actions easier to understand.
+- Ran a responsive UX sweep at 375, 768, and 1366 pixels in light and dark themes. The reviewed pages showed no horizontal overflow at 375 pixels. Some routes were skipped because the required credentials or data were unavailable.
+- Six targeted tests for the check-in interface passed. The related attendance tests also passed.
+
+At that stage, the broader suite reported 748 passing tests and four failures. The final build result for this particular preparation stage was not retained in the available record, so this entry does not claim that its production build passed. The successful checks above are the focused tests and responsive review actually recorded.
+
+The work was preparation for the Metadarsi discussion. No meeting outcome or agreement to adopt or pilot the system is recorded here.
+
+### 14–15 December 2026 · Grant report readability improvement
+
+- Reviewed the grant-report experience and identified that the existing export-oriented presentation was difficult to read as a report.
+- Improved the on-screen report presentation so the main figures and reporting period were easier to identify.
+- Organised the information into clearer sections, including headline figures, totals, age groups, gender breakdowns, and privacy or interpretation notes.
+- Improved labels and the distinction between the readable report and its downloadable CSV and PDF outputs.
+- Reviewed the download flow and removed confusing competing actions so the report experience was easier to follow.
+- Kept the underlying calculations, privacy safeguards, permission rules, and suppression requirements separate from the presentation changes. The readability work was not intended to change how grant-report figures were calculated.
+
+The report was reviewed through the application during this work. This entry does not assign a new automated test count or claim a separate merge commit for the readability changes.
+
+### 16–17 December 2026 · MRLC feedback, Family Portal, Myanmar localization, and Spreadsheet Tools
+
+#### Stakeholder feedback
+
+On 16 December, the project was presented to the head and a teacher at Myanmar Refugee Learning Centre (MRLC). MRLC had not decided whether to adopt or pilot the system and asked for time to consider it.
+
+The feedback identified three important needs:
+
+- A parent or guardian view of a child's learning information and progress.
+- A Myanmar-language option alongside English.
+- Spreadsheet-compatible export, printing, and import, because centres already use spreadsheets and may find a move to a learning management system difficult.
+
+Spreadsheet-related feedback also came from the Metadarsi and MRLC discussions.
+
+#### Parent and guardian portal
+
+- Implemented a separate Parent role and guardian-to-learner links managed by centre staff.
+- Added a separate parent sign-in route at `/sign-in/parent`. Parents do not publicly register themselves, and parent accounts use a separate sign-in route from staff and learners.
+- Restricted parents to the children linked to their accounts.
+- Provided read-only access to the linked children's attendance, settled learning results, homework submission status, and timetable.
+- Kept private staff notes, risk information, handoff reports, and staff-only information outside the parent experience.
+- Kept the parent interface separate from the ordinary staff dashboard, without the staff sidebar and operational interface elements.
+
+The initial Parent Portal and Myanmar localization implementation was merged through pull request #23 on 16 December 2026, at merge commit `174a733`. The feature commit was `7211c9f`, with the message `feat: add family portal with Myanmar localization`.
+
+#### Family Update user experience
+
+- Reviewed the parent homepage and child overview from the perspective of parents with limited experience using digital systems, small phones, shared Android devices, and inconsistent internet access.
+- Compared three different design directions. The selected approach used a **Family Update** homepage as its foundation, included a **Coming up** section, and used subject grouping as a secondary way to organise information.
+- Reviewed the implementation against the proposed designs and identified areas where the hierarchy, attendance explanation, marked-work status, waiting-for-marking status, and homework information could be clearer.
+- Refined the child overview to put useful information first, followed by supporting records. The design work distinguished upcoming classes, attendance so far, marked work, and homework rather than presenting them as interchangeable measures of progress.
+- Kept data and privacy safeguards central to the design. An absent attendance record was not treated as proof that a class took place or that a learner was absent. Attendance denominators were not to be invented where held sessions could not be verified. Homework and results were not combined unless they referred to the same assignment. Teacher comments, recommendations, goals, and progress claims were not fabricated.
+- Continued reviewing the parent homepage cards, desktop page layout, mobile controls, language and sign-out placement, and parent-friendly wording.
+- The maintainer recalls manually checking the Family Update refinements. Related automated checks included 31 tests across five files, TypeScript, ESLint, and a production build that completed with 76 pages.
+
+The initial Parent Portal merge is confirmed in the Git history. The available commit record does not establish a separate merge commit for every later Family Update layout refinement, so this entry records those refinements as implemented and checked without assigning them a separate merge.
+
+#### Myanmar localization
+
+- Added the English and Myanmar language choice using the `lms-locale` cookie, with `en` and `my` locale values.
+- Kept the design and page structure consistent while adjusting text to fit the interface.
+- Treated the Myanmar wording as draft localization. It still requires review by a native Myanmar-speaking educator before it can be described as validated or fully approved.
+
+#### Spreadsheet Tools
+
+- Implemented the first and second phases of Spreadsheet Tools in response to stakeholder feedback.
+- Added spreadsheet-compatible workflows intended to make it easier for centres to work with existing records and gradually adopt the LMS.
+- Completed the recorded manual checks for both phases, and merged the work.
+
+These features were developed in response to stakeholder needs. They do not indicate that MRLC or Metadarsi had approved a deployment or committed to a pilot.
+
+### 18 December 2026 · Day 2 close-out and v0.1.0 educator-feedback release
+
+The Day 2 acceptance work from the separate testing plan was brought to its release close-out. Remaining automated test and lint failures were addressed before the first version was tagged for educator feedback.
+
+#### Final automated verification
+
+At commit `f0e6db4`, the final release verification reported:
+
+- `npm test`: **829 tests across 104 test files passed**.
+- `npm run test:db`: **829 tests across 104 test files passed**.
+- Python risk-service pytest: **67 passed**.
+- TypeScript checks passed.
+- ESLint passed without warnings.
+- The production build passed and generated 76 pages.
+- The service-worker build completed with 68 URLs in its precache, approximately 1.84 MB.
+
+These are the recorded final verification results for the release work. They do not replace the separate manual acceptance checks described above.
+
+#### Release and publication
+
+- Created the `v0.1.0` release tag at commit `324a805`, the merge of pull request #26.
+- Prepared the educator-feedback release notes in `docs/releases/v0.1.0.md`.
+- Completed the subsequent publication-copy updates to the README, changelog, and release notes through pull request #27. The merge commit was `63b885e` on 18 December 2026.
+- The `v0.1.0` tag remains at `324a805`; the later publication-copy merge did not move or retag it.
+
+#### Release scope and limitations
+
+Version 0.1.0 was prepared as an **educator-feedback release**, not as a public production deployment.
+
+At release:
+
+- No real-centre pilot or adoption decision had been confirmed.
+- No production hosting environment or production database had been established.
+- The Python risk service had not been deployed as a production service.
+- No qualified independent security or privacy audit had been completed.
+- The isolated backup and restore drill did not establish production disaster-recovery readiness.
+- Myanmar translations remained subject to native educator review.
+
+The release marks the first version prepared for external educator feedback. It does not mean that the system was production-ready or approved for real learner records.
