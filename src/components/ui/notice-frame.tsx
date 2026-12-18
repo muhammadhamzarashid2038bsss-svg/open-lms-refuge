@@ -43,9 +43,17 @@ export function NoticeFrame({
 }) {
   const [phase, setPhase] = useState<"show" | "leave" | "gone">("show");
   const [hold, setHold] = useState<Hold>({ hover: false, focus: false, hidden: false });
+  const [shownFor, setShownFor] = useState({ watch, autoMs });
   const remaining = useRef(autoMs ?? 0);
+  const countedFor = useRef({ watch, autoMs });
   const started = useRef(0);
   const shell = useRef<HTMLDivElement>(null);
+  // A new message, or a new wait, brings a dismissed notice back. This is
+  // adjusted while rendering so the timer starts from the new message.
+  if (shownFor.watch !== watch || shownFor.autoMs !== autoMs) {
+    setShownFor({ watch, autoMs });
+    setPhase("show");
+  }
 
   const dismiss = useCallback(() => {
     if (fromQuery) clearNoticeQuery();
@@ -59,11 +67,6 @@ export function NoticeFrame({
   }, [fromQuery]);
 
   useEffect(() => {
-    remaining.current = autoMs ?? 0;
-    setPhase("show");
-  }, [watch, autoMs]);
-
-  useEffect(() => {
     if (phase !== "show") return;
     const node = shell.current;
     if (!node) return;
@@ -73,6 +76,10 @@ export function NoticeFrame({
 
   useEffect(() => {
     if (phase !== "show" || autoMs === null) return;
+    if (countedFor.current.watch !== watch || countedFor.current.autoMs !== autoMs) {
+      countedFor.current = { watch, autoMs };
+      remaining.current = autoMs;
+    }
     if (hold.hover || hold.focus || hold.hidden) return;
     if (remaining.current <= 0) {
       dismiss();

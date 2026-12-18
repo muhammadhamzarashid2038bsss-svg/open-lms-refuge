@@ -1,9 +1,21 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./button";
 import { useT } from "@/components/i18n/locale-provider";
+
+function ignoreStore(): () => void {
+  return () => {};
+}
+
+function browserMounted(): boolean {
+  return true;
+}
+
+function serverUnmounted(): boolean {
+  return false;
+}
 
 function focusableIn(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])")].filter(
@@ -41,12 +53,13 @@ export function ConfirmDialog({
   const panelRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const onCancelRef = useRef(onCancel);
-  const [mounted, setMounted] = useState(false);
-  onCancelRef.current = onCancel;
+  // The dialog is drawn on document.body. The server has no document, so the
+  // first render stays empty and the portal appears only in the browser.
+  const mounted = useSyncExternalStore(ignoreStore, browserMounted, serverUnmounted);
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
+    onCancelRef.current = onCancel;
+  }, [onCancel]);
 
   useEffect(() => {
     if (!open) return;
