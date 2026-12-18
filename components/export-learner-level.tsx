@@ -16,7 +16,11 @@ export function LearnerLevelNotice({
 }) {
   return (
     <div className="flex flex-col gap-3 rounded-lg border-4 border-zinc-950 p-3">
-      <Alert variant="warning" title="Check this">{warning}</Alert>
+      <Alert variant="warning" title="Check this">
+        {/* The sentence itself is the alert. A status panel can be missed on a
+            shared phone, and this file is still sensitive even after names are removed. */}
+        <span role="alert" className="font-medium">{warning}</span>
+      </Alert>
       <FormField id="learner-level" label={confirmationLabel} error={error || undefined}>
         <input className="mt-1 size-6 shrink-0" type="checkbox" name="learnerLevelConfirmed" value="yes" />
       </FormField>

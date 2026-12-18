@@ -138,6 +138,9 @@ export async function setAccountActive(
   userId: string,
   active: boolean,
   incomingTeacherId: string | null = null,
+  // One clock for the switch-off and the handoff. A future class stays future
+  // only when this instant is before that class. Callers omit it and get now.
+  now = new Date(),
 ): Promise<Result> {
   const target = await prisma.user.findUnique({
     where: { id: userId },
@@ -154,7 +157,6 @@ export async function setAccountActive(
   if (!active && target.role === "TEACHER") {
     try {
       return await prisma.$transaction(async (tx) => {
-        const now = new Date();
         const updated = await tx.user.updateMany({
           where: { id: target.id, active: true, role: "TEACHER" },
           data: { active: false, deactivatedAt: now },
@@ -189,7 +191,7 @@ export async function setAccountActive(
   // stays closed, including later the same UTC day.
   await prisma.user.update({
     where: { id: target.id },
-    data: { active, deactivatedAt: active ? null : new Date() },
+    data: { active, deactivatedAt: active ? null : now },
   });
   if (!active) await revokeSessionsForUser(target.id);
   await prisma.auditLog.create({
