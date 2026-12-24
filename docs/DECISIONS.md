@@ -188,6 +188,8 @@ This log describes the system on `main` at the start of Day 18, commit `0d2acd0`
 
 ## 16. CourseOffering is the teaching relationship
 
+This is the current teaching rule. Decision 15 is the earlier expand step.
+
 **Decision:** `CourseOffering` is the record that says which subject a learner group is studying. `OfferingTeacher` is the record that says who teaches that subject, and for which dates. A handoff pack belongs to one offering. Staffing is counted per offering. A timetable lesson is checked against the offering that was opened. Learner group cards list each active offering. `Section.courseId` and `SectionTeacher` stay in the database. They are not the authority for those screens.
 
 **Why:** A group can study English and mathematics at the same time. A section-wide teacher row cannot say who teaches which subject, and a section-wide handoff would mix two subjects' grades and notes. Ending a teacher's English assignment must not remove their mathematics assignment. An older pack with an empty `offeringId` can contain more than one subject. Inventing an offering for that pack would hide the mix, so those packs are left unchanged. A teacher is not allowed to open one. A director of the centre still can.
@@ -206,6 +208,6 @@ This log describes the system on `main` at the start of Day 18, commit `0d2acd0`
 
 - `docs/architecture.md` — diagrams of the running system, and the places where an older sentence disagrees with the code.
 - `docs/DATABASE.md` — table-by-table guide.
-- `docs/STORAGE.md` — private homework files, and the bucket that is not created yet.
+- `docs/STORAGE.md` — private homework files. That page records that the private Backblaze bucket already exists.
 - `docs/PRD.md` — the original requirements. It is not a claim that every line is built.
 - `docs/DEV_LOG.md` — the day-by-day notes cited above.

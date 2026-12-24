@@ -10,7 +10,7 @@ The Day 14–15 risk score is a different calculation. This dashboard does not p
 
 The server checks every section and every learner before it returns numbers.
 
-- A teacher sees sections assigned to them today. The assignment has a start date and an optional end date. An ended assignment does not grant access.
+- A teacher sees a learner group when they have a current offering assignment in that group today. `assignedSectionIds` is built from those current `OfferingTeacher` rows, not from the older `SectionTeacher` table. The assignment has a start date and an optional end date. An ended assignment does not grant access. The performance page is still opened for the group. It is not a separate page for each subject.
 - A director sees every section in their own center.
 - A learner, an admin, a switched-off account, and a director from another center receive no performance data.
 - A guessed section id or learner id returns the same empty result as a missing page.

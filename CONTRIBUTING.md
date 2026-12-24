@@ -1,6 +1,6 @@
 # Contributing
 
-Open LMS Refuge is a prototype learning system for community learning centres that teach refugee learners. It favours offline attendance, small uploads, and collecting as little personal information as possible.
+Open LMS Refuge is a prototype learning system for community learning centres that teach refugee learners. It favours offline attendance, small uploads, and collecting as little personal information as possible. A learner group and a subject offering are separate records. Parents sign in on a separate page and see only the children linked to that account.
 
 Contributions are welcome. There is no separate issue tracker, maintainer team, or code of conduct in this repository yet. Open a GitHub issue or a pull request on the repository you cloned, or write to the person who shared the project with you.
 

@@ -1,6 +1,6 @@
 # Architecture
 
-This page describes the system that is built on `main` at the start of Day 18 (commit `0d2acd0`, 2026-11-16). It was checked against the Prisma schema, the phone storage code, the sync and export modules, and the tests named under each diagram. The private-file notes below were updated on 27 November 2026, after Backblaze B2 was connected. The teaching relationships in Diagram 5 were updated in December 2026 for course offerings. Sync, storage, and export descriptions stay the Day 18 picture unless a later sentence says otherwise. This page is not a release note.
+This page began as a description of the system on `main` at the start of Day 18 (commit `0d2acd0`, 2026-11-16). Diagrams 1 to 4 still describe phone storage, attendance sync, version-vector conflicts, and the donor export. This pass checked only the statements named below against the current schema and the named source files. It is not a new review of every diagram or of the whole architecture. The private-file notes were updated on 27 November 2026, after Backblaze B2 was connected. Diagram 5 and the teaching sentences were updated for course offerings and guardian links. Sync, storage, and export descriptions stay the earlier picture unless a later sentence says otherwise. This page is not a release note.
 
 A feature that appears in `docs/PRD.md` is included here only when the code does it. Planned work is named as planned. The table guide in `docs/DATABASE.md` still explains each table. The three diagrams on that page are a subset. This page is the full picture.
 
@@ -66,6 +66,8 @@ flowchart TD
 
 `localDeviceId` is an id this browser created. It is not a hardware serial number. It is also the id the server stores in the `Device` table when the phone first syncs.
 
+The language choice is not one of these stores. It is the `lms-locale` cookie, with the values `en` or `my`. The cookie is not `httpOnly`, so the phone can remember the choice when the network is down. An unknown value is shown as English. The cookie is not a permission and it is not a learner record. These phone-storage diagrams do not describe the parent portal. Parent pages are rendered on the server from the children linked to that parent.
+
 The migration from localStorage into IndexedDB uses three states: `none`, `pending`, and `verified`. Only `verified` may be used. The two stores cannot be saved in one step, so the copy is written, read back, and marked verified only when it matches. A crash leaves the previous status in place. If the localStorage text changes after verification, the phone stops. New attendance, grades, notes, files, and locks are written only in IndexedDB after that point.
 
 ### Sign-in and sign-out
@@ -126,7 +128,7 @@ flowchart TD
 
   pack --> post["POST /api/sync, at most 4 batches per run"]
   post --> serverAuth["Server reads the sealed session and loads the account"]
-  serverAuth --> checks["Check center, assigned class, active enrollment, reason, and correction link"]
+  serverAuth --> checks["Check center, offering permission, active enrollment, reason, and correction link"]
   checks --> idem{"clientEventId already stored?"}
 
   idem -->|"No"| insert["Insert AttendanceRecord. syncedAt is server time. Trigger rejects updates."]
@@ -221,7 +223,7 @@ The teacher chooses the shown copy, the other copy, or a merged value. The store
 - `KEPT_OTHER_VERSION` when it matches the other copy.
 - `MERGED` when it matches neither.
 
-Only an active teacher assigned to that section can resolve the conflict. A director, another center, or a deactivated account is refused, and no audit row is written for the refusal. The audit metadata holds ids and the resolution name. It does not hold the grade text or the note text.
+Only an active teacher with edit rights on the offering of that grade or progress note can resolve the conflict. A director is refused, even for their own centre. Another centre, or a deactivated account, is also refused. No audit row is written for the refusal. The audit metadata holds ids and the resolution name. It does not hold the grade text or the note text.
 
 While the conflict is open, another edit that would accept or conflict again is returned as `conflict_open` and is not applied. After resolution, a later edit can build on the merged vector. Both original version rows remain.
 
@@ -309,6 +311,8 @@ The leakage scan in `tests/support/export-leakage.ts` runs in tests. It searches
 
 Checked by `tests/export.test.ts`.
 
+Spreadsheet Tools do not use this pipeline. A roster, attendance, or gradebook CSV, and the matching print view, contain real names and learner codes. They are an operational export for a teacher or director who may see that subject. They are not pseudonymized, and they are not the donor file.
+
 ## Diagram 5 — Database entities
 
 The diagram uses the Prisma model names. A primary key is marked `PK`. A foreign key is marked `FK`. Cardinality is the relationship the database enforces.
@@ -318,7 +322,7 @@ These names in the requirements are not separate models:
 - Attendance history is more rows in `AttendanceRecord`. A correction inserts a new row. `clientEventId` is unique. There is no version vector on attendance.
 - Version history for editable records is `GradeEntryVersion` and `ProgressNoteVersion`.
 - Submission metadata is columns on `Submission`: size, MIME type, SHA-256 checksum, private storage key, and upload state. The bytes are not in PostgreSQL. `FileUploadQueueItem` is the server retry row. It has no link to `JsonSyncBatch`.
-- The timetable is `ClassSession`. There is no second weekly table. A meeting belongs to one course offering. Weekday and clock time are read from `startsAt` and `endsAt` in the center timezone. Saved instants stay in UTC. A donor export uses that same timezone when it turns the reporting period and those instants into calendar dates. Three checks refuse a clash: the same subject cannot overlap itself, the same learner group cannot be in two classes at once, and one teacher cannot be booked twice, including a class that remains on a retired subject when that assignment still covers the day and the class was not cancelled. The save locks the offering, the group, and the teacher for that transaction. Adjacent classes are allowed. A cancelled class does not block.
+- The timetable is `ClassSession`. There is no second weekly table. A meeting belongs to one learner group. `offeringId` names the subject offering and may be empty on an older row. Weekday and clock time are read from `startsAt` and `endsAt` in the center timezone. Saved instants stay in UTC. A donor export uses that same timezone when it turns the reporting period and those instants into calendar dates. Three checks refuse a clash: the same subject cannot overlap itself, the same learner group cannot be in two classes at once, and one teacher cannot be booked twice, including a class that remains on a retired subject when that assignment still covers the day and the class was not cancelled. The save locks the offering, the group, and the teacher for that transaction. Adjacent classes are allowed. A cancelled class does not block.
 - `JsonSyncItem.entityId` and `AuditLog.entityId` are identifiers copied onto the row. They are not foreign keys, so the diagram does not draw them as relationships.
 - `LessonProgress`, handoff reports, risk flags, skill tags, and login throttles are real tables. They are listed after the diagram so this picture can stay on the sync, teaching, and export relationships.
 
@@ -333,10 +337,15 @@ erDiagram
   Center ||--o{ AuditLog : "records"
   Center ||--o{ JsonSyncBatch : "receives"
   Center ||--o{ DeviceHandover : "notes a release"
+  Center ||--o{ Section : "owns groups"
+  Center ||--o{ GuardianLink : "records links"
 
   User ||--o| LearnerProfile : "student account"
   User ||--o{ AuthSession : "signs in"
   User ||--o{ OfferingTeacher : "teaches"
+  User ||--o{ SectionTeacher : "legacy group row"
+  User ||--o{ GuardianLink : "parent account"
+  User ||--o{ GuardianLink : "created the link"
   User ||--o{ AttendanceRecord : "records"
   User ||--o{ GradeEntry : "records mark"
   User ||--o{ Submission : "submits"
@@ -354,14 +363,18 @@ erDiagram
   LearnerProfile ||--o{ GradeEntry : "receives"
   LearnerProfile ||--o{ Submission : "uploads"
   LearnerProfile ||--o{ ProgressNote : "noted about"
+  LearnerProfile ||--o{ GuardianLink : "linked child"
 
-  Course ||--o{ CourseOffering : "taught as"
-  Section ||--o{ CourseOffering : "studies"
+  Course ||--o{ CourseOffering : "subject taught as"
+  Section ||--o{ CourseOffering : "group studies"
   Section ||--o{ Enrollment : "includes learners"
-  CourseOffering ||--o{ OfferingTeacher : "staffed by"
-  CourseOffering ||--o{ ClassSession : "meets"
-  CourseOffering ||--o{ Assignment : "sets work"
-  CourseOffering ||--o{ ProgressNote : "notes"
+  Section ||--o{ SectionTeacher : "legacy staffing"
+  Section ||--o{ ClassSession : "group meeting"
+  Section ||--o{ Assignment : "group task"
+  CourseOffering ||--o{ OfferingTeacher : "dated teachers"
+  CourseOffering |o--o{ ClassSession : "optional subject meeting"
+  CourseOffering |o--o{ Assignment : "optional subject task"
+  CourseOffering |o--o{ ProgressNote : "optional subject note"
   CourseOffering |o--o{ HandoffReport : "one transition pack"
   Course ||--o{ Resource : "course-wide file"
   CourseOffering |o--o{ Resource : "optional subject file"
@@ -406,6 +419,51 @@ erDiagram
     string role
     boolean active
   }
+  GuardianLink {
+    uuid id PK
+    uuid guardianUserId FK
+    uuid learnerId FK
+    uuid centerId FK
+    datetime revokedAt
+  }
+  Course {
+    uuid id PK
+    uuid centerId FK
+    string code
+  }
+  Section {
+    uuid id PK
+    uuid centerId FK
+    uuid courseId FK
+    string name
+  }
+  CourseOffering {
+    uuid id PK
+    uuid sectionId FK
+    uuid courseId FK
+    boolean active
+  }
+  OfferingTeacher {
+    uuid id PK
+    uuid offeringId FK
+    uuid teacherId FK
+    date startsOn
+    date endsOn
+    boolean accessClosed
+  }
+  SectionTeacher {
+    uuid id PK
+    uuid sectionId FK
+    uuid teacherId FK
+    date startsOn
+    date endsOn
+  }
+  Resource {
+    uuid id PK
+    uuid courseId FK
+    uuid sectionId FK
+    uuid offeringId FK
+  }
   LearnerProfile {
     uuid id PK
     uuid userId FK
@@ -423,6 +481,7 @@ erDiagram
   ClassSession {
     uuid id PK
     uuid sectionId FK
+    uuid offeringId FK
     datetime startsAt
     string status
   }
@@ -526,7 +585,8 @@ Other implemented models, with the same schema file as the source:
 | Model | What it is |
 | --- | --- |
 | `LessonProgress` | One status per learner per class session. Seed and tests write it. Handoff can read it. No phone sync writer was found. |
-| `HandoffReport`, `TransitionProfile`, `TransitionProfileNote` | The pack built when a teacher leaves or a section is reassigned. Note text stays in `ProgressNote` and is linked. |
+| `HandoffReport`, `TransitionProfile`, `TransitionProfileNote` | The pack built for one course offering when a teacher leaves or that subject assignment ends. An older pack with no offering is left unchanged. Note text stays in `ProgressNote` and is linked. |
+| `GuardianLink` | One parent account linked to one learner. The link is usable only while `revokedAt` is empty. |
 | `RiskScoringRun`, `RiskFlag` | One director-triggered scoring pass and the suggested check-ins. The Python service receives a learner code and numbers. |
 | `CenterSkillTag` | A center-owned skill category. New notes store the tag id. |
 | `LoginThrottle` | A counter keyed by a hash of an email, learner code, or network address. Five failures lock that key for 15 minutes. |
@@ -557,4 +617,6 @@ Conflicts: `lib/sync/version-vector.ts`, `lib/data/sync-records.ts`, `lib/data/c
 
 Export: `lib/export/run.ts`, `lib/export/aggregate.ts`, `lib/export/pseudonym.ts`, `lib/export/suppression.ts`, `lib/export/whitelist.ts`, `lib/export/guard.ts`, `lib/export/secret.ts`, `app/api/export/route.ts`, `tests/support/export-leakage.ts`.
 
-Schema and migrations: `prisma/schema.prisma`, `prisma/migrations/20261103203626_phase1_init/migration.sql`, `prisma/migrations/20261109120000_conflict_resolution_links/migration.sql`, `prisma/migrations/20261113160000_funder_requirements/migration.sql`.
+Schema and migrations: `prisma/schema.prisma`, `prisma/migrations/20261103203626_phase1_init/migration.sql`, `prisma/migrations/20261109120000_conflict_resolution_links/migration.sql`, `prisma/migrations/20261113160000_funder_requirements/migration.sql`, `prisma/migrations/20261202160000_course_offering_expand/migration.sql`, `prisma/migrations/20261203140000_independent_learner_groups/migration.sql`, `prisma/migrations/20261203141000_section_centre_checks/migration.sql`, `prisma/migrations/20261203150000_offering_resource_course/migration.sql`, `prisma/migrations/20261216170000_parent_guardian_links/migration.sql`.
+
+Offering and parent checks named in this pass: `lib/auth/load-actor.ts`, `lib/auth/offering-access.ts`, `lib/data/sync-attendance.ts`, `lib/data/conflicts.ts`, `lib/auth/permissions.ts`, `lib/data/guardians.ts`, `lib/data/parent-portal.ts`, `lib/i18n/locale.ts`, `lib/spreadsheet/access.ts`.

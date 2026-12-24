@@ -11,6 +11,8 @@ This page is for a teacher using Open LMS Refuge on a shared phone. The words in
 
 You then see your teacher home. It says you only see sections assigned to you.
 
+Parents do not use this sign-in. They use a separate parent sign-in. The screen can also switch between English and a Myanmar draft. The Myanmar wording has not been reviewed by a native Myanmar-speaking educator.
+
 ## Move around
 
 The top of the page has **Home**, **My sections**, **Attendance**, and **Gradebook**.
@@ -24,7 +26,7 @@ The home page has cards for those same jobs: saving a grade or note, reviewing c
 ## Find your section
 
 1. Tap **My sections**.
-2. Each card shows the section name and the course name.
+2. Each card is one subject. It shows the section name and the course name.
 3. Tap **Timetable**, **Gradebook**, or **Performance**.
 
 Learners have a different home page. Theirs has **Today's classes**.

@@ -35,33 +35,24 @@ The backlog distinguishes between:
 
 ### 3. Consolidated Weekly Timetable for Learners
 
-**Observation:** Learners currently access timetables through individual section or course pages. They may need to navigate through several pages to see their complete weekly schedule.
+**Observation:** This item asked for the learner's week in one place. The learner home now loads that week through `listLearnerWeek` in `app/(signed)/student/page.tsx`. A subject page still opens that subject's own timetable.
 
-**Possible improvement:** Provide a separate "My Weekly Timetable" option on the learner homepage. It should show all sessions from every section or course in which the learner is enrolled.
+**Status:** Implemented for the learner home week board. A further redesign of that board is not required by this item.
 
-Keep the existing individual section timetable access for learners who want to view a particular course or section.
-
-**Reason:** This makes the timetable easier to find and allows learners to see their complete weekly schedule in one place.
-
-**Priority:** Medium  
-**Status:** Not implemented
-
-*Note: This combines the previous Consolidated Timetable and Direct Weekly Timetable Access items to avoid duplication.*
+*Note: This combines the previous Consolidated Timetable and Direct Weekly Timetable Access items. The "not implemented" status was the status when the item was written. The December learner-home work superseded it.*
 
 ### 4. Detect Scheduling Conflicts Between Sections
 
-**Observation:** The current timetable prevents overlapping sessions within the same section. However, it may allow two different sections to schedule sessions at the same time.
+**Observation:** The timetable save refuses an overlap of the same subject, the same learner group, or the same teacher. A non-cancelled class on a retired subject still occupies that teacher when the assignment covers the day. The check is in `lib/data/timetable.ts`.
 
-**Possible improvement:** Introduce additional scheduling conflict checks across sections. In particular, the system should prevent a teacher assigned to multiple sections from being scheduled to teach two sessions at the same time.
+**What remains:** The timetable has no room column, so it cannot refuse two classes in the same room. A room check would be new work if a centre later stores rooms.
 
-If physical classrooms are introduced later, the system could also check whether the same room has been assigned to overlapping sessions.
-
-**Priority:** High before a real pilot  
-**Status:** Not implemented
+**Priority:** Room check only, if rooms are added
+**Status:** Teacher double-booking protection is implemented. A room clash check is not implemented.
 
 ### 5. Review Timetable Overlap Protection Against Simultaneous Submissions
 
-**Observation:** The current implementation checks for overlapping sessions within the same section. However, the behavior when two teachers submit overlapping sessions at almost the same time has not been verified.
+**Observation:** The timetable save already refuses an overlap of the same subject, the same group, or the same teacher, and the transaction is written to lock those rows. A separate check of two people saving an overlapping class at the same moment has not been recorded.
 
 **Possible improvement:** Review whether simultaneous timetable submissions could bypass the existing overlap checks. Ensure that the system reliably prevents conflicting sessions, even when multiple users create sessions at the same time.
 
@@ -257,9 +248,9 @@ Before real learner information is introduced:
 
 - Complete a specialist privacy and security review of local IndexedDB data, shared-device isolation, session expiry, logout and handover behavior.
 - IndexedDB is not encrypted by default, and browser storage can still be evicted. [PRIVACY.md](PRIVACY.md) says so. The specialist review of that storage is still outstanding.
-- Confirm the retention and recovery policy for unsynchronized attendance, grades, notes, and homework files. The application does not implement real learner erasure or a retention procedure. No successful database restore has been demonstrated.
+- Confirm the retention and recovery policy for unsynchronized attendance, grades, notes, and homework files. The application does not implement real learner erasure or a retention procedure. On 4 December 2026 the maintainer reported an isolated PostgreSQL 18.7 restore drill: 39 public tables and matching checked row counts. The backup file is not in this repository. That drill did not establish production disaster recovery.
 - Finish the remaining live-bucket homework upload and download checks, including a cross-learner authorization attempt and a live interrupted upload. A course PDF upload and a learner download have already been checked by hand. The provider is the existing private Backblaze bucket, not a new Cloudflare R2 bucket.
-- Finish the attendance checks that Day 19 did not cover: 30 synthetic learners in under two minutes, a PostgreSQL row check, an interrupted upload and retry, and a shared-device account switch with an unsent mark. A refused persistence promise is not, by itself, a failed save.
+- Finish the attendance checks that are still not recorded as their own evidence: a 30-learner send completed in under two minutes, a direct PostgreSQL row check of one attendance save, an interrupted attendance upload and retry, and an account switch that leaves an unsent mark. On 4 December 2026 the maintainer reported a functional 30-learner save, reload, and send, and reported that the two-minute target was not established. Android sign-in and navigation were checked. Android offline attendance synchronization was not conclusively demonstrated. Those reports have no screenshots or device logs in this repository. A refused persistence promise is not, by itself, a failed save.
 - No private pilot deployment exists. Use the public demonstration and this repository with synthetic learner data only.
 
 Do not claim production or real-pilot readiness merely because the automated tests and production build pass.
@@ -285,8 +276,8 @@ Do not claim production or real-pilot readiness merely because the automated tes
 |---|---|---|
 | Past-date session warning | Low | Not implemented |
 | Full date in session form | Low | Not implemented |
-| Consolidated learner timetable and homepage shortcut | Medium | Not implemented |
-| Cross-section scheduling conflicts | High before pilot | Not implemented |
+| Consolidated learner timetable and homepage shortcut | Medium | Implemented on the learner home |
+| Cross-section scheduling conflicts | High before pilot | Teacher double-booking is implemented. A room check is not |
 | Simultaneous scheduling conflict protection | High before pilot | Not verified |
 | Session History ordering | High | Confirmed issue |
 | Server-side attendance correction links | High before pilot | Confirmed gap |

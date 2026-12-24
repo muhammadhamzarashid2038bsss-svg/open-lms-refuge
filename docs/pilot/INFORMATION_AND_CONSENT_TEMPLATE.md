@@ -18,13 +18,17 @@ Teachers may sign in, open their sections, mark attendance, send saved attendanc
 
 Learners may sign in with a centre code, a learner code, and a PIN, see today's classes, open materials, and submit a homework file when file storage is set up.
 
-The app does not have an in-app learner registration form. The demo learner accounts are created using synthetic seed data. Before a real pilot, the centre must establish and document how learner accounts will be created and managed.
+Parents and guardians may sign in on a separate page, with the email and password for a parent account. An active centre director creates that account and chooses which children it can see. A teacher or an administrator does not create those links. The parent can open only the children who still have an active link. For those children, the family pages show attendance, upcoming classes, whether homework has been handed in, and settled marks. They do not show staff progress notes, risk flags, handoff reports, or grade comments. A parent cannot open staff tools or a child who is not linked.
+
+The app does not have an in-app learner registration form, and parents cannot register themselves. The demo learner accounts are created using synthetic seed data. Before a real pilot, the centre must establish and document how learner accounts and parent links will be created and managed. The director who creates a parent account is doing that centre's own administration. This template does not appoint that person.
 
 ## What the app stores
 
 For a learner, the profile stores a learner code, a nickname, an age band, and a PIN. The PIN is stored as a hash, not as the four digits themselves.
 
 For staff, it stores an email, a display name, and a password hash.
+
+For a parent, it stores an email, a password hash, and an optional display name. The link to each child is stored separately. Revoking a link keeps the old row and records the time it was revoked.
 
 It also stores attendance, a short list of absence reasons, grades, optional grade comments, homework files, progress notes, skill gaps, the timetable, course materials, check-in suggestions, handoff reports, and an audit log of who viewed or changed certain records.
 
@@ -74,6 +78,7 @@ A second kind of report can list learners as codes called pseudonyms. That repor
 - Switching an account off keeps the old records.
 - A small class can still be recognisable in a report even when small counts are hidden.
 - This sheet does not promise anonymity, complete security, or legal compliance.
+- The app can show its screens in English or in a Myanmar draft. English is the reference wording. The Myanmar wording has not been reviewed by a native Myanmar-speaking educator. A centre should not rely on Myanmar until that review is done. The language choice does not change what is stored.
 
 ## Pilot arrangements
 
@@ -101,7 +106,7 @@ Who is responsible for managing access to learner records? [Name or role]
 
 Who at the centre can access learner records?
 
-[Centre to complete]
+[Centre to complete. The software allows an active centre director to create parent accounts and guardian links. The centre still decides who may be a director, which adults receive a parent account, and which children are linked.]
 
 How long will records be kept?
 

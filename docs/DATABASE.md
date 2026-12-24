@@ -40,7 +40,7 @@ JSON sync is the compressed batch of attendance, grades, and progress notes. The
 
 A foreign key is a link the database refuses to break. An index is a shortcut for a search the app does often, such as “attendance for this session” or “open conflicts.”
 
-The three diagrams below are a subset of the tables, drawn when this page was first written. They are still accurate for the tables they show. The full set, including funder requirements, audit rows, and sync conflicts, is in `docs/architecture.md`.
+The three diagrams below are a subset of the tables. They show the learner group, the subject offering, and the optional offering link on a class or a task. Spreadsheet Tools write CSV files and print views. They do not add spreadsheet tables. The full set, including funder requirements, audit rows, and sync conflicts, is in `docs/architecture.md`.
 
 ```mermaid
 erDiagram
@@ -54,7 +54,7 @@ erDiagram
   CourseOffering ||--o{ OfferingTeacher : "staffed by"
   User ||--o{ OfferingTeacher : teaches
   Course ||--o{ Resource : "course-wide file"
-  CourseOffering ||--o{ ClassSession : meets
+  CourseOffering |o--o{ ClassSession : "optional subject meeting"
   ClassSession ||--o{ AttendanceRecord : records
   LearnerProfile ||--o{ AttendanceRecord : "marked for"
 ```
@@ -62,6 +62,7 @@ erDiagram
 ```mermaid
 erDiagram
   Section ||--o{ Assignment : sets
+  CourseOffering |o--o{ Assignment : "optional subject task"
   Assignment ||--o{ GradeEntry : "graded in"
   LearnerProfile ||--o{ GradeEntry : receives
   GradeEntry ||--o{ GradeEntryVersion : "keeps copies"
@@ -106,9 +107,9 @@ The Export page lists the history, records a new requirement, and turns one off.
 
 ### User
 
-A login for a student, teacher, center director, or admin. `active` is the on/off flag. Turning it off sets `deactivatedAt` and keeps the row.
+A login for a student, teacher, center director, admin, or parent. `active` is the on/off flag. Turning it off sets `deactivatedAt` and keeps the row.
 
-Staff have an email and a password hash. Learners do not. A hash is a scrambled form of the secret that cannot be read back. This project uses Node’s built-in `scrypt`. Sign-in checks that same format. Maintained alternatives are `bcrypt` and `argon2`. Argon2 needs a native add-on, so the project stays with scrypt unless the hashes are deliberately rotated.
+Staff and parents have an email and a password hash. Learners do not. A parent signs in at `/sign-in/parent`. Only an active centre director creates that parent account. A hash is a scrambled form of the secret that cannot be read back. This project uses Node’s built-in `scrypt`. Sign-in checks that same format. Maintained alternatives are `bcrypt` and `argon2`. Argon2 needs a native add-on, so the project stays with scrypt unless the hashes are deliberately rotated.
 
 Staff sign in with email and password. Learners sign in with a learner code and a 4-digit PIN. The PIN is hashed the same way. The PIN itself is not stored. Five wrong tries lock that account for 15 minutes. Unknown emails and unknown learner codes get the same message as a wrong password, so the form cannot be used to discover which accounts exist.
 
@@ -131,6 +132,10 @@ A short note written by staff when a shared phone still has records that have no
 ### LearnerProfile
 
 The learner’s code (`LNR-0001` in the demo), nickname or first name, age band, and PIN hash. The age band is a range such as 12–14, never a birthday. The center id is repeated here, on purpose, so a learner query does not have to join the account table. A database rule keeps it equal to the account’s center.
+
+### GuardianLink
+
+One parent account linked to one learner in the same centre. The link is usable only while `revokedAt` is empty. Revoking a link keeps the row and sets that time. Linking the same pair again clears `revokedAt` instead of inserting a second row. The director who created the link is stored on `createdById`. A parent can open only learners with an active link.
 
 ### LearnerOptionalGender and LearnerOptionalContact
 
@@ -174,7 +179,7 @@ Something attached to a course, to one offering, or to one section. Types match 
 
 ### ClassSession
 
-One meeting on the timetable for one course offering: in person, live online, or pre-recorded. The section is the learner group that meets. The offering is the subject. A lesson link uses that offering's course. A course-wide file of that course can be linked. A file from another offering cannot. A section timetable address with no offering is not guessed when the group has several subjects. A teacher with one assigned subject is sent to that subject. A teacher with several is sent back to the subject list. Live sessions may store a join link. Cancelled sessions stay in the table so the risk score can ignore them instead of treating them as absences. The demo has twelve Monday/Thursday sessions for each section across several weeks. One of those sessions is cancelled. One is live, with a fake `example.com` link. One is pre-recorded and points at a resource.
+One meeting on the timetable. `sectionId` is the learner group. `offeringId` is the subject offering and may be empty on an older row. The section is the learner group that meets. The offering is the subject. A lesson link uses that offering's course. A course-wide file of that course can be linked. A file from another offering cannot. A section timetable address with no offering is not guessed when the group has several subjects. A teacher with one assigned subject is sent to that subject. A teacher with several is sent back to the subject list. Live sessions may store a join link. Cancelled sessions stay in the table so the risk score can ignore them instead of treating them as absences. The demo has twelve Monday/Thursday sessions for each section across several weeks. One of those sessions is cancelled. One is live, with a fake `example.com` link. One is pre-recorded and points at a resource.
 
 ## Attendance
 
@@ -199,7 +204,7 @@ The demo includes one correction. The first event says absent and its phone cloc
 
 ### Assignment
 
-A task with a maximum score. The kind is Paper (a mark, no file), Digital (a file the teacher grades later), Both (a paper mark now and a digital file later), or an in-class paper exam. Both is its own kind. It is not stored as Digital. Existing in-class exam rows stay. Each demo section has four: a homework, a quiz, a photo homework, and a midterm. The gradebook shows every kind in one table. The mark is still a `GradeEntry`. A file upload stays a separate queue.
+A task with a maximum score. `sectionId` is the learner group. `offeringId` is the subject offering and may be empty on an older row. The kind is Paper (a mark, no file), Digital (a file the teacher grades later), Both (a paper mark now and a digital file later), or an in-class paper exam. Both is its own kind. It is not stored as Digital. Existing in-class exam rows stay. Each demo section has four: a homework, a quiz, a photo homework, and a midterm. The gradebook shows every kind in one table. The mark is still a `GradeEntry`. A file upload stays a separate queue.
 
 ### GradeEntry
 

@@ -1075,7 +1075,7 @@ This section was added from the Git history on `main` at `e1cf2f65c325b407d5aa49
 - Package D, pull request #11 (merged as `b9307dd` on 30 November, including `22f0620`). Performance figures are labelled lines below 1280 pixels and tables from 1280 pixels. The calculations were not changed.
 - Package E, pull request #12 (`7f202ee`, merged as `e1cf2f6` on 30 November). Check-in suggestions are placed before the run and threshold forms. Switching an account off and reassigning a section each ask before the change. The **This phone** count says it includes practice records and attendance waiting to send, and not grades, notes, or homework. Audit rows are labelled in plain words. The stored codes are unchanged.
 
-A full validation reported for `e1cf2f6` passed 596 Vitest tests in 72 files, 67 pytest tests, ESLint, and the production build. This section did not re-run those commands. No centre feedback was added to `docs/USER_FEEDBACK.md`. No private pilot exists, and no successful database restore has been demonstrated.
+A full validation reported for `e1cf2f6` passed 596 Vitest tests in 72 files, 67 pytest tests, ESLint, and the production build. This section did not re-run those commands. No centre feedback was added to `docs/USER_FEEDBACK.md`. No private pilot exists. At the end of November, no database restore had been demonstrated. The 4 December 2026 entry below records a later isolated restore drill. That drill does not change what was true on 30 November, and it is not production disaster recovery.
 
 ## Course offering architecture · December 2026
 
@@ -1177,7 +1177,7 @@ Spreadsheet-related feedback also came from the Metadarsi and MRLC discussions.
 
 #### Parent and guardian portal
 
-- Implemented a separate Parent role and guardian-to-learner links managed by centre staff.
+- Implemented a separate Parent role and guardian-to-learner links. Only an active centre director can create a parent account, link a child, or revoke a link. Teachers and administrators do not have that desk. `canManageGuardians` allows the director role only.
 - Added a separate parent sign-in route at `/sign-in/parent`. Parents do not publicly register themselves, and parent accounts use a separate sign-in route from staff and learners.
 - Restricted parents to the children linked to their accounts.
 - Provided read-only access to the linked children's attendance, settled learning results, homework submission status, and timetable.

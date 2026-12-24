@@ -2,7 +2,7 @@
 
 You do not need to write your name, your learner code, your address, or your date of birth. You may skip any question. Write as much or as little as you want.
 
-Role, if you want to say (teacher or learner): _______________________________
+Role, if you want to say (teacher, learner, or parent): _______________________________
 
 Date: _______________________________
 

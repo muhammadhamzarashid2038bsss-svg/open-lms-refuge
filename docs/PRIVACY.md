@@ -25,6 +25,8 @@ These limits do not stop every possible collection. A teacher can type a legal s
 | Information | Where it is entered | Where it is stored | Sent outside this app? |
 | --- | --- | --- | --- |
 | Staff email, display name, and password | Staff accounts in the demo come from the seed. Staff enter their email and password at sign-in. An admin or director can reset the password. | The password is stored as a hash. The plain password is not stored. | No. |
+| Parent email, optional display name, and password | An active centre director creates the account on the director home. There is no public registration form. The parent later enters the email and password at `/sign-in/parent`. | The account is a `PARENT` user in the same centre. The password is stored as a hash. The plain password is not stored. The display name is optional. A blank name, or a name that contains `@` or `.`, is stored as null. The name is limited to 80 characters. The password must be 8 to 200 characters. | No. The parent sign-in stays inside this app. |
+| Guardian link | The same director chooses which learner accounts that parent can open, and can revoke a link. | One `GuardianLink` row per parent and learner, in that centre. A revoked link keeps the row and sets `revokedAt`. Linking the same pair again clears that time instead of inserting a second row. | No. |
 | Learner code, nickname, age band, and PIN | Learner profiles in the demo come from the seed. At sign-in, learners enter the centre code, learner code, and 4-digit PIN. There is no registration form. | The PIN is stored as a hash. | The learner code is sent to the risk service when a director runs a score. The nickname, age band, and PIN are not. |
 | Attendance and a closed absence reason | The attendance screen, including offline. Reasons are Illness, Family care, Transport or cost, Family circumstances (details not recorded), and Unknown. | PostgreSQL, and on the phone until and after sync. | Dates, statuses, and a yes/no family-circumstances flag go to the risk service. The reason words do not. |
 | Grades and an optional grade comment | The gradebook and the offline record editor. The comment can be up to 500 characters. | PostgreSQL, with older versions kept. A waiting edit is also on the phone. | Points and maximums can go to the risk service. The comment does not. |
@@ -122,12 +124,15 @@ The aggregate totals are still in that file. The learner-level rows do not add a
 
 Nothing in the app emails or uploads a report to a funder.
 
+Spreadsheet Tools are a separate download. A teacher or a centre director can export a roster, an attendance sheet, or a gradebook as CSV, or open a print view. Those files contain real names and learner codes. They are not the pseudonymized donor export. A centre director can import a confirmed roster CSV. A centre director, or a teacher of that subject, can import a confirmed attendance CSV.
+
 ## Who can see what
 
 - A learner can see their own profile, their sections, today's classes, their materials, and their homework page.
 - A teacher can see the sections they are assigned to now, including attendance, grades, notes, and a handoff report assigned to them for one of those sections.
-- A director can see their own centre, including optional phone numbers, check-in suggestions, handoff reports, and exports.
-- An administrator can manage accounts, reset passwords, switch accounts off, and export a centre. An administrator does not get grades, progress notes, or handoff note text through those permission checks.
+- A director can see their own centre, including optional phone numbers, check-in suggestions, handoff reports, and exports. Only an active centre director can create a parent account, link a child, or revoke that link.
+- An administrator can manage accounts, reset passwords, switch accounts off, and export a centre. An administrator does not get grades, progress notes, or handoff note text through those permission checks. An administrator does not manage guardian links.
+- A parent signs in on a separate page, `/sign-in/parent`. The staff sign-in does not accept a parent account. The parent can open only children with an active guardian link in that parent's centre. For those children, the family pages show attendance, upcoming classes, whether digital homework has been handed in, and settled marks. They do not show staff progress notes, risk flags, handoff reports, or grade comments. A parent cannot open staff tools or an unlinked child. Hiding the staff menu is not the check. The parent read refuses another role, another centre, and a revoked link.
 
 Hiding a link is not the check. The server repeats the check on the page and on the API.
 
@@ -137,7 +142,7 @@ Audit records show that an allowed person viewed or changed something the log co
 
 Staff and learner accounts are switched off. They are not deleted, so older records still have an author. Switching a teacher off also revokes their sign-in sessions and prepares the handoff reports described above. Switching the same teacher off again does not create a second set of reports.
 
-This version has no action that erases a learner profile, their attendance, their notes, or their files. Real learner erasure and a retention procedure are not implemented. No successful restore of the database has been demonstrated.
+This version has no action that erases a learner profile, their attendance, their notes, or their files. Real learner erasure and a retention procedure are not implemented. On 4 December 2026 the maintainer reported an isolated restore drill: a custom-format PostgreSQL backup was restored into a PostgreSQL 18.7 test instance, the restored database contained 39 public tables, and the checked row counts matched. The backup file is not in this repository. That drill was not production disaster-recovery verification.
 
 The app does delete some narrower things:
 
@@ -155,7 +160,7 @@ There is no general retention period in the software. A centre that needs one mu
   A public synthetic demo is not an approval to send real learner data.
 - Pseudonyms are not anonymous. Small-group suppression does not survive every overlapping report or every outside fact.
 - There is no learner-erasure workflow, no retention procedure in the software, and no in-app registration form.
-- No private pilot deployment exists. No successful database restore has been demonstrated.
+- No private pilot deployment exists. An isolated PostgreSQL 18.7 restore drill was reported, with 39 public tables and matching checked row counts. The backup is not in this repository, and production disaster recovery has not been established.
 - [USER_FEEDBACK.md](USER_FEEDBACK.md) has headings only. It does not contain centre feedback.
 - The consent sheet is a template for a centre to review. It is not legal advice and it is not a completed centre approval.
 - A public demonstration must use synthetic data only. This document does not claim that the prototype is production-ready or pilot-ready, or that it meets a law, guarantees anonymity, or is completely secure.
